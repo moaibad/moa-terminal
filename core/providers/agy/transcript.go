@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
+	"moa/core/acp"
 	"moa/core/providers"
 	"moa/proto"
 )
@@ -38,11 +40,17 @@ type contentBlock struct {
 	} `json:"content"`
 }
 
+// TranscriptTiming: every load starts a fresh `agy acp` process, so refresh
+// only once output settles, at most every 3s, and rarely when idle.
+func (p *Provider) TranscriptTiming() (time.Duration, time.Duration, time.Duration) {
+	return 3 * time.Second, 30 * time.Second, 1200 * time.Millisecond
+}
+
 func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef) ([]proto.Message, error) {
 	if ref.AgentSessionID == "" {
 		return nil, nil
 	}
-	ups, err := p.acp.LoadSession(ctx, ref.AgentSessionID, ref.ProjectDir)
+	ups, err := acp.OneShotLoad(ctx, p.startACP, p.deps.Log, ref.AgentSessionID, ref.ProjectDir)
 	if err != nil {
 		return nil, err
 	}

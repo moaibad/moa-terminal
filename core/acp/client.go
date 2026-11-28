@@ -113,6 +113,9 @@ func (c *Client) ensure(ctx context.Context) error {
 }
 
 func (c *Client) scheduleStopLocked() {
+	if c.idle <= 0 {
+		return // caller closes explicitly
+	}
 	if c.stopTimer != nil {
 		c.stopTimer.Stop()
 	}
@@ -228,6 +231,16 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	}
 }
 
+// OneShotLoad loads a session in a fresh ACP process and stops it. A
+// long-lived ACP server caches a loaded conversation and does not stream the
+// TUI's later turns, so each refresh needs a new process (verified
+// 2026-11-28). Killing the process does not cancel the conversation.
+func OneShotLoad(ctx context.Context, start Starter, log *slog.Logger, sessionID, cwd string) ([]json.RawMessage, error) {
+	c := New(start, log, 0)
+	defer c.Close()
+	return c.LoadSession(ctx, sessionID, cwd)
+}
+
 // SessionInfo is one entry of session/list.
 type SessionInfo struct {
 	SessionID string `json:"sessionId"`
@@ -288,6 +301,10 @@ func (c *Client) LoadSession(ctx context.Context, sessionID, cwd string) ([]json
 	if _, err := c.call(ctx, "session/load", map[string]any{"sessionId": sessionID, "cwd": cwd, "mcpServers": []any{}}); err != nil {
 		return nil, err
 	}
+	// Never send session/close here: agy treats it as "stop this
+	// conversation" and cancels the turn the TUI is running (seen in agy's
+	// log as ForceStopCascadeTree). Callers that need fresh data use a
+	// one-shot client instead (see OneShotLoad).
 	for {
 		mu.Lock()
 		quiet := time.Since(last)

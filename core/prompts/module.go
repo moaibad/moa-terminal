@@ -1,0 +1,228 @@
+// Package prompts surfaces "the agent needs an answer" moments: structured
+// questions/permissions from providers, plus a needs-input flag from hooks
+// that makes the UI open its generic (screen + keys) popup.
+package prompts
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"reflect"
+	"sync"
+	"time"
+
+	"moa/core/providers"
+	"moa/core/sessions"
+	"moa/daemon/rpc"
+	"moa/proto"
+)
+
+const (
+	tick     = 700 * time.Millisecond
+	fallback = 5 * time.Second
+)
+
+type Module struct {
+	sessions *sessions.Manager
+	log      *slog.Logger
+	router   *rpc.Router
+
+	mu    sync.Mutex
+	state map[string]*sessionPrompts // by session id
+}
+
+type sessionPrompts struct {
+	prompts    []proto.Prompt
+	needsInput bool
+	watching   bool
+}
+
+func New(s *sessions.Manager, log *slog.Logger) *Module {
+	return &Module{sessions: s, log: log, state: map[string]*sessionPrompts{}}
+}
+
+func (m *Module) Name() string { return "prompts" }
+
+func (m *Module) Register(r *rpc.Router) {
+	m.router = r
+	r.Handle("prompts.get", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
+		req, err := rpc.Decode[proto.SessionRef](data)
+		if err != nil {
+			return nil, err
+		}
+		m.ensureWatch(req.ID)
+		return m.update(req.ID), nil
+	})
+	r.Handle("prompts.answer", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
+		req, err := rpc.Decode[proto.PromptAnswer](data)
+		if err != nil {
+			return nil, err
+		}
+		return nil, m.answer(ctx, req)
+	})
+	r.Handle("prompts.dismiss", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
+		req, err := rpc.Decode[proto.SessionRef](data)
+		if err != nil {
+			return nil, err
+		}
+		m.setNeedsInput(req.ID, false)
+		return nil, nil
+	})
+	r.OnIngest("hook", func(moaID string, payload []byte) {
+		s, ok := m.sessions.Get(moaID)
+		if !ok {
+			return
+		}
+		if hc, ok := s.Provider().(providers.HookConsumer); ok {
+			if needs, known := hc.NeedsInputFromHook(payload); known {
+				m.setNeedsInput(moaID, needs)
+			}
+		}
+		m.ensureWatch(moaID)
+	})
+}
+
+func (m *Module) get(id string) *sessionPrompts {
+	st := m.state[id]
+	if st == nil {
+		st = &sessionPrompts{}
+		m.state[id] = st
+	}
+	return st
+}
+
+func (m *Module) update(id string) proto.PromptsUpdate {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st := m.get(id)
+	ps := st.prompts
+	if ps == nil {
+		ps = []proto.Prompt{}
+	}
+	return proto.PromptsUpdate{SessionID: id, Prompts: ps, NeedsInput: st.needsInput && len(st.prompts) == 0}
+}
+
+func (m *Module) broadcast(id string) {
+	if m.router != nil {
+		m.router.Broadcast("prompts.update", m.update(id))
+	}
+}
+
+func (m *Module) setNeedsInput(id string, v bool) {
+	m.mu.Lock()
+	st := m.get(id)
+	changed := st.needsInput != v
+	st.needsInput = v
+	m.mu.Unlock()
+	if changed {
+		m.broadcast(id)
+	}
+}
+
+// ensureWatch starts polling structured prompts for sessions whose provider
+// supports them. Polls only after output activity (plus a slow fallback).
+func (m *Module) ensureWatch(id string) {
+	s, ok := m.sessions.Get(id)
+	if !ok {
+		return
+	}
+	pp, ok := s.Provider().(providers.PromptProvider)
+	if !ok {
+		return
+	}
+	m.mu.Lock()
+	st := m.get(id)
+	if st.watching {
+		m.mu.Unlock()
+		return
+	}
+	st.watching = true
+	m.mu.Unlock()
+	go m.watch(s, pp)
+}
+
+func (m *Module) watch(s *sessions.Session, pp providers.PromptProvider) {
+	id := s.Info().ID
+	t := time.NewTicker(tick)
+	defer t.Stop()
+	var seen, lastPoll time.Time
+	for {
+		select {
+		case <-s.Done():
+			m.mu.Lock()
+			delete(m.state, id)
+			m.mu.Unlock()
+			m.router.Broadcast("prompts.update", proto.PromptsUpdate{SessionID: id, Prompts: []proto.Prompt{}})
+			return
+		case <-t.C:
+		}
+		out := s.LastOutput()
+		if !out.After(seen) && time.Since(lastPoll) < fallback {
+			continue
+		}
+		seen, lastPoll = out, time.Now()
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ps, err := pp.LoadPrompts(ctx, s.Ref())
+		cancel()
+		if err != nil {
+			continue
+		}
+		m.mu.Lock()
+		st := m.get(id)
+		changed := !reflect.DeepEqual(st.prompts, ps) && !(len(st.prompts) == 0 && len(ps) == 0)
+		st.prompts = ps
+		m.mu.Unlock()
+		if changed {
+			m.broadcast(id)
+		}
+	}
+}
+
+// StartAll makes sure every session gets watched (called on session create).
+func (m *Module) Watch(id string) { m.ensureWatch(id) }
+
+func (m *Module) answer(ctx context.Context, a proto.PromptAnswer) error {
+	s, ok := m.sessions.Get(a.SessionID)
+	if !ok {
+		return fmt.Errorf("sesi tidak ditemukan")
+	}
+	pp, ok := s.Provider().(providers.PromptProvider)
+	if !ok {
+		return fmt.Errorf("provider tidak mendukung jawaban terstruktur")
+	}
+	m.mu.Lock()
+	var pr *proto.Prompt
+	for i := range m.get(a.SessionID).prompts {
+		if p := &m.get(a.SessionID).prompts[i]; p.ID == a.PromptID {
+			c := *p
+			pr = &c
+		}
+	}
+	m.mu.Unlock()
+	if pr == nil {
+		return fmt.Errorf("pertanyaan sudah tidak aktif")
+	}
+	b, err := pp.AnswerPrompt(ctx, s.Ref(), *pr, a)
+	if err != nil {
+		return err
+	}
+	if len(b) > 0 {
+		if err := s.Write(b); err != nil {
+			return err
+		}
+	}
+	m.mu.Lock()
+	st := m.get(a.SessionID)
+	kept := st.prompts[:0]
+	for _, p := range st.prompts {
+		if p.ID != a.PromptID {
+			kept = append(kept, p)
+		}
+	}
+	st.prompts = kept
+	st.needsInput = false
+	m.mu.Unlock()
+	m.broadcast(a.SessionID)
+	return nil
+}

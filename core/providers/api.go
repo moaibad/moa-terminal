@@ -94,6 +94,13 @@ type TranscriptProvider interface {
 	LoadTranscript(ctx context.Context, ref SessionRef) ([]proto.Message, error)
 }
 
+// TranscriptTiming lets expensive providers slow down chat refreshes:
+// minInterval between loads, fallback reload without output, and quiet =
+// how long output must be silent before reloading (0 = reload while busy).
+type TranscriptTiming interface {
+	TranscriptTiming() (minInterval, fallback, quiet time.Duration)
+}
+
 // SessionResolver finds the agent's own session id after start when it
 // could not be known up front (agy new/continue, opencode).
 type SessionResolver interface {

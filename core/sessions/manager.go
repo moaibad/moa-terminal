@@ -1,0 +1,273 @@
+package sessions
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"sync"
+	"time"
+
+	"moa/core/config"
+	"moa/core/launcher"
+	"moa/core/providers"
+	"moa/core/providers/registry"
+	"moa/core/sessions/pty"
+	"moa/proto"
+)
+
+var errNotRunning = errors.New("sesi tidak berjalan")
+
+// Manager owns all sessions.
+type Manager struct {
+	cfg  *config.Service
+	reg  *registry.Registry
+	log  *slog.Logger
+	env  func() launcher.Env
+	emit func(typ string, data any)
+
+	mu       sync.Mutex
+	sessions map[string]*Session
+	order    []string
+}
+
+func NewManager(cfg *config.Service, reg *registry.Registry, env func() launcher.Env, log *slog.Logger) *Manager {
+	return &Manager{cfg: cfg, reg: reg, env: env, log: log, sessions: map[string]*Session{}, emit: func(string, any) {}}
+}
+
+func (m *Manager) Get(id string) (*Session, bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.sessions[id]
+	return s, ok
+}
+
+// List returns sessions in creation order.
+func (m *Manager) List() []*Session {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]*Session, 0, len(m.order))
+	for _, id := range m.order {
+		out = append(out, m.sessions[id])
+	}
+	return out
+}
+
+// RunningCount is used by the daemon's idle shutdown.
+func (m *Manager) RunningCount() int {
+	n := 0
+	for _, s := range m.List() {
+		if s.Running() {
+			n++
+		}
+	}
+	return n
+}
+
+// Create starts a new agent session.
+func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.SessionCreateReply, error) {
+	// Resuming a conversation that is already open would put two agents on
+	// the same transcript; focus the existing tab instead.
+	if req.Mode == proto.ModeResume && req.ResumeID != "" {
+		for _, s := range m.List() {
+			info := s.Info()
+			if info.AgentSessionID == req.ResumeID && info.State == proto.StateRunning {
+				return proto.SessionCreateReply{Session: info, AlreadyOpen: true}, nil
+			}
+		}
+	}
+	c := m.cfg.Current()
+	project, ok := c.Project(req.ProjectID)
+	if !ok {
+		return proto.SessionCreateReply{}, fmt.Errorf("proyek %q tidak ada di config", req.ProjectID)
+	}
+	if project.Missing {
+		return proto.SessionCreateReply{}, fmt.Errorf("folder proyek tidak ditemukan: %s", project.Dir)
+	}
+	profile, ok := c.Profile(req.ProfileID)
+	if !ok {
+		return proto.SessionCreateReply{}, fmt.Errorf("profil %q tidak ada di config", req.ProfileID)
+	}
+	prov, ok := m.reg.Get(profile.Provider)
+	if !ok {
+		return proto.SessionCreateReply{}, fmt.Errorf("provider tidak dikenal: %s", profile.Provider)
+	}
+	if req.Mode == "" {
+		req.Mode = proto.ModeNew
+	}
+
+	id := newID()
+	stateDir := m.cfg.Paths().SessionState(id)
+	if err := os.MkdirAll(stateDir, 0o755); err != nil {
+		return proto.SessionCreateReply{}, err
+	}
+	env := m.env()
+	env.Set("MOA_SESSION_ID", id)
+	env.Set("MOA_HOME", m.cfg.Paths().Root)
+	env.Set("TERM", "xterm-256color")
+	env.Set("COLORTERM", "truecolor")
+
+	spec, err := prov.Launch(ctx, providers.LaunchRequest{
+		Project: project, Profile: profile, Mode: req.Mode, ResumeID: req.ResumeID,
+		MoaSessionID: id, Env: env, StateDir: stateDir,
+	})
+	if err != nil {
+		_ = os.RemoveAll(stateDir)
+		return proto.SessionCreateReply{}, err
+	}
+	args := append(append([]string{}, spec.Binary.Prefix...), spec.Args...)
+	m.log.Info("session start", "id", id, "provider", prov.ID(), "bin", spec.Binary.Resolved, "args", args, "dir", project.Dir)
+
+	const cols, rows = 120, 32
+	proc, err := pty.Start(spec.Binary.Path, args, spec.Env.List(), project.Dir, cols, rows)
+	if err != nil {
+		_ = os.RemoveAll(stateDir)
+		return proto.SessionCreateReply{}, fmt.Errorf("gagal menjalankan %s: %w", spec.Binary.Resolved, err)
+	}
+	now := time.Now()
+	s := &Session{
+		provider: prov,
+		info: proto.Session{
+			ID: id, ProjectID: project.ID, ProfileID: profile.ID, Provider: prov.ID(),
+			Title: project.Name + " · " + profile.Name, Mode: req.Mode, AgentSessionID: spec.AgentSessionID,
+			State: proto.StateRunning, CreatedAt: now.UTC().Format(time.RFC3339),
+		},
+		ref:  providers.SessionRef{MoaID: id, ProjectDir: project.Dir, Mode: req.Mode, Meta: spec.Meta, StartedAt: now},
+		proc: proc, out: newRing(c.RingBufferBytes), subs: map[int]chan []byte{},
+		cols: cols, rows: rows, done: make(chan struct{}),
+	}
+	m.mu.Lock()
+	m.sessions[id] = s
+	m.order = append(m.order, id)
+	m.mu.Unlock()
+
+	go s.pump()
+	go m.wait(s)
+	if _, ok := prov.(providers.SessionResolver); ok {
+		go m.resolveLoop(s)
+	}
+	info := s.Info()
+	m.emit("session.created", info)
+	return proto.SessionCreateReply{Session: info}, nil
+}
+
+func (m *Manager) wait(s *Session) {
+	code := s.proc.Wait()
+	// Give the reader a moment to drain the last output before closing.
+	time.Sleep(200 * time.Millisecond)
+	s.proc.Close()
+	s.mu.Lock()
+	s.info.State = proto.StateExited
+	s.info.ExitCode = code
+	s.mu.Unlock()
+	close(s.done)
+	m.log.Info("session exit", "id", s.info.ID, "code", code)
+	m.emit("session.updated", s.Info())
+}
+
+// resolveLoop learns the agent's own session id for providers that cannot
+// tell us up front, and keeps checking (the user may start /new in the TUI).
+func (m *Manager) resolveLoop(s *Session) {
+	r := s.provider.(providers.SessionResolver)
+	t := time.NewTicker(2 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.done:
+			return
+		case <-t.C:
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		info, ok, err := r.ResolveSession(ctx, s.Ref())
+		cancel()
+		if err != nil {
+			m.log.Debug("resolve session", "id", s.info.ID, "err", err)
+		}
+		if ok {
+			m.SetSessionInfo(s.Info().ID, info)
+			if s.Info().Mode == proto.ModeResume {
+				return
+			}
+			t.Reset(5 * time.Second)
+		}
+	}
+}
+
+// SetSessionInfo records the agent session id / transcript path.
+func (m *Manager) SetSessionInfo(id string, info providers.SessionInfo) {
+	s, ok := m.Get(id)
+	if !ok || info.AgentSessionID == "" {
+		return
+	}
+	s.mu.Lock()
+	changed := s.info.AgentSessionID != info.AgentSessionID || (info.TranscriptPath != "" && s.ref.TranscriptPath != info.TranscriptPath)
+	s.info.AgentSessionID = info.AgentSessionID
+	if info.TranscriptPath != "" {
+		s.ref.TranscriptPath = info.TranscriptPath
+	}
+	s.mu.Unlock()
+	if changed {
+		m.emit("session.updated", s.Info())
+	}
+}
+
+// Kill stops a session (it stays listed as exited until removed).
+func (m *Manager) Kill(id string) error {
+	s, ok := m.Get(id)
+	if !ok {
+		return fmt.Errorf("sesi tidak ditemukan")
+	}
+	s.mu.Lock()
+	proc := s.proc
+	s.mu.Unlock()
+	if proc != nil {
+		proc.Kill()
+	}
+	return nil
+}
+
+// Remove kills (if needed) and forgets a session.
+func (m *Manager) Remove(id string) error {
+	s, ok := m.Get(id)
+	if !ok {
+		return nil
+	}
+	if s.Running() {
+		_ = m.Kill(id)
+		select {
+		case <-s.done:
+		case <-time.After(3 * time.Second):
+		}
+	}
+	m.mu.Lock()
+	delete(m.sessions, id)
+	for i, x := range m.order {
+		if x == id {
+			m.order = append(m.order[:i], m.order[i+1:]...)
+			break
+		}
+	}
+	m.mu.Unlock()
+	m.reg.Forget(id)
+	_ = os.RemoveAll(m.cfg.Paths().SessionState(id))
+	m.emit("session.removed", proto.SessionRef{ID: id})
+	return nil
+}
+
+// KillAll is used on daemon shutdown.
+func (m *Manager) KillAll() {
+	for _, s := range m.List() {
+		if s.Running() {
+			_ = m.Kill(s.Info().ID)
+		}
+	}
+}
+
+func newID() string {
+	var b [8]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
