@@ -14,9 +14,9 @@ import (
 	"moa/proto"
 )
 
-// builtinCommands are Claude Code commands moa is confident exist. The list
-// is written by hand, not read from the claude binary, so a command claude
-// adds later is missing here until someone adds it.
+// builtinCommands are Claude Code commands moa is confident exist, with
+// descriptions. Written by hand: claude's own list (probe.go) has names only
+// and leaves out the interactive commands (/help, /resume, /permissions...).
 var builtinCommands = []proto.CommandOption{
 	{Name: "add-dir", Description: "Add another working folder"},
 	{Name: "agents", Description: "Manage subagents"},
@@ -54,9 +54,12 @@ const (
 // claudeDir is claude's data folder: CLAUDE_CONFIG_DIR, else ~/.claude.
 func (p *Provider) claudeDir() string { return filepath.Dir(p.projectsRoot()) }
 
-// ListCommands reads custom commands and skills (read-only) and adds the
-// built-ins. Built-ins come first: claude keeps its own command when a
-// custom one has the same name.
+// ListCommands reads custom commands and skills (read-only), adds the
+// built-ins, then what claude itself lists for the folder (plugins, skills
+// and commands moa doesn't know), which carries no descriptions. Built-ins
+// come first: claude keeps its own command when a custom one has the same
+// name. Without claude's list (still running, failed) the rest is returned
+// with the error, so the commands module doesn't cache it.
 func (p *Provider) ListCommands(ctx context.Context, ref providers.SessionRef) ([]proto.CommandOption, error) {
 	out := append([]proto.CommandOption{}, withSource(builtinCommands, "built-in")...)
 	if ref.ProjectDir != "" {
@@ -66,7 +69,11 @@ func (p *Provider) ListCommands(ctx context.Context, ref providers.SessionRef) (
 	home := p.claudeDir()
 	out = append(out, customCommands(filepath.Join(home, "commands"), "user")...)
 	out = append(out, skills(filepath.Join(home, "skills"))...)
-	return out, nil
+	if ref.ProjectDir == "" {
+		return out, nil
+	}
+	probed, err := p.probedCommands(ctx, ref.ProjectDir)
+	return append(out, probed...), err
 }
 
 func withSource(in []proto.CommandOption, source string) []proto.CommandOption {

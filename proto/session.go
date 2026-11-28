@@ -54,6 +54,18 @@ type SessionRef struct {
 	ID string `json:"id"`
 }
 
+// SessionScreen asks for the last lines of a session's terminal as the
+// daemon draws it (for checks and diagnostics; the window has its own).
+type SessionScreen struct {
+	ID    string `json:"id"`
+	Lines int    `json:"lines,omitempty"`
+}
+
+type SessionScreenReply struct {
+	Lines []string `json:"lines"`
+	OK    bool     `json:"ok"` // false: the screen couldn't be read
+}
+
 // StreamResize is the only JSON (text) frame a client sends on /ws/session.
 type StreamResize struct {
 	Type string `json:"type"` // "resize"

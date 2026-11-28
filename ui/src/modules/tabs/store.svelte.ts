@@ -73,7 +73,18 @@ export function activeSession(): Session | undefined {
 }
 
 export function viewOf(id: string): View {
-  return tabs.views[id] ?? config.snap?.ui.defaultView ?? "chat";
+  const stored = tabs.views[id];
+  if (stored) return stored;
+  // A beta chat (agy, opencode: rebuilt from sources that lag or miss
+  // turns) is not a tab's first view; the user can still switch to it.
+  const s = tabs.sessions.find((x) => x.id === id);
+  if (s && chatBeta(s)) return "terminal";
+  return config.snap?.ui.defaultView ?? "chat";
+}
+
+/** Whether the tab's chat view is labelled beta. */
+export function chatBeta(s: Session): boolean {
+  return profileById(s.profileId)?.capabilities.transcriptBeta ?? false;
 }
 
 /** Whether the tab's agent has a chat view. Unknown (config not loaded

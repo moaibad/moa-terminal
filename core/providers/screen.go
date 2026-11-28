@@ -23,7 +23,9 @@ var (
 // the other markers.
 var dialogMarkers = []*regexp.Regexp{
 	regexp.MustCompile(`↑\s*/\s*↓`),
-	regexp.MustCompile(`(?i)\b(enter|return)\s+to\s+(confirm|select|continue)`),
+	// Any "Enter to <verb>" hint: claude's /model menu says "Enter to save",
+	// which a confirm/select/continue list missed (text got typed into it).
+	regexp.MustCompile(`(?i)\b(enter|return)\s+to\s+[a-z]+`),
 	regexp.MustCompile(`(?i)\benter\s+confirm`),
 	regexp.MustCompile(`(?i)\(y/n\)|\[y/n\]`),
 	regexp.MustCompile(`(?i)do you (trust|want to proceed|want to make this edit)`),
@@ -40,6 +42,26 @@ const dialogLines = 24
 // dialog.
 func DialogShown(raw []byte) bool {
 	lines := LastLines(StripANSI(raw), dialogLines)
+	text := strings.Join(lines, "\n")
+	for _, r := range dialogMarkers {
+		if r.MatchString(text) {
+			return true
+		}
+	}
+	return false
+}
+
+// screenDialogLines is how many of the drawn screen's last lines decide:
+// menus and their key hints render at the bottom, while the conversation
+// above may quote any of the markers. Same as the chat bar's check.
+const screenDialogLines = 6
+
+// DialogOnScreen reports whether the bottom of a drawn screen (the last
+// non-blank lines, as Session.Screen gives them) shows a menu or dialog.
+func DialogOnScreen(lines []string) bool {
+	if len(lines) > screenDialogLines {
+		lines = lines[len(lines)-screenDialogLines:]
+	}
 	text := strings.Join(lines, "\n")
 	for _, r := range dialogMarkers {
 		if r.MatchString(text) {

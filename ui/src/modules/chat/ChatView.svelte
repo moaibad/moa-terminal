@@ -5,8 +5,9 @@
   import { tabs } from "../tabs/store.svelte";
   import { activityLine, DEBOUNCE_MS, track, type BusyTrack } from "./activity";
   import Message from "./Message.svelte";
-  import { asMessage } from "./pending";
-  import { chats, subscribeChat } from "./store.svelte";
+  import { handBack } from "../chatbar/handback.svelte";
+  import { asMessage, unseen, type Pending } from "./pending";
+  import { chats, dropPending, retryPending, subscribeChat } from "./store.svelte";
 
   let { sessionId, visible }: { sessionId: string; visible: boolean } = $props();
   let scroller = $state<HTMLDivElement>();
@@ -55,6 +56,19 @@
       clearInterval(every);
     };
   });
+
+  // Pending messages need the clock too: one the agent never showed offers
+  // Retry/Edit once it has waited long enough.
+  $effect(() => {
+    if (!visible || !chat?.pending.length) return;
+    const every = setInterval(() => (now = Date.now()), 5000);
+    return () => clearInterval(every);
+  });
+
+  function editPending(p: Pending) {
+    dropPending(sessionId, p.key);
+    handBack(sessionId, p.payload);
+  }
 
   // Keep the view at the bottom while pinned, whenever messages change, the
   // tab changes or the view is shown again. Not while hidden: a
@@ -129,7 +143,22 @@
         <Message message={m} openLastEdit={m.id === lastAssistant} />
       {/each}
       {#each chat?.pending ?? [] as p (p.key)}
-        <div class="pending" title="Sent; the agent's transcript shows it soon"><Message message={asMessage(p)} openLastEdit={false} /></div>
+        {@const stale = unseen(p, chat?.busy ?? false, now)}
+        <div class="pending">
+          <div class="sent" title="Sent; the agent's transcript shows it soon"><Message message={asMessage(p)} openLastEdit={false} /></div>
+          {#if stale || p.error || p.retrying}
+            <div class="unseen">
+              {#if p.retrying}
+                <Icon name="loader" size={12} spin /> Sending again…
+              {:else}
+                <Icon name="alert" size={12} />
+                <span class="why">{p.error || "The agent hasn't shown this message. It may not have arrived: check the terminal before sending it again."}</span>
+                <button class="ghost" onclick={() => retryPending(sessionId, p.key)}><Icon name="refresh" size={12} /> Retry</button>
+                <button class="ghost" onclick={() => editPending(p)}><Icon name="pencil" size={12} /> Edit</button>
+              {/if}
+            </div>
+          {/if}
+        </div>
       {/each}
       {#if activity}
         <div class="faint busy" title={activity.label}>
@@ -153,5 +182,8 @@
   .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .time { flex: none; font-variant-numeric: tabular-nums; }
   .bottom { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: var(--bg-2); font-size: 12px; }
-  .pending { opacity: 0.6; }
+  .pending .sent { opacity: 0.6; }
+  .unseen { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 12px; color: var(--text-2); margin-top: 4px; flex-wrap: wrap; }
+  .unseen .why { min-width: 0; }
+  .unseen button { font-size: 12px; padding: 2px 8px; display: flex; align-items: center; gap: 4px; }
 </style>

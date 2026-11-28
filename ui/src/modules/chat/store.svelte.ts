@@ -43,12 +43,30 @@ let pendingSeq = 0;
 
 /** Shows a sent message right away, until the transcript has it. Returns
  *  its key (to drop it if sending fails), or "" when nothing is echoed. */
-export function addPending(id: string, text: string, files: number): string {
+export function addPending(id: string, text: string, files: number, payload = text): string {
   if (!echoes(text, files)) return "";
   const c = state(id);
   const key = `pending-${++pendingSeq}`;
-  c.pending.push({ key, text, files, at: Date.now(), users: userCount(c.messages) });
+  c.pending.push({ key, text, files, at: Date.now(), users: userCount(c.messages), payload });
   return key;
+}
+
+/** Types a pending message into the agent again. It keeps the count of user
+ *  messages from the first send, so whichever copy the transcript shows
+ *  first clears it; the daemon refuses while a menu is open. */
+export async function retryPending(id: string, key: string) {
+  const p = chats[id]?.pending.find((x) => x.key === key);
+  if (!p || p.retrying) return;
+  p.retrying = true;
+  p.error = "";
+  try {
+    await rpc.call("input.text", { sessionId: id, text: p.payload }, 25_000);
+    p.at = Date.now();
+  } catch (e) {
+    p.error = e instanceof Error ? e.message : String(e);
+  } finally {
+    p.retrying = false;
+  }
 }
 
 export function dropPending(id: string, key: string) {

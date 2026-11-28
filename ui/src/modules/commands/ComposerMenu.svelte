@@ -84,6 +84,15 @@
   const commandsWanted = $derived(active?.kind === "/");
   const fileQuery = $derived(active?.kind === "@" ? active.query : null);
 
+  // Asked once when the tab's composer appears, so the agent's own list
+  // (claude's takes a few seconds to read) is ready by the first "/".
+  $effect(() => {
+    const id = session.id;
+    untrack(() => {
+      if (commands === null) listCommands(id).then((l) => (commands ??= l), () => {});
+    });
+  });
+
   // Asked again each time a "/" menu opens (the client keeps the reply for
   // a while), so commands added meanwhile show up; the last list stays
   // shown until the new one arrives.

@@ -181,7 +181,7 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 		},
 		ref:  providers.SessionRef{MoaID: id, ProjectDir: project.Dir, Mode: req.Mode, Meta: spec.Meta, StartedAt: now},
 		proc: proc, out: newRing(c.RingBufferBytes), subs: map[int]chan []byte{},
-		cols: cols, rows: rows, done: make(chan struct{}),
+		cols: cols, rows: rows, scr: newScreen(cols, rows), done: make(chan struct{}),
 	}
 	m.mu.Lock()
 	m.sessions[id] = s
@@ -209,6 +209,9 @@ func (m *Manager) wait(s *Session) {
 	// Give the reader a moment to drain the last output before closing.
 	time.Sleep(200 * time.Millisecond)
 	s.proc.Close()
+	if s.scr != nil {
+		s.scr.close() // ends its reply drain
+	}
 	s.mu.Lock()
 	s.info.State = proto.StateExited
 	s.info.ExitCode = code

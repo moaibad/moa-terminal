@@ -108,6 +108,11 @@ type OpenSession struct {
 	// Tail returns the most recent terminal output, to see whether a menu or
 	// dialog is open (Enter there would pick its default).
 	Tail func() []byte
+	// Screen returns the terminal's last lines as drawn now (daemon-side
+	// emulator), and whether it could be read. Preferred over Tail: raw
+	// output still holds dialogs that were answered and footers that were
+	// redrawn.
+	Screen func() ([]string, bool)
 }
 
 // TypingBlocked says why typing a command into the tab now is unsafe, or nil.
@@ -118,6 +123,14 @@ func (o *OpenSession) TypingBlocked() error {
 	}
 	if o.Busy() {
 		return ErrAgentBusy
+	}
+	if o.Screen != nil {
+		if lines, ok := o.Screen(); ok {
+			if DialogOnScreen(lines) {
+				return ErrDialogOpen
+			}
+			return nil
+		}
 	}
 	if DialogShown(o.Tail()) {
 		return ErrDialogOpen
@@ -221,6 +234,12 @@ type CommandLister interface {
 	ListCommands(ctx context.Context, ref SessionRef) ([]proto.CommandOption, error)
 }
 
+// BetaTranscript marks a TranscriptProvider whose chat view is not yet
+// reliable enough to be a tab's first view.
+type BetaTranscript interface {
+	TranscriptBeta() bool
+}
+
 // Capabilities reports which optional parts a provider implements.
 func Capabilities(p Provider) proto.ProfileCapabilities {
 	_, h := p.(HistoryProvider)
@@ -233,7 +252,9 @@ func Capabilities(p Provider) proto.ProfileCapabilities {
 	_, ml := p.(ModelLister)
 	_, pl := p.(PermissionLister)
 	_, cl := p.(CommandLister)
-	return proto.ProfileCapabilities{History: h, HistoryDelete: hd, HistoryRename: hr, Usage: u1 || u2, Transcript: t, Prompts: pr, Models: ml, Permissions: pl, Commands: cl}
+	bt, _ := p.(BetaTranscript)
+	return proto.ProfileCapabilities{History: h, HistoryDelete: hd, HistoryRename: hr, Usage: u1 || u2, Transcript: t, Prompts: pr, Models: ml, Permissions: pl, Commands: cl,
+		TranscriptBeta: t && bt != nil && bt.TranscriptBeta()}
 }
 
 // BracketedPaste wraps text so multi-line input arrives as one paste and is

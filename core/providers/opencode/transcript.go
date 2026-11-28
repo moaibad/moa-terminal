@@ -130,3 +130,6 @@ func toolBlock(pt apiPart) *proto.ToolBlock {
 	}
 	return t
 }
+
+// TranscriptBeta: the chat comes from opencode's TUI API, which is not a stable interface and has dropped or delayed messages.
+func (p *Provider) TranscriptBeta() bool { return true }

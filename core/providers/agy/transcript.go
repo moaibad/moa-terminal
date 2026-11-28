@@ -180,3 +180,6 @@ func toolStatus(s string) string {
 	}
 	return "running"
 }
+
+// TranscriptBeta: agy writes no transcript file: the chat is rebuilt by loading the conversation over ACP, which lags behind the TUI and sometimes misses a turn.
+func (p *Provider) TranscriptBeta() bool { return true }

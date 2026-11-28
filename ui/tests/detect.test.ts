@@ -33,3 +33,9 @@ test("claude's dialogs are prompts", () => {
   assert.equal(looksLikePrompt(["❯ 1. Yes", "  2. No", "Enter to confirm · Esc to cancel"]), true);
   assert.equal(looksLikePrompt(["Do you want to proceed?", "❯ 1. Yes"]), true);
 });
+
+test("claude's /model menu (Enter to save) is a prompt", () => {
+  const menu = ["    5.  Haiku 5.5   Fastest for quick answers", "    ▸   More models", "  ● High effort ←/→ to adjust", "  s to use this session only · Enter to save · Esc to cancel"];
+  assert.equal(looksLikePrompt(menu), true);
+  assert.equal(looksLikePrompt(["❯ Try \"write a test\"", "  Opus 5.5 · 5h 48%", "  ⏵⏵ auto mode on (shift+tab to cycle)"]), false);
+});

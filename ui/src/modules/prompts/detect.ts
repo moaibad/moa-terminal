@@ -9,7 +9,8 @@
 
 const markers: RegExp[] = [
   /↑\s*\/\s*↓/, // "↑/↓ Navigate"
-  /\b(enter|return)\s+to\s+(confirm|select|continue)/i,
+  // Any "Enter to <verb>": claude's /model menu says "Enter to save".
+  /\b(enter|return)\s+to\s+[a-z]+/i,
   /\benter\s+confirm/i, // agy: "↑/↓ Navigate · enter Confirm"
   /\(y\/n\)|\[y\/n\]/i,
   /trust this folder/i,

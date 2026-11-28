@@ -74,3 +74,59 @@ func TestAgyBusyFooterIsNotADialog(t *testing.T) {
 		t.Fatal("agy's trust dialog was missed")
 	}
 }
+
+func TestDialogOnScreen(t *testing.T) {
+	idle := []string{"> buat md file", "● Edited 1 file (test.md)", ">", "? for shortcuts        auto · Gemini 4 Hydrogen · high"}
+	if DialogOnScreen(idle) {
+		t.Fatal("idle agy read as a dialog")
+	}
+	trust := []string{"Do you trust the contents of this project?", "> Yes, I trust this folder", "  No, exit", "↑/↓ Navigate · enter Confirm"}
+	if !DialogOnScreen(trust) {
+		t.Fatal("agy trust dialog missed")
+	}
+	// A marker quoted far above the bottom lines is conversation, not a menu.
+	quoted := []string{"The menu says (y/n) here", "a", "b", "c", "d", "e", "f", "> "}
+	if DialogOnScreen(quoted) {
+		t.Fatal("old text above the bottom lines read as a dialog")
+	}
+}
+
+func TestTypingBlockedPrefersTheScreen(t *testing.T) {
+	o := &OpenSession{Write: func([]byte) error { return nil }, Busy: func() bool { return false },
+		// The raw tail still holds an answered dialog...
+		Tail: func() []byte { return []byte("Enter to confirm · Esc to cancel") },
+		// ...but the screen shows the idle prompt now.
+		Screen: func() ([]string, bool) { return []string{"> ", "? for shortcuts"}, true }}
+	if err := o.TypingBlocked(); err != nil {
+		t.Fatalf("blocked by stale output: %v", err)
+	}
+	o.Screen = func() ([]string, bool) {
+		return []string{"❯ 1. Yes", "  2. No", "Enter to confirm · Esc to cancel"}, true
+	}
+	if !errors.Is(o.TypingBlocked(), ErrDialogOpen) {
+		t.Fatal("dialog on screen not refused")
+	}
+	o.Screen = func() ([]string, bool) { return nil, false } // unreadable: falls back to the tail
+	if !errors.Is(o.TypingBlocked(), ErrDialogOpen) {
+		t.Fatal("fallback to the tail lost")
+	}
+}
+
+// claude 2.1.332's /model menu, as the daemon's screen read it.
+func TestClaudeModelMenuIsADialog(t *testing.T) {
+	menu := []string{
+		"    3.  Fable 5.2                For your toughest challenges",
+		"    4.  Sonnet 5.5               Most efficient for simpler tasks",
+		"    5.  Haiku 5.5                Fastest for quick answers",
+		"    ▸   More models",
+		"  ● High effort ←/→ to adjust",
+		"  s to use this session only · Enter to save · Esc to cancel",
+	}
+	if !DialogOnScreen(menu) {
+		t.Fatal("claude's /model menu not seen as a menu")
+	}
+	idle := []string{"❯ Try \"write a test for <filepath>\"", "  Opus 5.5 · 5h 48%", "  ⏵⏵ auto mode on (shift+tab to cycle)"}
+	if DialogOnScreen(idle) {
+		t.Fatal("claude's idle prompt read as a menu")
+	}
+}

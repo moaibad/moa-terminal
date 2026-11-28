@@ -95,6 +95,7 @@ func openSession(s *sessions.Session) *providers.OpenSession {
 			busy, known := s.Turn()
 			return quiet < 1500*time.Millisecond || (known && busy && quiet < 15*time.Second)
 		},
-		Tail: func() []byte { return s.Tail(16 << 10) },
+		Tail:   func() []byte { return s.Tail(16 << 10) },
+		Screen: func() ([]string, bool) { return s.Screen(12) },
 	}
 }

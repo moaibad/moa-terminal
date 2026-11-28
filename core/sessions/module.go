@@ -53,7 +53,33 @@ func (m *Manager) Register(r *rpc.Router) {
 		if err != nil {
 			return nil, err
 		}
+		// Enter on a menu or dialog accepts its default (agy's folder trust
+		// once was). The window checks too; this check reads the screen as
+		// the daemon's own emulator draws it, so a client that skipped or
+		// raced its check can't do it either.
+		if lines, ok := s.Screen(12); ok && providers.DialogOnScreen(lines) {
+			return nil, errDialogOnScreen
+		}
 		return nil, writeThenSubmit(ctx, s, s.provider.EncodeText(req.Text), m.log)
+	})
+	r.Handle("session.screen", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
+		req, err := rpc.Decode[proto.SessionScreen](data)
+		if err != nil {
+			return nil, err
+		}
+		s, ok := m.Get(req.ID)
+		if !ok {
+			return nil, fmt.Errorf("session not found")
+		}
+		n := req.Lines
+		if n <= 0 || n > 200 {
+			n = 40
+		}
+		lines, ok := s.Screen(n)
+		if lines == nil {
+			lines = []string{}
+		}
+		return proto.SessionScreenReply{Lines: lines, OK: ok}, nil
 	})
 	r.Handle("input.keys", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
 		req, err := rpc.Decode[proto.InputKeys](data)

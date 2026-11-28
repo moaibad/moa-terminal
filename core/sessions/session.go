@@ -26,8 +26,9 @@ type Session struct {
 	subs       map[int]chan []byte
 	nextSub    int
 	cols, rows int
-	redraw     bool // next resize after an attach should force a repaint
-	removed    bool // guarded by Manager.emitMu, not mu
+	scr        *screen // the terminal as drawn (nil in tests that build a Session by hand)
+	redraw     bool    // next resize after an attach should force a repaint
+	removed    bool    // guarded by Manager.emitMu, not mu
 
 	lastOutput atomic.Int64 // unix nanos
 	inputMu    sync.Mutex   // one message typed at a time (writeThenSubmit)
@@ -137,6 +138,9 @@ func (s *Session) Resize(cols, rows int) {
 	if !same || force {
 		_ = proc.Resize(cols, rows)
 	}
+	if s.scr != nil && !same {
+		s.scr.resize(cols, rows)
+	}
 }
 
 func (s *Session) pump() {
@@ -146,6 +150,9 @@ func (s *Session) pump() {
 		if n > 0 {
 			chunk := append([]byte(nil), buf[:n]...)
 			s.lastOutput.Store(time.Now().UnixNano())
+			if s.scr != nil {
+				s.scr.write(chunk)
+			}
 			s.mu.Lock()
 			s.out.Write(chunk)
 			for id, c := range s.subs {

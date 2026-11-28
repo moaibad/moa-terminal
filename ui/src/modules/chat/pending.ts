@@ -9,6 +9,19 @@ export interface Pending {
   files: number; // attachments sent with it
   at: number; // ms
   users: number; // user messages in the transcript when it was sent
+  payload: string; // exactly what was typed into the agent (attachments as paths)
+  retrying?: boolean;
+  error?: string; // why the last retry failed
+}
+
+/** A message the transcript still doesn't show this long after it was sent,
+ *  while the agent is idle, likely never reached the agent (an Enter lost in
+ *  a TUI redraw, a menu that took it): it offers Retry and Edit. Not while
+ *  the agent works: agy's chat only catches up when its turn ends. */
+export const UNSEEN_MS = 45_000;
+
+export function unseen(p: Pending, busy: boolean, now: number): boolean {
+  return !busy && !p.retrying && now - p.at >= UNSEEN_MS;
 }
 
 // Compared loosely: agents rewrite a message a little (claude turns an image

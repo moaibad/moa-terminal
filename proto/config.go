@@ -31,6 +31,10 @@ type ProfileCapabilities struct {
 	Models        bool `json:"models"`                // model/effort can be picked at launch
 	Permissions   bool `json:"permissions,omitempty"` // a permission mode can be picked at launch
 	Commands      bool `json:"commands,omitempty"`    // slash commands can be listed
+	// TranscriptBeta: the chat view is rebuilt from a source that lags or
+	// misses parts of the conversation (agy's ACP load, opencode's API), so
+	// new tabs open in the terminal and the chat is labelled beta.
+	TranscriptBeta bool `json:"transcriptBeta,omitempty"`
 }
 
 type UISettings struct {

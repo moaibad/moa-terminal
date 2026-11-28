@@ -16,6 +16,8 @@
   import { answer, askKind, inputBlock, prompts, screenBlocks } from "../prompts/store.svelte";
   import { profileById } from "../profiles/store.svelte";
   import { draftFor } from "./drafts";
+  import { handedBack, takeHandedBack } from "./handback.svelte";
+  import { untrack } from "svelte";
 
   // Keyed per session by the parent, so `session.id` never changes here.
   let { session }: { session: Session } = $props();
@@ -88,7 +90,7 @@
     if (t) draft.sent.push(t);
     recall = -1;
     // Shown at once: agy's chat may only catch up when its turn is over.
-    const echo = q ? "" : addPending(session.id, t, files.length);
+    const echo = q ? "" : addPending(session.id, t, files.length, attach ? attach.compose(t, files) : t);
     queue = queue.then(() => deliver(q, t, files, echo));
   }
 
@@ -122,9 +124,21 @@
   // A message that didn't go out comes back into the box (with its
   // attachments as paths), ahead of anything typed since.
   function giveBack(t: string, files: string[]) {
-    const back = attach ? attach.compose(t, files) : t;
+    putBack(attach ? attach.compose(t, files) : t);
+  }
+
+  function putBack(back: string) {
     text = text.trim() ? `${back}\n${text}` : back;
   }
+
+  // A message picked for editing in the chat view.
+  $effect(() => {
+    if (!handedBack[session.id]?.length) return;
+    untrack(() => {
+      for (const t of takeHandedBack(session.id)) putBack(t);
+      box?.focus();
+    });
+  });
 
   function stop() {
     void rpc.call("input.stop", { id: session.id }).catch(() => {});

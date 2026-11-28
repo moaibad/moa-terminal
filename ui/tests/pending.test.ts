@@ -5,7 +5,7 @@ import type { Message } from "../src/core/types.ts";
 
 const user = (id: string, text: string): Message => ({ id, role: "user", blocks: [{ kind: "text", text }] });
 const bot = (id: string, text: string): Message => ({ id, role: "assistant", blocks: [{ kind: "text", text }] });
-const pending = (text: string, users: number, files = 0): Pending => ({ key: "p1", text, files, at: Date.now(), users });
+const pending = (text: string, users: number, files = 0): Pending => ({ key: "p1", text, files, at: Date.now(), users, payload: text });
 
 test("a sent message is delivered once a newer user message carries it", () => {
   const before = [user("1", "Test"), bot("2", "Halo")];
@@ -40,4 +40,13 @@ test("the bubble mentions attachments", () => {
   const m = asMessage(pending("look", 0, 2));
   assert.equal(m.role, "user");
   assert.match(m.blocks[0].text ?? "", /look\n\n📎 2 attachments/);
+});
+
+test("a message the agent never showed offers Retry once it is idle", async () => {
+  const { unseen, UNSEEN_MS } = await import("../src/modules/chat/pending.ts");
+  const p = { key: "k", text: "hi", files: 0, at: 0, users: 0, payload: "hi" };
+  assert.equal(unseen(p, false, UNSEEN_MS - 1), false, "too early");
+  assert.equal(unseen(p, true, UNSEEN_MS + 1), false, "agent still working");
+  assert.equal(unseen(p, false, UNSEEN_MS), true);
+  assert.equal(unseen({ ...p, retrying: true }, false, UNSEEN_MS + 1), false, "being sent again");
 });
