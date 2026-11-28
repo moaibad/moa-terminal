@@ -11,10 +11,12 @@ import { parseMenu, selectOption, type Menu } from "./menu";
 export interface PromptState {
   structured: Prompt[];
   needsInput: boolean; // from hooks (claude Notification)
-  detected: boolean; // a TUI menu at the bottom of the screen
+  detected: boolean; // the bottom of the screen looks like a menu/dialog
   menu: Menu | null; // its options, when they could be read
+  sig: string; // what the detected prompt looks like, to recognise it again
+  dismissed: string; // sig of the prompt whose card the user hid
   busy: boolean; // a menu answer is being keyed in
-  dismissedAt: number; // ignore detection until new output after this
+  answering: string; // id of the structured prompt being answered
   error: string;
 }
 
@@ -22,18 +24,33 @@ export const prompts = $state<Record<string, PromptState>>({});
 const watched = new Set<string>();
 
 function state(id: string): PromptState {
-  if (!prompts[id]) prompts[id] = { structured: [], needsInput: false, detected: false, menu: null, busy: false, dismissedAt: 0, error: "" };
+  if (!prompts[id]) prompts[id] = { structured: [], needsInput: false, detected: false, menu: null, sig: "", dismissed: "", busy: false, answering: "", error: "" };
   return prompts[id];
 }
 
-/** "question": structured options; "menu": options read from the screen;
- *  "waiting": something only the terminal can answer. */
+function cardHidden(p: PromptState): boolean {
+  return p.dismissed !== "" && p.dismissed === p.sig;
+}
+
+/** The card to show: "question": structured options; "menu": options read
+ *  from the screen; "waiting": something only the terminal can answer. */
 export function askKind(id: string): "question" | "menu" | "waiting" | null {
   const p = prompts[id];
   if (!p) return null;
   if (p.structured.length) return "question";
-  if (p.detected && p.menu) return "menu";
-  if (p.needsInput || p.detected) return "waiting";
+  if (p.detected && !cardHidden(p)) return p.menu ? "menu" : "waiting";
+  if (p.needsInput) return "waiting";
+  return null;
+}
+
+/** Whether the chat bar must wait. Unlike the card this ignores Dismiss:
+ *  while a menu is still on screen, Enter from the chat bar would accept
+ *  its default option (that is how a folder trust got accepted once). */
+export function inputBlock(id: string): "menu" | "waiting" | null {
+  const p = prompts[id];
+  if (!p || p.structured.length) return null;
+  if (p.detected) return p.menu ? "menu" : "waiting";
+  if (p.needsInput) return "waiting";
   return null;
 }
 
@@ -47,13 +64,29 @@ function apply(u: PromptsUpdate) {
   const p = state(u.sessionId);
   p.structured = u.prompts ?? [];
   p.needsInput = u.needsInput;
+  if (p.answering && !p.structured.some((x) => x.id === p.answering)) p.answering = "";
 }
 
-export async function answer(id: string, prompt: Prompt, optionId = "", text = "") {
-  state(id).error = "";
-  await rpc.call("prompts.answer", { sessionId: id, promptId: prompt.id, optionId, text }).catch((e) => {
-    state(id).error = e instanceof Error ? e.message : String(e);
-  });
+/** Answers a structured prompt. Returns false when nothing was sent (another
+ *  answer is in flight) or the daemon refused it. */
+export async function answer(id: string, prompt: Prompt, optionId = "", text = ""): Promise<boolean> {
+  const p = state(id);
+  // Answers are typed into the TUI (claude: the option's digit), so a
+  // second click before the prompt goes away would type a second digit.
+  if (p.answering) return false;
+  p.answering = prompt.id;
+  p.error = "";
+  try {
+    await rpc.call("prompts.answer", { sessionId: id, promptId: prompt.id, optionId, text });
+    // Stays disabled until prompts.update drops the prompt; the timeout only
+    // covers an update that never comes.
+    setTimeout(() => prompts[id]?.answering === prompt.id && (prompts[id].answering = ""), 5000);
+    return true;
+  } catch (e) {
+    p.answering = "";
+    p.error = e instanceof Error ? e.message : String(e);
+    return false;
+  }
 }
 
 /** Picks option `index` of the menu on screen (verified before Enter). */
@@ -70,29 +103,55 @@ export async function pickMenu(id: string, index: number) {
   }
 }
 
+/** Hides the card only. The menu is still on screen, so the chat bar keeps
+ *  waiting (see inputBlock); the card comes back if a different prompt
+ *  shows up. */
 export function dismiss(id: string) {
   const p = state(id);
-  p.detected = false;
-  p.menu = null;
-  p.dismissedAt = Date.now();
+  if (p.detected) p.dismissed = p.sig;
   if (p.needsInput) void rpc.call("prompts.dismiss", { id }).catch(() => {});
 }
 
-// Screen detection runs for the active tab once output goes quiet. Only the
-// bottom lines decide: menus and their key hints render there, while the
-// agent's own answer text (which may mention "↑/↓" or "Enter") sits above.
-const lastChecked = new Map<string, number>();
+// Only the bottom lines decide: menus and their key hints render there,
+// while the agent's own answer text (which may mention "↑/↓" or "Enter")
+// sits above.
+function detect(id: string): boolean {
+  const p = state(id);
+  const tail = terminals.screenTail(id, 6);
+  p.detected = looksLikePrompt(tail);
+  // Every menu, folder trust included, waits for the user: nothing is
+  // answered on their behalf.
+  p.menu = p.detected ? parseMenu(terminals.screenTail(id, 30)) : null;
+  p.sig = !p.detected ? "" : p.menu ? JSON.stringify([p.menu.title, p.menu.options]) : tail.join("\n");
+  if (!p.detected) p.dismissed = "";
+  return p.detected;
+}
+
+/** Re-reads the screen right before the chat bar sends: detection lags
+ *  behind output, and a TUI that keeps redrawing may never go quiet.
+ *  Returns why sending must wait, or "" when the screen shows no prompt. */
+export async function screenBlocks(id: string): Promise<string> {
+  terminals.ensure(id);
+  await terminals.flush(id);
+  if (!terminals.lastData(id)) return "The agent's screen hasn't loaded yet. Try again in a moment.";
+  if (!detect(id)) return "";
+  return "A menu or dialog is open in the terminal. Answer it first: Enter would pick its default option.";
+}
+
+// Detection runs for the active tab once output goes quiet, and every
+// so often while it keeps streaming (a spinner or clock never goes quiet).
+const lastChecked = new Map<string, { data: number; at: number }>();
 function detectTick() {
   const id = tabs.activeId;
   if (!id) return;
   const last = terminals.lastData(id);
-  if (!last || Date.now() - last < 700 || lastChecked.get(id) === last) return;
-  lastChecked.set(id, last);
-  const p = state(id);
-  p.detected = last > p.dismissedAt && looksLikePrompt(terminals.screenTail(id, 6));
-  // Every menu, folder trust included, waits for the user: nothing is
-  // answered on their behalf.
-  p.menu = p.detected ? parseMenu(terminals.screenTail(id, 30)) : null;
+  if (!last) return;
+  const now = Date.now();
+  const prev = lastChecked.get(id);
+  if (prev?.data === last) return;
+  if (now - last < 700 && prev && now - prev.at < 1500) return;
+  lastChecked.set(id, { data: last, at: now });
+  detect(id);
 }
 
 export function initPrompts() {

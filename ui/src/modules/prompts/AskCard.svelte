@@ -21,7 +21,7 @@
     {#if q.body}<pre class="body mono">{q.body}</pre>{/if}
     <div class="options" class:row={q.kind === "permission"}>
       {#each q.options as o, i (o.id)}
-        <button class="opt" onclick={() => void answer(sessionId, q, o.id)}>
+        <button class="opt" disabled={!!p?.answering} onclick={() => void answer(sessionId, q, o.id)}>
           {#if q.kind !== "permission"}<span class="num">{i + 1}</span>{/if}
           <span class="label">{o.label}</span>
           {#if o.hint && q.kind !== "permission"}<span class="faint hint">{o.hint}</span>{/if}

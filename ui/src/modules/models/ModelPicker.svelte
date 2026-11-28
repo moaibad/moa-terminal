@@ -19,11 +19,19 @@
 
   const list = $derived(models.lists[session.profileId]);
   const chat = $derived(chats[session.id]);
-  const started = $derived((chat?.messages.length ?? 0) > 0);
+  // A resumed or continued tab has a conversation even before its
+  // transcript loads; treating it as empty would open a NEW session and
+  // close the resumed one. A failed transcript also counts as started.
+  const started = $derived(session.mode !== "new" || (chat?.messages.length ?? 0) > 0 || !!chat?.error);
+  // A new tab with a transcript not loaded yet may still have a conversation
+  // (e.g. after the window reopened), so wait rather than guess.
+  const unknown = $derived(!started && !chat?.ready);
   const busy = $derived(chat?.busy ?? false);
   const blocked = $derived(
     session.state !== "running"
       ? "The session has ended."
+      : unknown
+        ? "Loading the conversation. Try again in a moment."
       : busy
         ? "The agent is working. Pick again once it is done."
         : started && list?.resumeKeepsModel

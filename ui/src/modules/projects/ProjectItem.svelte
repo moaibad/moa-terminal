@@ -35,6 +35,27 @@
     return () => (live = false);
   });
 
+  // A tab opening, closing or getting a (new) conversation name changes
+  // what the history shows. Tabs update every few seconds, so compare a
+  // signature of this project's tabs and reload once things settle.
+  const tabsSig = $derived(
+    tabs.sessions
+      .filter((s) => s.projectId === project.id)
+      .map((s) => `${s.id}:${s.agentSessionId}:${s.name ?? ""}`)
+      .join("|"),
+  );
+  let seenSig: string | undefined;
+  $effect(() => {
+    const sig = tabsSig;
+    if (seenSig === undefined || sig === seenSig || !expanded) {
+      seenSig = sig;
+      return;
+    }
+    seenSig = sig;
+    const t = setTimeout(() => reloads++, 1500);
+    return () => clearTimeout(t);
+  });
+
   function start(p: Profile) {
     picking = false;
     void openSession(project.id, p.id, "new");

@@ -22,17 +22,24 @@
     const q = query;
     void reloads;
     loading = true;
+    // A slower answer for an older filter must not replace a newer one.
+    let live = true;
     const t = setTimeout(async () => {
       try {
-        items = await listAllHistory(project.id, profiles, 200, q);
+        const r = await listAllHistory(project.id, profiles, 200, q);
+        if (!live) return;
+        items = r;
         error = "";
       } catch (e) {
-        error = e instanceof Error ? e.message : String(e);
+        if (live) error = e instanceof Error ? e.message : String(e);
       } finally {
-        loading = false;
+        if (live) loading = false;
       }
     }, 150);
-    return () => clearTimeout(t);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
   });
 
   function changed() {

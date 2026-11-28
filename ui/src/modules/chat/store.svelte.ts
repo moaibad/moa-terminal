@@ -14,6 +14,8 @@ function state(id: string): ChatState {
 }
 
 function apply(u: TranscriptUpdate) {
+  // A late update for a closed tab must not bring its state back.
+  if (!subscribed.has(u.sessionId)) return;
   const c = state(u.sessionId);
   c.ready = u.ready;
   c.busy = u.busy;
@@ -43,7 +45,9 @@ export async function subscribeChat(id: string) {
 export function initChat() {
   rpc.on("transcript.update", apply);
   onSessionRemoved((id) => {
-    subscribed.delete(id);
+    // Otherwise the daemon keeps watching a closed tab's transcript until
+    // the connection drops. The session is usually gone already; that's fine.
+    if (subscribed.delete(id)) void rpc.call("transcript.unsubscribe", { sessionId: id }).catch(() => {});
     delete chats[id];
   });
   onConnected(() => {

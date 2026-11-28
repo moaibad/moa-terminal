@@ -7,6 +7,7 @@ import { initUsage } from "../modules/usage/store.svelte";
 import { initChat } from "../modules/chat/store.svelte";
 import { initPrompts } from "../modules/prompts/store.svelte";
 import { initTerminals } from "../modules/terminal/terminal";
+import { initDrafts } from "../modules/chatbar/drafts";
 
 export const modules: Array<() => void> = [
   initConnection,
@@ -16,4 +17,5 @@ export const modules: Array<() => void> = [
   initUsage,
   initChat,
   initPrompts,
+  initDrafts,
 ];

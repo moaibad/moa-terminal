@@ -11,6 +11,7 @@ import { PtyStream } from "../../core/stream";
 import { openURL } from "../../core/wails";
 import { onSessionRemoved } from "../tabs/store.svelte";
 import { keyHandler } from "./keys";
+import { guessSize, loadFit, saveFit, type Fit } from "./size";
 
 export interface TerminalSettings { fontFamily: string; fontSize: number; scrollback: number }
 
@@ -20,6 +21,10 @@ const theme = {
   cyan: "#7dcfff", white: "#c0caf5", brightBlack: "#565f89", brightRed: "#ff8fa3", brightGreen: "#b9f27c",
   brightYellow: "#ffc777", brightBlue: "#8db4ff", brightMagenta: "#c9a8ff", brightCyan: "#a4e2ff", brightWhite: "#ffffff",
 };
+
+function fontFamily(s: TerminalSettings): string {
+  return `"${s.fontFamily}", "Cascadia Mono", Consolas, monospace`;
+}
 
 class Entry {
   term: Terminal;
@@ -32,11 +37,10 @@ class Entry {
 
   constructor(public id: string, s: TerminalSettings) {
     this.term = new Terminal({
-      // Match the daemon's initial PTY size so the screen buffer is right
-      // even before this terminal is ever shown.
+      // Replaced by sizeHidden() right away; only a fallback.
       cols: 120,
       rows: 32,
-      fontFamily: `"${s.fontFamily}", "Cascadia Mono", Consolas, monospace`,
+      fontFamily: fontFamily(s),
       fontSize: s.fontSize,
       scrollback: s.scrollback,
       cursorBlink: true,
@@ -72,9 +76,23 @@ class Entry {
     try {
       this.fit.fit();
       this.stream.resize(this.term.cols, this.term.rows);
+      recordFit(this);
     } catch {
       // element not measurable yet
     }
+  }
+
+  /** A size for a terminal that is not on screen, so the agent's PTY (and
+   *  the replayed screen menus are parsed from) wraps like it will look. */
+  sizeHidden(force = false) {
+    const g = guessSize(frame, lastFit, settings.fontSize, fontFamily(settings));
+    if (!g) {
+      if (force) this.stream.resize(this.term.cols, this.term.rows);
+      return;
+    }
+    if (!force && g.cols === this.term.cols && g.rows === this.term.rows) return;
+    this.term.resize(g.cols, g.rows);
+    this.stream.resize(g.cols, g.rows);
   }
 
   setWebgl(on: boolean) {
@@ -101,23 +119,65 @@ class Entry {
   }
 }
 
+const entries = new Map<string, Entry>();
+let settings: TerminalSettings = { fontFamily: "Cascadia Mono", fontSize: 14, scrollback: 10000 };
+let frame: HTMLElement | null = null; // the area a terminal fills when shown
+let visibleId = "";
+let lastFit: Fit | null = loadFit();
+
+// The cell size of a fitted terminal makes later guesses exact.
+function recordFit(e: Entry) {
+  const screen = e.el.querySelector<HTMLElement>(".xterm-screen");
+  if (!frame || !screen || !e.term.cols || !e.term.rows) return;
+  lastFit = {
+    cols: e.term.cols, rows: e.term.rows, w: frame.clientWidth, h: frame.clientHeight,
+    cellW: screen.clientWidth / e.term.cols, cellH: screen.clientHeight / e.term.rows, font: `${settings.fontSize} ${fontFamily(settings)}`,
+  };
+  saveFit(lastFit);
+}
+
+function sizeAllHidden() {
+  for (const e of entries.values()) if (e.id !== visibleId) e.sizeHidden();
+}
+
 /** Free a tab's terminal when its session is removed. */
 export function initTerminals() {
   onSessionRemoved((id) => terminals.dispose(id));
+  let t: ReturnType<typeof setTimeout> | undefined;
+  window.addEventListener("resize", () => {
+    clearTimeout(t);
+    t = setTimeout(sizeAllHidden, 250);
+  });
 }
 
-const entries = new Map<string, Entry>();
-let settings: TerminalSettings = { fontFamily: "Cascadia Mono", fontSize: 14, scrollback: 10000 };
-
 export const terminals = {
+  /** Applies the config's terminal settings, also to open terminals (a
+   *  terminal may exist before config.get answers, and Reload changes it). */
   configure(s: TerminalSettings) {
-    settings = s;
+    const same = s.fontFamily === settings.fontFamily && s.fontSize === settings.fontSize && s.scrollback === settings.scrollback;
+    settings = { ...s };
+    if (same) return;
+    for (const e of entries.values()) {
+      e.term.options.fontFamily = fontFamily(s);
+      e.term.options.fontSize = s.fontSize;
+      e.term.options.scrollback = s.scrollback;
+      // The new cell size is measured on the next render.
+      if (e.id === visibleId) requestAnimationFrame(() => e.fitNow());
+      else e.sizeHidden();
+    }
+  },
+  /** The element a shown terminal fills, used to size hidden ones. */
+  setFrame(el: HTMLElement | null) {
+    frame = el;
+    if (el) sizeAllHidden();
   },
   ensure(id: string): Entry {
     let e = entries.get(id);
     if (!e) {
       e = new Entry(id, settings);
       entries.set(id, e);
+      // The stream sends this once it opens, before the tab is ever shown.
+      e.sizeHidden(true);
     }
     return e;
   },
@@ -127,6 +187,7 @@ export const terminals = {
   /** Show a session's terminal inside container (WebGL only while visible). */
   attach(id: string, container: HTMLElement) {
     const e = this.ensure(id);
+    visibleId = id;
     for (const other of entries.values()) if (other !== e) other.setWebgl(false);
     if (e.el.parentElement !== container) container.replaceChildren(e.el);
     e.ensureOpen();
@@ -137,6 +198,7 @@ export const terminals = {
     });
   },
   detach(id: string) {
+    if (visibleId === id) visibleId = "";
     entries.get(id)?.setWebgl(false);
   },
   fit(id: string) {
@@ -148,13 +210,29 @@ export const terminals = {
   dispose(id: string) {
     entries.get(id)?.dispose();
     entries.delete(id);
+    if (visibleId === id) visibleId = "";
   },
   reconnectAll() {
     for (const e of entries.values()) e.stream.reconnect();
   },
-  /** Raw keystrokes to the session (as if typed in its terminal). */
+  /** Raw keystrokes to the session (as if typed in its terminal). Does
+   *  nothing once the tab is gone: a late menu pick must not open a new
+   *  stream to a removed session. */
   write(id: string, data: string) {
-    this.ensure(id).stream.write(data);
+    entries.get(id)?.stream.write(data);
+  },
+  /** Resolves once xterm has parsed everything received so far, so a
+   *  screen read sees the latest output. */
+  flush(id: string): Promise<void> {
+    const e = entries.get(id);
+    if (!e) return Promise.resolve();
+    return new Promise((resolve) => {
+      const t = setTimeout(resolve, 500);
+      e.term.write("", () => {
+        clearTimeout(t);
+        resolve();
+      });
+    });
   },
   /** Arrow key bytes as this TUI expects them (application cursor mode). */
   arrow(id: string, dir: "up" | "down"): string {

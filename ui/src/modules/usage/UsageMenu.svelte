@@ -20,7 +20,7 @@
   const summary = $derived(
     (config.snap?.profiles ?? [])
       .filter((p) => p.capabilities.usage)
-      .map((p) => ({ id: p.id, provider: p.provider, name: p.name, pct: tightest(usage.byProfile[p.id]?.windows ?? []) })),
+      .map((p) => ({ id: p.id, provider: p.provider, name: p.name, pct: tightest(usage.byProfile[p.id]?.windows) })),
   );
 
   // The panel is fixed-positioned beside the sidebar, so the sidebar's

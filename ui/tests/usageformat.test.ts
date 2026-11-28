@@ -17,6 +17,12 @@ test("tightest skips disabled windows", () => {
   assert.equal(tightest([]), null);
 });
 
+test("null windows (first poll failed) read as none", () => {
+  assert.equal(tightest(null), null);
+  assert.deepEqual(grouped(null), []);
+  assert.deepEqual(grouped(undefined), []);
+});
+
 test("grouped keeps order", () => {
   const g = grouped([w("Gemini", "Weekly", 1, "used"), w("Claude", "Weekly", 1, "used"), w("Gemini", "5 hours", 1, "used")]);
   assert.deepEqual(g.map(([k, ws]) => [k, ws.length]), [["Gemini", 2], ["Claude", 1]]);

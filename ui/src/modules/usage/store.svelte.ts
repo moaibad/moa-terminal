@@ -6,7 +6,8 @@ export const usage = $state({ byProfile: {} as Record<string, ProfileUsage>, ref
 
 function apply(list: ProfileUsage[]) {
   const next: Record<string, ProfileUsage> = {};
-  for (const u of list ?? []) next[u.profileId] = u;
+  // windows is null when a provider's first poll failed.
+  for (const u of list ?? []) next[u.profileId] = { ...u, windows: u.windows ?? [] };
   usage.byProfile = next;
   usage.refreshing = false;
 }

@@ -8,15 +8,23 @@
   import type { Session } from "../../core/types";
   import { chats } from "../chat/store.svelte";
   import ModelPicker from "../models/ModelPicker.svelte";
-  import { answer, askKind, prompts } from "../prompts/store.svelte";
+  import { answer, askKind, inputBlock, prompts, screenBlocks } from "../prompts/store.svelte";
   import { profileById } from "../profiles/store.svelte";
+  import { draftFor } from "./drafts";
 
+  // Keyed per session by the parent, so `session.id` never changes here.
   let { session }: { session: Session } = $props();
 
-  let text = $state("");
+  // svelte-ignore state_referenced_locally
+  const draft = draftFor(session.id);
+  let text = $state(draft.text);
   let error = $state("");
-  let sent: string[] = [];
+  let sending = $state(false);
   let recall = -1;
+
+  $effect(() => {
+    draft.text = text;
+  });
 
   const running = $derived(session.state === "running");
   const profile = $derived(profileById(session.profileId));
@@ -26,34 +34,53 @@
   const busy = $derived(running && (chats[session.id]?.busy ?? false));
   const showStop = $derived(busy && !text.trim());
   const kind = $derived(askKind(session.id));
+  // Not the card: a dismissed card still leaves its menu on screen.
+  const block = $derived(inputBlock(session.id));
   const question = $derived(kind === "question" ? prompts[session.id]?.structured[0] : undefined);
-  const canType = $derived(running && kind !== "waiting" && kind !== "menu" && !(question && !question.allowText));
+  const canType = $derived(running && !block && !(question && !question.allowText));
   const placeholder = $derived(
     !running
       ? "Session has ended"
-      : kind === "menu"
-        ? "Pick an option above"
-        : kind === "waiting"
-        ? "Answer in the terminal first"
-        : question
-          ? question.allowText
-            ? "Pick an option above or type your own answer"
-            : "Pick an option above"
-          : `Message ${name}`,
+      : block === "menu"
+        ? kind === "menu"
+          ? "Pick an option above"
+          : "A menu is open in the terminal: answer it there first"
+        : block === "waiting"
+          ? "Answer in the terminal first"
+          : question
+            ? question.allowText
+              ? "Pick an option above or type your own answer"
+              : "Pick an option above"
+            : `Message ${name}`,
   );
 
   async function send() {
     const t = text.trim();
-    if (!t || !canType) return;
+    if (!t || !canType || sending) return;
     error = "";
+    sending = true;
     try {
-      if (question) await answer(session.id, question, "", t);
-      else await rpc.call("input.text", { sessionId: session.id, text: t });
-      sent.push(t);
+      if (question) {
+        // The daemon answers structured prompts itself (it knows the menu
+        // the TUI shows for them), so no screen check here.
+        if (!(await answer(session.id, question, "", t))) return;
+      } else {
+        // Detection lags behind output: re-read the screen right before
+        // sending, since Enter on a menu would accept its default.
+        const why = await screenBlocks(session.id);
+        if (why) {
+          error = why;
+          return;
+        }
+        await rpc.call("input.text", { sessionId: session.id, text: t });
+      }
+      draft.sent.push(t);
       recall = -1;
       text = "";
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+    } finally {
+      sending = false;
     }
   }
 
@@ -65,12 +92,14 @@
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       void send();
-    } else if (e.key === "Escape" && !text) {
+    } else if (e.key === "Escape" && !text && busy) {
+      // Only while the agent works: Stop sends Esc, which on an idle TUI
+      // could cancel a dialog the chat bar hasn't detected yet.
       stop();
-    } else if (e.key === "ArrowUp" && !text && sent.length) {
+    } else if (e.key === "ArrowUp" && !text && draft.sent.length) {
       e.preventDefault();
-      recall = recall < 0 ? sent.length - 1 : Math.max(0, recall - 1);
-      text = sent[recall];
+      recall = recall < 0 ? draft.sent.length - 1 : Math.max(0, recall - 1);
+      text = draft.sent[recall];
     }
   }
 
@@ -78,7 +107,7 @@
 
 <div class="bar">
   {#if error}<div class="err">{error}</div>{/if}
-  <div class="box" class:waiting={kind !== null}>
+  <div class="box" class:waiting={kind !== null || block !== null}>
     <textarea bind:value={text} rows="1" {onkeydown} disabled={!canType} {placeholder}></textarea>
     <div class="row">
       {#if profile?.capabilities.models}<ModelPicker {session} />{/if}
@@ -86,7 +115,7 @@
         {#if showStop}
           <button class="primary" title="Stop (Esc)" onclick={stop}><Icon name="stop" size={13} /> Stop</button>
         {:else}
-          <button class="primary" title="Send (Enter)" disabled={!canType || !text.trim()} onclick={() => void send()}>
+          <button class="primary" title="Send (Enter)" disabled={!canType || sending || !text.trim()} onclick={() => void send()}>
             <Icon name="send" size={14} />
           </button>
         {/if}
