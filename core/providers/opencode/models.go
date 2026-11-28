@@ -52,3 +52,9 @@ func ParseModels(s string) []proto.ModelOption {
 
 // Efforts is empty: the TUI takes no --variant.
 func (p *Provider) Efforts() []string { return nil }
+
+// ResumeKeepsModel: `--session <id> --model X` still answers with the
+// conversation's last model, and POST /api/session/{id}/model did not change
+// the TUI's next turn either (opencode 1.19.6, verified 2026-11-28). Only the
+// TUI's own /models switches a started conversation.
+func (p *Provider) ResumeKeepsModel() bool { return true }

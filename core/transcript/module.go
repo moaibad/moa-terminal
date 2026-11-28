@@ -177,7 +177,9 @@ func (w *watcher) run() {
 			w.setBusy(busy)
 			continue
 		}
-		w.publish(msgs, ref.AgentSessionID != "" || len(msgs) > 0, busy)
+		// A new session is ready from the start: its conversation is simply
+		// empty until the first message (agy and opencode only get an id then).
+		w.publish(msgs, ref.AgentSessionID != "" || len(msgs) > 0 || ref.Mode == proto.ModeNew, busy)
 	}
 }
 

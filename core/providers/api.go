@@ -161,10 +161,22 @@ type ModelLister interface {
 	Efforts() []string
 }
 
+// ModelSticky is a ModelLister whose resumed conversations keep their own
+// model whatever --model says.
+type ModelSticky interface {
+	ResumeKeepsModel() bool
+}
+
 // ModelReporter reads the model an agent says it is using from its
 // statusline payload.
 type ModelReporter interface {
 	ModelFromStatusline(payload []byte) (string, bool)
+}
+
+// ModelPoller asks a running agent which model it uses: from the
+// conversation when it has replies (fromConversation), else its default.
+type ModelPoller interface {
+	ModelInUse(ctx context.Context, ref SessionRef) (name string, fromConversation bool, err error)
 }
 
 // TurnReporter tells from a hook whether a turn started (busy) or ended.

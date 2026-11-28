@@ -23,7 +23,7 @@ export interface Session {
 export interface SessionCreateReply { session: Session; alreadyOpen: boolean }
 
 export interface ModelOption { id: string; name: string }
-export interface ModelsReply { profileId: string; models: ModelOption[]; efforts: string[] }
+export interface ModelsReply { profileId: string; models: ModelOption[]; efforts: string[]; resumeKeepsModel?: boolean }
 
 export interface HistoryEntry { id: string; title: string; updatedAt: string }
 

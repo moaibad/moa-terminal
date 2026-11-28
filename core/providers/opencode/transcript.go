@@ -12,9 +12,11 @@ import (
 
 type apiMessage struct {
 	Info struct {
-		ID   string `json:"id"`
-		Role string `json:"role"`
-		Time struct {
+		ID         string `json:"id"`
+		Role       string `json:"role"`
+		ModelID    string `json:"modelID"`    // assistant messages
+		ProviderID string `json:"providerID"` // assistant messages
+		Time       struct {
 			Created int64 `json:"created"`
 		} `json:"time"`
 	} `json:"info"`

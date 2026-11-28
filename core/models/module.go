@@ -59,5 +59,9 @@ func (m *Module) List(ctx context.Context, profileID string) (proto.ModelsReply,
 	if efforts == nil {
 		efforts = []string{}
 	}
-	return proto.ModelsReply{ProfileID: profileID, Models: list, Efforts: efforts}, nil
+	reply := proto.ModelsReply{ProfileID: profileID, Models: list, Efforts: efforts}
+	if ms, ok := prov.(providers.ModelSticky); ok {
+		reply.ResumeKeepsModel = ms.ResumeKeepsModel()
+	}
+	return reply, nil
 }

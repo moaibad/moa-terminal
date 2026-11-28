@@ -33,13 +33,18 @@ function saveViews() {
   localStorage.setItem("moa.views", JSON.stringify(tabs.views));
 }
 
+// Ids of closed tabs: a late update for one must not bring it back.
+const gone = new Set<string>();
+
 function upsert(s: Session) {
+  if (gone.has(s.id)) return;
   const i = tabs.sessions.findIndex((x) => x.id === s.id);
   if (i >= 0) tabs.sessions[i] = s;
   else tabs.sessions.push(s);
 }
 
 function drop(id: string) {
+  gone.add(id);
   const i = tabs.sessions.findIndex((x) => x.id === id);
   if (i < 0) return;
   tabs.sessions.splice(i, 1);
@@ -107,17 +112,27 @@ export async function openSession(projectId: string, profileId: string, mode: Se
   }
 }
 
-/** Restarts a tab that has no conversation yet with another model, in the
- *  same place. */
-export async function relaunch(s: Session, choice: Choice) {
+/** Restarts a tab with another model/effort, in the same place: a new
+ *  session while there is no conversation yet, otherwise the same
+ *  conversation resumed. The old tab closes first, since a conversation that
+ *  is still open would just be focused instead of resumed. */
+export async function relaunch(s: Session, choice: Choice, resume: boolean) {
+  if (resume && !s.agentSessionId) return;
   const at = tabs.sessions.findIndex((x) => x.id === s.id);
   const view = viewOf(s.id);
-  const next = await openSession(s.projectId, s.profileId, "new", "", choice);
+  let next: Session | undefined;
+  if (resume) {
+    await closeSession(s.id);
+    next = await openSession(s.projectId, s.profileId, "resume", s.agentSessionId, choice);
+  } else {
+    next = await openSession(s.projectId, s.profileId, "new", "", choice);
+    if (next) await closeSession(s.id);
+  }
   if (!next) return;
   const i = tabs.sessions.findIndex((x) => x.id === next.id);
-  if (at >= 0 && i >= 0 && i !== at) tabs.sessions.splice(at, 0, ...tabs.sessions.splice(i, 1));
+  const want = Math.min(at, tabs.sessions.length - 1);
+  if (want >= 0 && i >= 0 && i !== want) tabs.sessions.splice(want, 0, ...tabs.sessions.splice(i, 1));
   setView(next.id, view);
-  await closeSession(s.id);
 }
 
 export async function closeSession(id: string) {

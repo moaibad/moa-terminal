@@ -14,4 +14,7 @@ type ModelsReply struct {
 	ProfileID string        `json:"profileId"`
 	Models    []ModelOption `json:"models"`
 	Efforts   []string      `json:"efforts"` // empty: the agent has no effort setting
+	// ResumeKeepsModel: resuming a conversation ignores --model (opencode),
+	// so only the agent's own picker switches a started one.
+	ResumeKeepsModel bool `json:"resumeKeepsModel,omitempty"`
 }

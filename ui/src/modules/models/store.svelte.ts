@@ -4,7 +4,7 @@ import type { ModelsReply } from "../../core/types";
 /** The model/effort picked for a profile; "" means the agent's default. */
 export interface Choice { model: string; effort: string }
 
-interface ListState { models: ModelsReply["models"]; efforts: string[]; loading: boolean; error: string }
+interface ListState { models: ModelsReply["models"]; efforts: string[]; resumeKeepsModel: boolean; loading: boolean; error: string }
 
 // Choices are remembered per profile, so New starts with the last pick.
 const KEY = "moa.modelChoice";
@@ -34,12 +34,12 @@ export function remember(profileId: string, c: Choice) {
 export function loadModels(profileId: string, force = false) {
   const cur = models.lists[profileId];
   if (cur && !force && (cur.loading || !cur.error)) return;
-  models.lists[profileId] = { models: cur?.models ?? [], efforts: cur?.efforts ?? [], loading: true, error: "" };
+  models.lists[profileId] = { models: cur?.models ?? [], efforts: cur?.efforts ?? [], resumeKeepsModel: cur?.resumeKeepsModel ?? false, loading: true, error: "" };
   rpc
     .call<ModelsReply>("models.list", { profileId })
-    .then((r) => (models.lists[profileId] = { models: r.models ?? [], efforts: r.efforts ?? [], loading: false, error: "" }))
+    .then((r) => (models.lists[profileId] = { models: r.models ?? [], efforts: r.efforts ?? [], resumeKeepsModel: !!r.resumeKeepsModel, loading: false, error: "" }))
     .catch((e) => {
-      models.lists[profileId] = { models: [], efforts: [], loading: false, error: e instanceof Error ? e.message : String(e) };
+      models.lists[profileId] = { models: [], efforts: [], resumeKeepsModel: false, loading: false, error: e instanceof Error ? e.message : String(e) };
     });
 }
 

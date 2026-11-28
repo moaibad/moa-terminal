@@ -1,27 +1,38 @@
 <script lang="ts">
-  // The model chip in the chat bar. Before the first message, picking a
-  // model restarts the session with it (nothing is lost yet). After that the
-  // pick is remembered for new sessions: the agent's own /model switches a
-  // running conversation.
+  // The model chip in the chat bar. Picks are drafted, then Apply restarts
+  // the tab with --model/--effort: a fresh session while there is no
+  // conversation yet, otherwise the same conversation resumed. The pick is
+  // also remembered for the profile's next sessions.
   import Icon from "../../core/ui/Icon.svelte";
   import type { Session } from "../../core/types";
   import { chats } from "../chat/store.svelte";
   import { relaunch } from "../tabs/store.svelte";
-  import { choiceFor, loadModels, modelLabel, models, remember } from "./store.svelte";
+  import { loadModels, modelLabel, models, remember } from "./store.svelte";
 
   let { session }: { session: Session } = $props();
 
   let open = $state(false);
   let query = $state("");
+  let draft = $state({ model: "", effort: "" });
   let root = $state<HTMLDivElement>();
   let search = $state<HTMLInputElement>();
 
   const list = $derived(models.lists[session.profileId]);
-  const started = $derived((chats[session.id]?.messages.length ?? 0) > 0);
-  const canRestart = $derived(!started && session.state === "running");
-  // What the picker marks: the tab's own launch options while they can still
-  // change, otherwise what new sessions will get.
-  const current = $derived(canRestart ? { model: session.model ?? "", effort: session.effort ?? "" } : choiceFor(session.profileId));
+  const chat = $derived(chats[session.id]);
+  const started = $derived((chat?.messages.length ?? 0) > 0);
+  const busy = $derived(chat?.busy ?? false);
+  const blocked = $derived(
+    session.state !== "running"
+      ? "The session has ended."
+      : busy
+        ? "The agent is working. Pick again once it is done."
+        : started && list?.resumeKeepsModel
+          ? "This agent keeps a conversation's model on restart. Switch it with /models in the terminal."
+          : started && !session.agentSessionId
+            ? "This conversation can't be resumed yet. Try again in a moment."
+            : "",
+  );
+  const changed = $derived(draft.model !== (session.model ?? "") || draft.effort !== (session.effort ?? ""));
   const label = $derived(modelLabel(session.profileId, session.model ?? "", session.effort ?? "", session.modelName));
   const shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -33,18 +44,18 @@
     open = !open;
     if (open) {
       query = "";
+      draft = { model: session.model ?? "", effort: session.effort ?? "" };
       loadModels(session.profileId);
       queueMicrotask(() => search?.focus());
     }
   }
 
-  function pick(model: string, effort: string) {
-    const c = { model, effort };
+  function apply() {
+    if (!changed || blocked) return;
+    const c = { ...draft };
     remember(session.profileId, c);
-    if (canRestart && (model !== (session.model ?? "") || effort !== (session.effort ?? ""))) {
-      open = false;
-      void relaunch(session, c);
-    }
+    open = false;
+    void relaunch(session, c, started);
   }
 
   function onwindowclick(e: MouseEvent) {
@@ -65,12 +76,12 @@
       {/if}
       <div class="list">
         {#if !query}
-          <button class="ghost opt" class:on={current.model === ""} onclick={() => pick("", current.effort)}>
+          <button class="ghost opt" class:on={draft.model === ""} onclick={() => (draft.model = "")}>
             <span>Default</span><span class="faint">the agent's own setting</span>
           </button>
         {/if}
         {#each shown as m (m.id)}
-          <button class="ghost opt" class:on={current.model === m.id} onclick={() => pick(m.id, current.effort)} title={m.id}>
+          <button class="ghost opt" class:on={draft.model === m.id} onclick={() => (draft.model = m.id)} title={m.id}>
             <span>{m.name}</span>{#if m.name !== m.id}<span class="faint id">{m.id}</span>{/if}
           </button>
         {/each}
@@ -85,14 +96,17 @@
       {#if list?.efforts.length}
         <div class="efforts">
           <span class="faint">Effort</span>
-          <button class="ghost eff" class:on={current.effort === ""} onclick={() => pick(current.model, "")}>default</button>
+          <button class="ghost eff" class:on={draft.effort === ""} onclick={() => (draft.effort = "")}>default</button>
           {#each list.efforts as e (e)}
-            <button class="ghost eff" class:on={current.effort === e} onclick={() => pick(current.model, e)}>{e}</button>
+            <button class="ghost eff" class:on={draft.effort === e} onclick={() => (draft.effort = e)}>{e}</button>
           {/each}
         </div>
       {/if}
-      <div class="faint foot">
-        {canRestart ? "Picking restarts this tab with the new model (no conversation yet)." : "Applies to new sessions. To switch this conversation, use /model in the terminal."}
+      <div class="foot">
+        <span class="faint">
+          {blocked || (started ? "Restarts this tab and resumes this conversation." : "Restarts this tab (no conversation yet).")}
+        </span>
+        <button class="primary" disabled={!changed || !!blocked} onclick={apply}>Apply</button>
       </div>
     </div>
   {/if}
@@ -117,5 +131,6 @@
   .eff.on { background: var(--accent-bg); color: var(--text); }
   .note { padding: 6px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
   .err { color: var(--danger); }
-  .foot { font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 6px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 6px; }
+  .foot button { padding: 3px 12px; flex: none; }
 </style>

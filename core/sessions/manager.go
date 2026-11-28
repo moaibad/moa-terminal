@@ -103,6 +103,11 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	if req.Mode == "" {
 		req.Mode = proto.ModeNew
 	}
+	// An agent that ignores --model on resume would only make the tab claim
+	// a model it isn't using.
+	if ms, ok := prov.(providers.ModelSticky); ok && ms.ResumeKeepsModel() && req.Mode == proto.ModeResume {
+		req.Model, req.Effort = "", ""
+	}
 	// They become command-line arguments, and a .cmd shim runs through
 	// cmd.exe: allow only plain model names.
 	if !optionRe.MatchString(req.Model) || !optionRe.MatchString(req.Effort) {
@@ -163,6 +168,9 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	if tp, ok := prov.(providers.TitleProvider); ok {
 		go m.titleLoop(s, tp)
 	}
+	if mp, ok := prov.(providers.ModelPoller); ok {
+		go m.modelLoop(s, mp)
+	}
 	info := s.Info()
 	m.emit("session.created", info)
 	return proto.SessionCreateReply{Session: info}, nil
@@ -177,9 +185,11 @@ func (m *Manager) wait(s *Session) {
 	s.info.State = proto.StateExited
 	s.info.ExitCode = code
 	s.mu.Unlock()
-	close(s.done)
 	m.log.Info("session exit", "id", s.info.ID, "code", code)
+	// Announce the exit before Remove (waiting on done) announces the
+	// removal, or a client would re-add the closed tab as exited.
 	m.emit("session.updated", s.Info())
+	close(s.done)
 }
 
 // resolveLoop learns the agent's own session id for providers that cannot
@@ -234,6 +244,44 @@ func (m *Manager) titleLoop(s *Session, tp providers.TitleProvider) {
 		s.mu.Lock()
 		changed := s.info.Name != title
 		s.info.Name = title
+		s.mu.Unlock()
+		if changed {
+			m.emit("session.updated", s.Info())
+		}
+	}
+}
+
+// modelLoop keeps ModelName current for agents that report it on request,
+// asking again only after new output. A default from the agent's config
+// never hides a model moa asked for at launch.
+func (m *Manager) modelLoop(s *Session, mp providers.ModelPoller) {
+	t := time.NewTicker(5 * time.Second)
+	defer t.Stop()
+	var seen time.Time
+	for {
+		select {
+		case <-s.done:
+			return
+		case <-t.C:
+		}
+		out := s.LastOutput()
+		if !seen.IsZero() && !out.After(seen) {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		name, fromConv, err := mp.ModelInUse(ctx, s.Ref())
+		cancel()
+		if err != nil || name == "" {
+			continue // server not up yet: try again next tick
+		}
+		seen = out
+		s.mu.Lock()
+		if !fromConv && s.info.Model != "" {
+			s.mu.Unlock()
+			continue
+		}
+		changed := s.info.ModelName != name
+		s.info.ModelName = name
 		s.mu.Unlock()
 		if changed {
 			m.emit("session.updated", s.Info())
