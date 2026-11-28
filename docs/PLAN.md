@@ -84,7 +84,7 @@
 11. Collapsible sidebar (`Ctrl+Shift+B`) that becomes a rail of project initials.
 12. Terminal: colors, resize, clickable links, Windows Terminal–style copy/paste.
 13. Closing a running tab asks for confirmation. Exited tabs are marked with **Run again** / **Close**.
-14. Dark themes, picked under **Theme** in the sidebar footer: **Glass** (default: frosted panels), **Graphite** (flat), **Floating** (two soft cards), **OLED** (pure black). Semi-monochrome: providers are told apart by their own logos (Claude, Antigravity, OpenCode) in one color, not by color; red stays for warnings. A theme is CSS tokens (`ui/src/styles/themes/<id>.css`) plus one entry in `ui/src/modules/themes/registry.ts` (which also holds its terminal colors); the pick is kept in `ui.json`.
+14. Dark themes, picked under **Theme** in the sidebar footer: **Glass** (default: frosted panels), **Graphite** (flat), **Floating** (two soft cards), **OLED** (pure black). Semi-monochrome: providers are told apart by their own logos (Claude, Antigravity, OpenCode) in one color, not by color; red stays for warnings. A theme is CSS tokens (`ui/src/styles/themes/<id>.css`) plus one entry in `ui/src/modules/themes/registry.ts` (which also holds its terminal colors); the pick is kept in `ui.json`. The window is frameless: moa draws its own title bar above both panels (wordmark, minimise / maximise / close; the sidebar toggle sits in the sidebar, next to Add (on the rail when collapsed)); its empty part and the tab bar's move the window, and a double click maximises or restores it.
 
 **Resilience**
 15. Sessions keep running when the window closes; tabs and output come back when it reopens.

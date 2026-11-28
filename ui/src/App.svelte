@@ -16,6 +16,7 @@
   import TabBar from "./modules/tabs/TabBar.svelte";
   import { activeSession, chatSupported, cycleTab, effectiveView as viewShown, setView, tabs, toggleView } from "./modules/tabs/store.svelte";
   import TerminalView from "./modules/terminal/TerminalView.svelte";
+  import TitleBar from "./modules/window/TitleBar.svelte";
   import { terminals } from "./modules/terminal/terminal";
 
   for (const init of modules) init();
@@ -63,6 +64,7 @@
 <svelte:window onkeydowncapture={onkeydown} />
 
 <div class="app">
+  <TitleBar />
   <ConnectionBanner />
   <div class="main">
     {#if layout.sidebarCollapsed}<SidebarRail />{:else}<Sidebar />{/if}
@@ -105,7 +107,8 @@
 
 <style>
   .app { display: flex; flex-direction: column; height: 100%; }
-  .main { flex: 1; display: flex; min-height: 0; padding: var(--shell-pad); gap: var(--shell-gap); }
+  /* no top padding: the title bar is above */
+  .main { flex: 1; display: flex; min-height: 0; padding: 0 var(--shell-pad) var(--shell-pad); gap: var(--shell-gap); }
   /* overflow: the terminal and tab bar must not paint past rounded corners */
   .work { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--work-bg); border-width: var(--work-border-width); overflow: hidden; }
   .stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }

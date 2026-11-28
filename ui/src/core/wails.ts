@@ -1,5 +1,5 @@
 // Calls into the thin Go app service (moa/app.Service) via the Wails runtime.
-import { Call, Browser } from "@wailsio/runtime";
+import { Call, Browser, Window } from "@wailsio/runtime";
 
 export interface DaemonConn { url: string; token: string; version: string }
 export interface AppInfo { version: string; dev: boolean; home: string }
@@ -46,3 +46,16 @@ export function openURL(url: string): void {
   }
   void Browser.OpenURL(url).catch(() => window.open(url, "_blank"));
 }
+
+/** Whether this page runs in moa's own (frameless) window, which then needs
+ *  the UI's title bar buttons. False in a plain browser. */
+export function inAppWindow(): boolean {
+  return !fromQuery();
+}
+
+export const appWindow = {
+  minimise: () => void Window.Minimise().catch(() => {}),
+  toggleMaximise: () => void Window.ToggleMaximise().catch(() => {}),
+  close: () => void Window.Close().catch(() => {}),
+  isMaximised: (): Promise<boolean> => Window.IsMaximised().catch(() => false),
+};

@@ -4,8 +4,8 @@
   import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import type { Session } from "../../core/types";
   import ViewToggle from "../layout/ViewToggle.svelte";
-  import { layout, toggleSidebar } from "../layout/store.svelte";
   import { config, profileById } from "../profiles/store.svelte";
+  import { titleBarPointerDown } from "../window/titlebar";
   import { activate, closeSession, tabs } from "./store.svelte";
 
   let confirming = $state<Session | null>(null);
@@ -25,13 +25,9 @@
   }
 </script>
 
-<div class="bar">
-  <!-- An open sidebar has its own hide button next to the wordmark. -->
-  {#if layout.sidebarCollapsed}
-    <button class="ghost side" title="Show sidebar (Ctrl+Shift+B)" aria-label="Show sidebar" onclick={toggleSidebar}>
-      <Icon name="sidebar" size={15} />
-    </button>
-  {/if}
+<!-- Its empty part also moves the window, like the title bar above. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="bar" onpointerdown={titleBarPointerDown}>
   <div class="tabs">
     {#each tabs.sessions as s (s.id)}
       <div class="tab" class:active={s.id === tabs.activeId} class:exited={s.state === "exited"}>
@@ -59,10 +55,10 @@
 {/if}
 
 <style>
-  .bar { display: flex; align-items: center; height: 40px; flex: none; background: var(--tabbar-bg); border-bottom: 1px solid var(--border); }
-  .side { padding: 4px 8px; margin: 0 4px; color: var(--text-2); }
+  /* drag: the empty part of the bar moves the window (tabs and buttons opt out) */
+  .bar { display: flex; align-items: center; height: 40px; flex: none; background: var(--tabbar-bg); border-bottom: 1px solid var(--border); --wails-draggable: drag; user-select: none; }
   .tabs { flex: 1; display: flex; gap: var(--tab-gap); overflow-x: auto; height: 100%; min-width: 0; padding: var(--tabbar-pad); }
-  .tab { display: flex; align-items: center; border-right: var(--tab-sep); border-radius: var(--tab-radius); margin: var(--tab-margin); max-width: 240px; }
+  .tab { --wails-draggable: no-drag; display: flex; align-items: center; border-right: var(--tab-sep); border-radius: var(--tab-radius); margin: var(--tab-margin); max-width: 240px; }
   .tab:hover:not(.active) { background: var(--bg-2); }
   .tab.active { background: var(--tab-active-bg); box-shadow: var(--tab-active-shadow); }
   .label { border: 0; padding: 0 6px 0 12px; height: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); display: flex; gap: 7px; align-items: center; }

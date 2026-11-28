@@ -34,6 +34,10 @@
   --panel-blur: none;
   --panel-shadow: none;
 
+  /* the window's own title bar (the window is frameless) */
+  --titlebar-bg: var(--bg-1);
+  --titlebar-border: var(--border);
+
   /* tab bar */
   --tabbar-bg: var(--bg-1);
   --tabbar-pad: 0;
@@ -56,6 +60,10 @@
 
   --input-bg: var(--bg-1);
   --usage-bar: var(--text-2);
+
+  /* the window's close button on hover: Windows' own red, in every theme */
+  --close-bg: #c42b1c;
+  --close-fg: #ffffff;
 
   /* code highlighting stays close to monochrome */
   --hl-keyword: #e4e4e7;
@@ -113,6 +121,10 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--bg-3); background-clip: padding-box; border-radius: 6px; border: 2px solid transparent; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* The window is frameless: areas marked --wails-draggable: drag move it.
+   The property inherits, so anything clickable opts out. */
+button, input, textarea, select, a, [role="menu"], [role="listbox"], [role="dialog"] { --wails-draggable: no-drag; }
 
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }

@@ -74,6 +74,10 @@ func main() {
 		MinHeight:        560,
 		BackgroundColour: application.NewRGB(10, 12, 18), // the default (Glass) theme's ground
 		URL:              "/",
+		// The UI draws its own title bar (the tab bar): drag area plus
+		// minimise / maximise / close. Windows keeps the shadow and the
+		// rounded corners of a frameless window.
+		Frameless: true,
 	})
 
 	if err := a.Run(); err != nil {

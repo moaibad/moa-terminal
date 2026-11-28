@@ -9,11 +9,13 @@
 </script>
 
 <aside class="sidebar moa-panel">
-  <div class="brand">
-    <span class="word">moa</span>
-    <button class="ghost hide" title="Hide sidebar (Ctrl+Shift+B)" aria-label="Hide sidebar" onclick={toggleSidebar}><Icon name="sidebar" size={15} /></button>
+  <div class="projects">
+    <ProjectList>
+      {#snippet tools()}
+        <button class="ghost hide" title="Hide sidebar (Ctrl+Shift+B)" aria-label="Hide sidebar" onclick={toggleSidebar}><Icon name="sidebar" size={15} /></button>
+      {/snippet}
+    </ProjectList>
   </div>
-  <div class="projects"><ProjectList /></div>
   {#if config.snap?.errors.length}
     <div class="errors">
       {#each config.snap.errors as e (e)}<div>{e}</div>{/each}
@@ -34,9 +36,7 @@
     width: 256px; flex: none; display: flex; flex-direction: column; gap: 10px;
     padding: 12px 10px 10px; background: var(--side-bg); border-width: var(--side-border-width); min-height: 0;
   }
-  .brand { display: flex; align-items: center; justify-content: space-between; padding: 0 0 2px 6px; }
-  .word { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; }
-  .hide { display: flex; padding: 4px 6px; color: var(--text-2); }
+  .hide { display: flex; padding: 3px 5px; color: var(--text-2); }
   .projects { flex: 1; overflow: auto; min-height: 0; }
   .errors { color: var(--warning); background: var(--warning-bg); border-radius: var(--radius); padding: 6px 8px; font-size: 12px; }
   .foot { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 8px; }

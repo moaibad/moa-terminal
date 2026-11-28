@@ -2,7 +2,11 @@
   import Icon from "../../core/ui/Icon.svelte";
   import { addProject } from "../../core/wails";
   import { config, loadConfig } from "../profiles/store.svelte";
+  import type { Snippet } from "svelte";
   import ProjectItem from "./ProjectItem.svelte";
+
+  // tools: extra buttons for the header row, after Add (the sidebar's toggle).
+  let { tools }: { tools?: Snippet } = $props();
 
   let expandedId = $state(localStorage.getItem("moa.expandedProject") ?? "");
   let error = $state("");
@@ -32,7 +36,10 @@
 
 <div class="head">
   <span class="faint">Projects</span>
-  <button class="ghost add" title="Add a project folder" onclick={() => void add()}><Icon name="plus" size={14} /> Add</button>
+  <span class="acts">
+    <button class="ghost add" title="Add a project folder" onclick={() => void add()}><Icon name="plus" size={14} /> Add</button>
+    {@render tools?.()}
+  </span>
 </div>
 {#if error}<div class="err">{error}</div>{/if}
 <div class="list">
@@ -49,6 +56,7 @@
 
 <style>
   .head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; }
+  .acts { display: flex; align-items: center; gap: 2px; }
   .add { display: flex; align-items: center; gap: 4px; padding: 2px 6px; color: var(--text-2); font-size: 12px; }
   .list { display: flex; flex-direction: column; gap: 2px; }
   .empty { font-size: 12px; padding: 4px; line-height: 1.5; }

@@ -25,6 +25,9 @@
   --panel-blur: none;
   --panel-shadow: none;
 
+  --titlebar-bg: #000000;
+  --titlebar-border: #1f1f1f;
+
   --tabbar-bg: #000000;
   --tabbar-pad: 0;
   --tab-gap: 0px;
