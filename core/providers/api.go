@@ -35,6 +35,8 @@ type LaunchRequest struct {
 	MoaSessionID string
 	Env          launcher.Env // clean env + MOA_* vars; provider may add more
 	StateDir     string       // ~/.moa/state/sessions/<id>, already created
+	Model        string       // "" = the agent's default; validated by the caller
+	Effort       string       // "" = the agent's default; ignored without an effort setting
 }
 
 // LaunchSpec is what the session manager runs: Binary + Args in Project.Dir.
@@ -152,6 +154,24 @@ type PromptProvider interface {
 	AnswerPrompt(ctx context.Context, ref SessionRef, p proto.Prompt, a proto.PromptAnswer) ([][]byte, error)
 }
 
+// ModelLister offers the models (and effort levels) a session can launch
+// with. Efforts is empty when the agent has no effort setting.
+type ModelLister interface {
+	ListModels(ctx context.Context) ([]proto.ModelOption, error)
+	Efforts() []string
+}
+
+// ModelReporter reads the model an agent says it is using from its
+// statusline payload.
+type ModelReporter interface {
+	ModelFromStatusline(payload []byte) (string, bool)
+}
+
+// TurnReporter tells from a hook whether a turn started (busy) or ended.
+type TurnReporter interface {
+	TurnFromHook(payload []byte) (busy bool, known bool)
+}
+
 // Capabilities reports which optional parts a provider implements.
 func Capabilities(p Provider) proto.ProfileCapabilities {
 	_, h := p.(HistoryProvider)
@@ -161,7 +181,8 @@ func Capabilities(p Provider) proto.ProfileCapabilities {
 	_, pr := p.(PromptProvider)
 	_, hd := p.(HistoryDeleter)
 	_, hr := p.(HistoryRenamer)
-	return proto.ProfileCapabilities{History: h, HistoryDelete: hd, HistoryRename: hr, Usage: u1 || u2, Transcript: t, Prompts: pr}
+	_, ml := p.(ModelLister)
+	return proto.ProfileCapabilities{History: h, HistoryDelete: hd, HistoryRename: hr, Usage: u1 || u2, Transcript: t, Prompts: pr, Models: ml}
 }
 
 // BracketedPaste wraps text so multi-line input arrives as one paste and is

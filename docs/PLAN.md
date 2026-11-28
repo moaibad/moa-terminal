@@ -28,9 +28,9 @@
 **Projects & sessions**
 1. Project list in the sidebar, read from config (**starts empty**). **Add** opens a folder picker and writes the project to `config.json` (relative to `codeRoot` when inside it). **Open config folder** and **Reload** stay available. Projects whose folder is missing are flagged.
    - A built-in **No project** entry always sits on top: sessions without a project run in one fixed folder, `scratchDir` (default `~/.moa/scratch`), so trust prompts are answered once and their history stays together. Its id `_scratch` is reserved.
-2. Profile picker: Claude / Antigravity / OpenCode.
-3. **New** and **Continue** (`--continue`).
-4. **History per project** (last 10 + an **All history** dialog with a filter) and **resume** for all three providers. Resuming a conversation that is already open focuses its tab.
+2. No global profile picker: the profile is chosen per session. **New ▾** on a project opens a menu of profiles (Claude / Antigravity / OpenCode).
+3. No **Continue** button: continuing is clicking the newest conversation in the history. (`--continue` is still used to re-run an exited tab whose conversation id is unknown.)
+4. **History per project, every provider together** (last 10 + an **All history** dialog with a filter), newest first, each row with its profile's chip in the provider's color. Clicking one **resumes** it with that profile. Resuming a conversation that is already open focuses its tab. A provider whose listing fails is left out instead of hiding the rest.
    - **Rename** and **Delete** on hover, also for a conversation open in a tab. Delete asks for confirmation, and an open tab on that conversation is closed (its agent stopped) first, so the agent can't write it back. A rename of an open conversation goes through its tab, so the agent sees the new title too.
      - claude: rename appends the same `custom-title` record its `/rename` writes; delete removes the transcript and its side folder.
      - opencode: rename via its API (`PATCH /session/{id}`): the open tab's `--port`, or a temporary `opencode serve`. Delete via `opencode session delete`.
@@ -43,7 +43,9 @@
 7. Many tabs, `Ctrl+Tab` / `Ctrl+Shift+Tab`.
 8. **Chat | Terminal per tab** (toggle top right, new tabs open in Chat):
    - **Terminal** is the terminal alone, filling the tab and typed into directly. Menus, approvals and trust dialogs are answered there.
-   - **Chat** is the conversation (markdown, code blocks, collapsible tool calls and thinking) plus the **chat bar**: Send and **Stop** (Esc). The terminal keeps running behind it.
+   - **Chat** is the conversation (markdown, code blocks, collapsible tool calls and thinking) plus the **chat bar**. The terminal keeps running behind it.
+     - The send button becomes **Stop** only while the agent is working and nothing is typed; Esc in an empty chat bar also stops. "Working" comes from claude's hooks (`UserPromptSubmit` … `Stop`, or 15 s without output, since an interrupted turn may send no `Stop`); for agy and opencode it is output in the last 1.5 s.
+     - **Model and effort** chip at its bottom left. It shows the model the agent reports (claude's statusline, e.g. "Sonnet 5.5"), else the one requested at launch, else "Default model". The picker lists `models.list`: claude's aliases (fable, opus, sonnet, haiku), `agy models`, `opencode models` (with a search box); efforts low…max for claude and agy (`--effort`), none for opencode (its TUI has no `--variant`). Before the first message a pick restarts the tab with `--model`/`--effort` in the same place; after it, the pick is remembered for that profile's next sessions (switch a running conversation with the agent's own `/model`). The last pick per profile is used by New and resume. Model and effort are checked against `^[A-Za-z0-9._:/\[\]-]{0,120}$` before they become arguments.
 9. **The agent waiting on the user shows as a card docked right above the chat bar** (chat view only), so it never scrolls out of sight:
    - a question or permission request (claude AskUserQuestion via hooks, opencode via its API): options as buttons; a typed answer goes through the chat bar;
    - a TUI selection menu (agy and claude dialogs, `/model`, permission prompts): its question and options are **read from the screen** and shown as buttons. A click moves the cursor with arrow keys, **re-reads the screen, and presses Enter only if the cursor is on the chosen option**; otherwise nothing is answered and the card says to use the terminal;
@@ -175,10 +177,11 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | `hello` | `{protocolVersion, client}` | `{protocolVersion, daemonVersion, dev}` |
 | `config.get` | – | `{projects, profiles, ui, terminal, errors, paths}` |
 | `ui.get` / `ui.set` | – / `{sidebarCollapsed, lastProfileId}` | |
-| `session.list` / `create` / `kill` / `remove` | `{projectId, profileId, mode, resumeId?}` / `{id}` | `Session`, `{session, alreadyOpen}` |
+| `session.list` / `create` / `kill` / `remove` | `{projectId, profileId, mode, resumeId?, model?, effort?}` / `{id}` | `Session` (+ `model?, effort?, modelName?`), `{session, alreadyOpen}` |
 | `input.text` / `input.keys` / `input.stop` | `{sessionId, text}` / `{sessionId, keys[]}` / `{id}` | |
 | `history.list` | `{projectId, profileId, limit?, query?}` | `[{id, title, updatedAt}]` |
 | `history.rename` / `history.delete` | `{projectId, profileId, id, title}` / `{projectId, profileId, id}` | |
+| `models.list` | `{profileId}` | `{profileId, models[{id, name}], efforts[]}` |
 | `usage.get` / `usage.refresh` | – / `{profileId}` | `[{profileId, windows[], updatedAt, error?}]` |
 | `transcript.subscribe` / `unsubscribe` | `{sessionId}` | first event is a full reset |
 | `prompts.get` / `prompts.answer` / `prompts.dismiss` | `{id}` / `{sessionId, promptId, optionId?, text?}` / `{id}` | |

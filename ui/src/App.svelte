@@ -84,7 +84,7 @@
             <Icon name="loader" spin /> Connecting to the daemon…
           {:else}
             <div class="title">No sessions yet</div>
-            <div class="faint">Pick a project in the sidebar, then click <b>New</b> or <b>Continue</b>.</div>
+            <div class="faint">Pick a project in the sidebar, then click <b>New</b> or a past conversation.</div>
           {/if}
         </div>
       {/if}

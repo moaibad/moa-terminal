@@ -23,6 +23,7 @@ const (
 	fallback    = 3 * time.Second // reload even without output (e.g. file written later)
 	minInterval = 700 * time.Millisecond
 	busyWindow  = 1500 * time.Millisecond
+	turnQuiet   = 15 * time.Second
 )
 
 type Module struct {
@@ -153,6 +154,11 @@ func (w *watcher) run() {
 		}
 		out := w.s.LastOutput()
 		busy := time.Since(out) < busyWindow
+		// Hooks (claude) say exactly when a turn runs. An interrupted turn
+		// may never send Stop, so a turn without output for a while is over.
+		if b, known := w.s.Turn(); known {
+			busy = b && time.Since(out) < turnQuiet
+		}
 		changed := out.After(seenOutput) && time.Since(out) >= quiet
 		due := first || time.Since(lastLoad) > every || (changed && time.Since(lastLoad) > minGap)
 		if !due {

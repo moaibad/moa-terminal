@@ -1,0 +1,50 @@
+import { rpc } from "../../core/rpc";
+import type { ModelsReply } from "../../core/types";
+
+/** The model/effort picked for a profile; "" means the agent's default. */
+export interface Choice { model: string; effort: string }
+
+interface ListState { models: ModelsReply["models"]; efforts: string[]; loading: boolean; error: string }
+
+// Choices are remembered per profile, so New starts with the last pick.
+const KEY = "moa.modelChoice";
+export const models = $state({
+  choices: load(),
+  lists: {} as Record<string, ListState>,
+});
+
+function load(): Record<string, Choice> {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+export function choiceFor(profileId: string): Choice {
+  return models.choices[profileId] ?? { model: "", effort: "" };
+}
+
+export function remember(profileId: string, c: Choice) {
+  models.choices[profileId] = c;
+  localStorage.setItem(KEY, JSON.stringify(models.choices));
+}
+
+/** Loads a profile's model list once (the daemon caches it too). */
+export function loadModels(profileId: string, force = false) {
+  const cur = models.lists[profileId];
+  if (cur && !force && (cur.loading || !cur.error)) return;
+  models.lists[profileId] = { models: cur?.models ?? [], efforts: cur?.efforts ?? [], loading: true, error: "" };
+  rpc
+    .call<ModelsReply>("models.list", { profileId })
+    .then((r) => (models.lists[profileId] = { models: r.models ?? [], efforts: r.efforts ?? [], loading: false, error: "" }))
+    .catch((e) => {
+      models.lists[profileId] = { models: [], efforts: [], loading: false, error: e instanceof Error ? e.message : String(e) };
+    });
+}
+
+/** "Opus · high", the agent's own name for its model when it reported one. */
+export function modelLabel(profileId: string, model: string, effort: string, reported = ""): string {
+  const name = reported || models.lists[profileId]?.models.find((m) => m.id === model)?.name || model || "Default model";
+  return effort ? `${name} · ${effort}` : name;
+}

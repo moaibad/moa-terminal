@@ -89,12 +89,40 @@ func (m *Manager) Register(r *rpc.Router) {
 		if !ok {
 			return
 		}
+		if tr, ok := s.provider.(providers.TurnReporter); ok {
+			if busy, known := tr.TurnFromHook(payload); known {
+				s.setTurn(busy)
+			}
+		}
 		hc, ok := s.provider.(providers.HookConsumer)
 		if !ok {
 			return
 		}
 		if info, ok := hc.SessionFromHook(payload); ok {
 			m.SetSessionInfo(moaID, info)
+		}
+	})
+
+	// The statusline says which model the agent is actually using.
+	r.OnIngest("statusline", func(moaID string, payload []byte) {
+		s, ok := m.Get(moaID)
+		if !ok {
+			return
+		}
+		mr, ok := s.provider.(providers.ModelReporter)
+		if !ok {
+			return
+		}
+		name, ok := mr.ModelFromStatusline(payload)
+		if !ok {
+			return
+		}
+		s.mu.Lock()
+		changed := s.info.ModelName != name
+		s.info.ModelName = name
+		s.mu.Unlock()
+		if changed {
+			m.emit("session.updated", s.Info())
 		}
 	})
 }

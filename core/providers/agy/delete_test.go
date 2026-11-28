@@ -52,3 +52,11 @@ func TestDeleteHistory(t *testing.T) {
 		t.Error("path-like id accepted")
 	}
 }
+
+func TestParseModels(t *testing.T) {
+	out := "Fetching available models...\ngemini-4-hydrogen-high\tGemini 4 Hydrogen (High)\nclaude-sonnet-4-6\tClaude Sonnet 4.6 (Thinking)\n\nweird line\n"
+	got := ParseModels(out)
+	if len(got) != 2 || got[0].ID != "gemini-4-hydrogen-high" || got[1].Name != "Claude Sonnet 4.6 (Thinking)" {
+		t.Fatalf("got %+v", got)
+	}
+}

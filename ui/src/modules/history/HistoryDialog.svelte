@@ -1,19 +1,19 @@
 <script lang="ts">
   import Dialog from "../../core/ui/Dialog.svelte";
-  import type { HistoryEntry, Profile, Project } from "../../core/types";
-  import { listHistory } from "./api";
+  import type { Profile, Project } from "../../core/types";
+  import { listAllHistory, type ProfileEntry } from "./api";
   import HistoryRow from "./HistoryRow.svelte";
 
-  let { project, profile, onpick, onchanged, onclose }: {
+  let { project, profiles, onpick, onchanged, onclose }: {
     project: Project;
-    profile: Profile;
-    onpick: (id: string) => void;
+    profiles: Profile[];
+    onpick: (id: string, profile: Profile) => void;
     onchanged: () => void;
     onclose: () => void;
   } = $props();
 
   let query = $state("");
-  let items = $state<HistoryEntry[]>([]);
+  let items = $state<ProfileEntry[]>([]);
   let loading = $state(true);
   let error = $state("");
   let reloads = $state(0);
@@ -24,7 +24,7 @@
     loading = true;
     const t = setTimeout(async () => {
       try {
-        items = await listHistory(project.id, profile.id, 200, q);
+        items = await listAllHistory(project.id, profiles, 200, q);
         error = "";
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
@@ -45,8 +45,8 @@
   <input class="filter" placeholder="Filter by title" bind:value={query} />
   {#if error}<div class="err">{error}</div>{/if}
   <div class="list">
-    {#each items as h (h.id)}
-      <HistoryRow entry={h} {project} {profile} {onpick} onchanged={changed} />
+    {#each items as h (h.profile.id + h.entry.id)}
+      <HistoryRow entry={h.entry} {project} profile={h.profile} onpick={(id) => onpick(id, h.profile)} onchanged={changed} />
     {:else}
       <div class="faint pad">{loading ? "Loading…" : "No history."}</div>
     {/each}

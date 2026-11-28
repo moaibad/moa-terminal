@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
   import Dialog from "../../core/ui/Dialog.svelte";
+  import ProviderChip from "../../core/ui/ProviderChip.svelte";
   import type { Session } from "../../core/types";
   import ViewToggle from "../layout/ViewToggle.svelte";
   import { layout, toggleSidebar } from "../layout/store.svelte";
@@ -33,7 +34,7 @@
       <div class="tab" class:active={s.id === tabs.activeId} class:exited={s.state === "exited"}>
         <button class="ghost label" onclick={() => activate(s.id)} title={s.name ? `${s.name}\n${s.title}` : s.title}>
           {#if s.state === "exited"}<Icon name="circle-check" size={13} />{/if}
-          <span class="chip p-{s.provider}">{profileName(s)}</span>
+          <ProviderChip provider={s.provider} name={profileName(s)} dim={s.state === "exited"} />
           <span class="name">{label(s)}</span>
         </button>
         <button class="ghost x" title="Close" onclick={() => askClose(s)}><Icon name="x" size={12} /></button>
@@ -64,10 +65,5 @@
   .active .label { color: var(--text); }
   .exited .label { color: var(--text-3); }
   .name { overflow: hidden; text-overflow: ellipsis; }
-  .chip { flex: none; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 4px; background: var(--bg-2); color: var(--text-2); }
-  .chip.p-claude { color: var(--p-claude); }
-  .chip.p-agy { color: var(--p-agy); }
-  .chip.p-opencode { color: var(--p-opencode); }
-  .exited .chip { color: var(--text-3); }
   .x { border: 0; padding: 2px 6px; margin-right: 4px; color: var(--text-3); }
 </style>

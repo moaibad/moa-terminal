@@ -1,6 +1,7 @@
 import { rpc } from "../../core/rpc";
 import type { Session, SessionCreateReply, SessionMode } from "../../core/types";
 import { onConnected } from "../connection/store.svelte";
+import { choiceFor, type Choice } from "../models/store.svelte";
 import { config } from "../profiles/store.svelte";
 
 export type View = "chat" | "terminal";
@@ -89,18 +90,34 @@ export function cycleTab(dir: 1 | -1) {
   tabs.activeId = tabs.sessions[(i + dir + n) % n].id;
 }
 
-export async function openSession(projectId: string, profileId: string, mode: SessionMode, resumeId = "") {
+/** Opens a tab with the model/effort last picked for the profile. */
+export async function openSession(projectId: string, profileId: string, mode: SessionMode, resumeId = "", choice?: Choice) {
   tabs.error = "";
   tabs.busyCreate = true;
   try {
-    const r = await rpc.call<SessionCreateReply>("session.create", { projectId, profileId, mode, resumeId });
+    const { model, effort } = choice ?? choiceFor(profileId);
+    const r = await rpc.call<SessionCreateReply>("session.create", { projectId, profileId, mode, resumeId, model, effort });
     upsert(r.session);
     tabs.activeId = r.session.id;
+    return r.session;
   } catch (e) {
     tabs.error = e instanceof Error ? e.message : String(e);
   } finally {
     tabs.busyCreate = false;
   }
+}
+
+/** Restarts a tab that has no conversation yet with another model, in the
+ *  same place. */
+export async function relaunch(s: Session, choice: Choice) {
+  const at = tabs.sessions.findIndex((x) => x.id === s.id);
+  const view = viewOf(s.id);
+  const next = await openSession(s.projectId, s.profileId, "new", "", choice);
+  if (!next) return;
+  const i = tabs.sessions.findIndex((x) => x.id === next.id);
+  if (at >= 0 && i >= 0 && i !== at) tabs.sessions.splice(at, 0, ...tabs.sessions.splice(i, 1));
+  setView(next.id, view);
+  await closeSession(s.id);
 }
 
 export async function closeSession(id: string) {

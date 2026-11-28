@@ -7,6 +7,7 @@ import (
 	"moa/core/history"
 	"moa/core/home"
 	"moa/core/launcher"
+	"moa/core/models"
 	"moa/core/prompts"
 	"moa/core/providers"
 	"moa/core/providers/registry"
@@ -64,6 +65,7 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 					return nil
 				}),
 			usage.New(cfg, reg, sess, log),
+			models.New(cfg, reg),
 			transcript.New(sess, log),
 			prompts.New(sess, log),
 		},

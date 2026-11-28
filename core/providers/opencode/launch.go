@@ -17,8 +17,9 @@ import (
 )
 
 type Provider struct {
-	deps providers.Deps
-	http *http.Client
+	deps   providers.Deps
+	http   *http.Client
+	models providers.ModelCache
 }
 
 func New(d providers.Deps) *Provider {
@@ -53,6 +54,10 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		args = append(args, "--session", req.ResumeID)
 	}
 	args = append(args, "--port", strconv.Itoa(port), "--hostname", "127.0.0.1")
+	if req.Model != "" {
+		args = append(args, "--model", req.Model)
+	}
+	// The TUI has no effort flag (--variant exists only for `opencode run`).
 	args = append(args, req.Profile.Args...)
 
 	env := req.Env.Clone()
@@ -69,7 +74,7 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 }
 
 func (p *Provider) EncodeText(text string) []byte { return providers.BracketedPaste(text) }
-func (p *Provider) InterruptKeys() []byte        { return []byte{0x1b} }
+func (p *Provider) InterruptKeys() []byte         { return []byte{0x1b} }
 
 func freePort() (int, error) {
 	l, err := net.Listen("tcp", "127.0.0.1:0")

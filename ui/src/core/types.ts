@@ -1,7 +1,7 @@
 // Mirrors proto/*.go. Additive only, like the Go side.
 
 export interface Project { id: string; name: string; path: string; dir: string; missing: boolean; scratch?: boolean }
-export interface ProfileCapabilities { history: boolean; historyDelete?: boolean; historyRename?: boolean; usage: boolean; transcript: boolean; prompts: boolean }
+export interface ProfileCapabilities { history: boolean; historyDelete?: boolean; historyRename?: boolean; usage: boolean; transcript: boolean; prompts: boolean; models?: boolean }
 export interface Profile { id: string; name: string; provider: string; skipPermissions: boolean; capabilities: ProfileCapabilities }
 export interface ConfigSnapshot {
   projects: Project[];
@@ -18,8 +18,12 @@ export interface Session {
   id: string; projectId: string; profileId: string; provider: string; title: string; name?: string;
   mode: SessionMode; agentSessionId: string; state: "running" | "exited"; exitCode: number;
   error?: string; createdAt: string;
+  model?: string; effort?: string; modelName?: string;
 }
 export interface SessionCreateReply { session: Session; alreadyOpen: boolean }
+
+export interface ModelOption { id: string; name: string }
+export interface ModelsReply { profileId: string; models: ModelOption[]; efforts: string[] }
 
 export interface HistoryEntry { id: string; title: string; updatedAt: string }
 

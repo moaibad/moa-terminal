@@ -1,44 +1,56 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
-  import type { HistoryEntry, Project } from "../../core/types";
-  import { listHistory } from "../history/api";
+  import ProviderChip from "../../core/ui/ProviderChip.svelte";
+  import type { Profile, Project } from "../../core/types";
+  import { listAllHistory, type ProfileEntry } from "../history/api";
   import HistoryDialog from "../history/HistoryDialog.svelte";
   import HistoryRow from "../history/HistoryRow.svelte";
-  import { config, selectedProfile } from "../profiles/store.svelte";
+  import { config } from "../profiles/store.svelte";
   import { openSession, tabs } from "../tabs/store.svelte";
 
   let { project, expanded, ontoggle }: { project: Project; expanded: boolean; ontoggle: () => void } = $props();
 
-  const profile = $derived(selectedProfile());
-  let recent = $state<HistoryEntry[]>([]);
+  const profiles = $derived(config.snap?.profiles ?? []);
+  let recent = $state<ProfileEntry[]>([]);
   let loading = $state(false);
   let showAll = $state(false);
+  let picking = $state(false); // the New menu is open
   let reloads = $state(0); // bumped after a rename/delete
+  let menuRoot = $state<HTMLDivElement>();
 
-  // Reload the short list whenever this project opens or the profile changes.
+  // Every provider's conversations together: the provider is picked per
+  // conversation (resume) or per new session, not up front.
   $effect(() => {
     void reloads;
-    if (!expanded || !profile?.capabilities.history || project.missing) {
+    const ps = profiles;
+    if (!expanded || project.missing) {
       recent = [];
       return;
     }
-    const pid = profile.id;
     loading = true;
-    listHistory(project.id, pid, 10)
-      .then((r) => (recent = r))
-      .catch(() => (recent = []))
-      .finally(() => (loading = false));
+    let live = true;
+    listAllHistory(project.id, ps, 10)
+      .then((r) => live && (recent = r))
+      .finally(() => live && (loading = false));
+    return () => (live = false);
   });
 
-  function start(mode: "new" | "continue") {
-    if (profile) void openSession(project.id, profile.id, mode);
+  function start(p: Profile) {
+    picking = false;
+    void openSession(project.id, p.id, "new");
   }
 
-  function resume(id: string) {
+  function resume(id: string, p: Profile) {
     showAll = false;
-    if (profile) void openSession(project.id, profile.id, "resume", id);
+    void openSession(project.id, p.id, "resume", id);
+  }
+
+  function onwindowclick(e: MouseEvent) {
+    if (picking && menuRoot && !menuRoot.contains(e.target as Node)) picking = false;
   }
 </script>
+
+<svelte:window onclick={onwindowclick} onkeydown={(e) => e.key === "Escape" && (picking = false)} />
 
 <div class="item" class:open={expanded}>
   <button class="name ghost" onclick={ontoggle} title={project.dir}>
@@ -51,26 +63,34 @@
       {#if project.missing}
         <div class="faint small">Folder not found: {project.dir}</div>
       {:else}
-        <div class="actions">
-          <button onclick={() => start("new")} disabled={!profile || tabs.busyCreate}>New</button>
-          <button onclick={() => start("continue")} disabled={!profile || tabs.busyCreate}>Continue</button>
+        <div class="new" bind:this={menuRoot}>
+          <button class="newbtn" onclick={() => (picking = !picking)} disabled={!profiles.length || tabs.busyCreate} aria-expanded={picking}>
+            <Icon name="plus" size={13} /> New <Icon name="chevron-down" size={12} />
+          </button>
+          {#if picking}
+            <div class="menu" role="menu">
+              {#each profiles as p (p.id)}
+                <button class="ghost opt" role="menuitem" onclick={() => start(p)}>
+                  <ProviderChip provider={p.provider} name={p.name} />
+                </button>
+              {/each}
+            </div>
+          {/if}
         </div>
-        {#if profile?.capabilities.history}
-          <div class="faint small">History</div>
-          {#each recent as h (h.id)}
-            <HistoryRow entry={h} {project} {profile} onpick={resume} onchanged={() => reloads++} compact />
-          {:else}
-            <div class="faint small">{loading ? "Loading…" : "No history yet."}</div>
-          {/each}
-          <button class="link ghost" onclick={() => (showAll = true)}>All history</button>
-        {/if}
+        <div class="faint small">History</div>
+        {#each recent as h (h.profile.id + h.entry.id)}
+          <HistoryRow entry={h.entry} {project} profile={h.profile} onpick={(id) => resume(id, h.profile)} onchanged={() => reloads++} compact />
+        {:else}
+          <div class="faint small">{loading ? "Loading…" : "No history yet."}</div>
+        {/each}
+        <button class="link ghost" onclick={() => (showAll = true)}>All history</button>
       {/if}
     </div>
   {/if}
 </div>
 
-{#if showAll && profile}
-  <HistoryDialog {project} {profile} onpick={resume} onchanged={() => reloads++} onclose={() => (showAll = false)} />
+{#if showAll}
+  <HistoryDialog {project} {profiles} onpick={resume} onchanged={() => reloads++} onclose={() => (showAll = false)} />
 {/if}
 
 <style>
@@ -83,8 +103,14 @@
   .scratch { font-style: italic; color: var(--text-2); }
   .warn { color: var(--warning); }
   .body { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; }
-  .actions { display: flex; gap: 6px; margin: 2px 0 6px; }
-  .actions button { flex: 1; padding: 3px; }
+  .new { position: relative; margin: 2px 0 6px; }
+  .newbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 3px; }
+  .menu {
+    position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; display: flex; flex-direction: column; gap: 2px;
+    padding: 4px; background: var(--bg-1); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  }
+  .opt { display: flex; padding: 5px 6px; text-align: left; }
+  .opt :global(.chip) { font-size: 12px; background: transparent; padding: 0; }
   .small { font-size: 12px; }
   .link { color: var(--accent); text-align: left; padding: 3px 4px; font-size: 12px; }
 </style>

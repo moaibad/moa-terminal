@@ -25,10 +25,10 @@ type Module struct {
 	log      *slog.Logger
 	router   *rpc.Router
 
-	mu      sync.Mutex
-	byProv  map[string]proto.ProfileUsage // keyed by provider id
-	conns   int
-	kick    map[string]chan struct{}
+	mu     sync.Mutex
+	byProv map[string]proto.ProfileUsage // keyed by provider id
+	conns  int
+	kick   map[string]chan struct{}
 }
 
 func New(cfg *config.Service, reg *registry.Registry, s *sessions.Manager, log *slog.Logger) *Module {

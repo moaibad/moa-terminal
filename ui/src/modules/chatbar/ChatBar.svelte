@@ -6,6 +6,8 @@
   import Icon from "../../core/ui/Icon.svelte";
   import { rpc } from "../../core/rpc";
   import type { Session } from "../../core/types";
+  import { chats } from "../chat/store.svelte";
+  import ModelPicker from "../models/ModelPicker.svelte";
   import { answer, askKind, prompts } from "../prompts/store.svelte";
   import { profileById } from "../profiles/store.svelte";
 
@@ -17,7 +19,12 @@
   let recall = -1;
 
   const running = $derived(session.state === "running");
-  const name = $derived(profileById(session.profileId)?.name ?? session.provider);
+  const profile = $derived(profileById(session.profileId));
+  const name = $derived(profile?.name ?? session.provider);
+  // Stop takes the send button's place only while the agent works and
+  // nothing is typed (a typed message can still be sent; agents queue it).
+  const busy = $derived(running && (chats[session.id]?.busy ?? false));
+  const showStop = $derived(busy && !text.trim());
   const kind = $derived(askKind(session.id));
   const question = $derived(kind === "question" ? prompts[session.id]?.structured[0] : undefined);
   const canType = $derived(running && kind !== "waiting" && kind !== "menu" && !(question && !question.allowText));
@@ -73,24 +80,31 @@
   {#if error}<div class="err">{error}</div>{/if}
   <div class="box" class:waiting={kind !== null}>
     <textarea bind:value={text} rows="1" {onkeydown} disabled={!canType} {placeholder}></textarea>
-    <div class="btns">
-      <button title="Stop (Esc)" disabled={!running} onclick={stop}><Icon name="stop" size={13} /> Stop</button>
-      <button class="primary" title="Send (Enter)" disabled={!canType || !text.trim()} onclick={() => void send()}>
-        <Icon name="send" size={14} />
-      </button>
+    <div class="row">
+      {#if profile?.capabilities.models}<ModelPicker {session} />{/if}
+      <div class="btns">
+        {#if showStop}
+          <button class="primary" title="Stop (Esc)" onclick={stop}><Icon name="stop" size={13} /> Stop</button>
+        {:else}
+          <button class="primary" title="Send (Enter)" disabled={!canType || !text.trim()} onclick={() => void send()}>
+            <Icon name="send" size={14} />
+          </button>
+        {/if}
+      </div>
     </div>
   </div>
 </div>
 
 <style>
   .bar { padding: 8px 14px 12px; flex: none; }
-  .box { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 6px 6px 6px 10px; background: var(--bg-1); max-width: 860px; margin: 0 auto; }
+  .box { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 6px 6px 10px; background: var(--bg-1); max-width: 860px; margin: 0 auto; }
+  .row { display: flex; align-items: center; gap: 8px; margin-left: -6px; }
   .box.waiting { border-color: var(--warning); }
   /* field-sizing grows the box with its text and re-fits on resize (a
      height measured once went stale when the window was resized). */
   textarea { flex: 1; resize: none; border: 0; background: transparent; padding: 4px 0; line-height: 1.45; max-height: 220px; field-sizing: content; }
   textarea:focus { border: 0; }
-  .btns { display: flex; gap: 4px; }
+  .btns { display: flex; gap: 4px; margin-left: auto; }
   .btns button { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
   .err { color: var(--danger); font-size: 12px; max-width: 860px; margin: 0 auto 4px; }
 </style>

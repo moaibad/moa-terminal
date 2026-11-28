@@ -29,6 +29,7 @@ type Session struct {
 	redraw     bool // next resize after an attach should force a repaint
 
 	lastOutput atomic.Int64 // unix nanos
+	turn       atomic.Int32 // from hooks: 0 unknown, 1 idle, 2 working
 	done       chan struct{}
 }
 
@@ -51,6 +52,25 @@ func (s *Session) Provider() providers.Provider { return s.provider }
 // LastOutput is when the agent last printed something (activity signal for
 // transcript/prompt refreshes).
 func (s *Session) LastOutput() time.Time { return time.Unix(0, s.lastOutput.Load()) }
+
+// Turn is whether the agent is working on a turn, when its hooks say so.
+func (s *Session) Turn() (busy, known bool) {
+	switch s.turn.Load() {
+	case 1:
+		return false, true
+	case 2:
+		return true, true
+	}
+	return false, false
+}
+
+func (s *Session) setTurn(busy bool) {
+	if busy {
+		s.turn.Store(2)
+	} else {
+		s.turn.Store(1)
+	}
+}
 
 func (s *Session) Running() bool {
 	s.mu.Lock()

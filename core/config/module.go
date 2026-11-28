@@ -25,7 +25,7 @@ func NewService(p home.Paths, lookupEnv func() func(string) string, caps func(st
 	return &Service{paths: p, lookupEnv: lookupEnv, caps: caps}
 }
 
-func (s *Service) Name() string     { return "config" }
+func (s *Service) Name() string      { return "config" }
 func (s *Service) Paths() home.Paths { return s.paths }
 
 // Current re-reads the config files.

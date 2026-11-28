@@ -28,6 +28,8 @@ type Provider struct {
 	freshMu sync.Mutex
 	freshAt time.Time
 	fresh   []acp.SessionInfo // one-shot session/list, for titles
+
+	models providers.ModelCache
 }
 
 type loadedTranscript struct {
@@ -75,6 +77,12 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if f := filepath.Join(p.deps.Paths.ProviderConfig("agy"), "settings.json"); fileExists(f) {
 		args = append(args, "--settings", f)
 	}
+	if req.Model != "" {
+		args = append(args, "--model", req.Model)
+	}
+	if req.Effort != "" {
+		args = append(args, "--effort", req.Effort)
+	}
 	args = append(args, req.Profile.Args...)
 	env := req.Env.Clone()
 	for k, v := range req.Profile.Env {
@@ -84,7 +92,7 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 }
 
 func (p *Provider) EncodeText(text string) []byte { return providers.BracketedPaste(text) }
-func (p *Provider) InterruptKeys() []byte        { return []byte{0x1b} }
+func (p *Provider) InterruptKeys() []byte         { return []byte{0x1b} }
 
 // Forget drops cached transcript state when a session ends.
 func (p *Provider) Forget(moaID string) {

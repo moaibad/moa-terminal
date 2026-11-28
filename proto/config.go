@@ -3,9 +3,9 @@ package proto
 type Project struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
-	Path    string `json:"path"`    // as written in config
-	Dir     string `json:"dir"`     // resolved absolute folder
-	Missing bool   `json:"missing"` // folder does not exist
+	Path    string `json:"path"`              // as written in config
+	Dir     string `json:"dir"`               // resolved absolute folder
+	Missing bool   `json:"missing"`           // folder does not exist
 	Scratch bool   `json:"scratch,omitempty"` // built-in "No project" entry
 }
 
@@ -22,9 +22,10 @@ type ProfileCapabilities struct {
 	History       bool `json:"history"`
 	HistoryDelete bool `json:"historyDelete"`
 	HistoryRename bool `json:"historyRename"`
-	Usage      bool `json:"usage"`
-	Transcript bool `json:"transcript"`
-	Prompts    bool `json:"prompts"`
+	Usage         bool `json:"usage"`
+	Transcript    bool `json:"transcript"`
+	Prompts       bool `json:"prompts"`
+	Models        bool `json:"models"` // model/effort can be picked at launch
 }
 
 type UISettings struct {
@@ -38,12 +39,12 @@ type TerminalSettings struct {
 }
 
 type ConfigSnapshot struct {
-	Projects []Project       `json:"projects"`
-	Profiles []Profile       `json:"profiles"`
-	UI       UISettings      `json:"ui"`
+	Projects []Project        `json:"projects"`
+	Profiles []Profile        `json:"profiles"`
+	UI       UISettings       `json:"ui"`
 	Terminal TerminalSettings `json:"terminal"`
-	Errors   []string        `json:"errors"`
-	Paths    ConfigPaths     `json:"paths"`
+	Errors   []string         `json:"errors"`
+	Paths    ConfigPaths      `json:"paths"`
 }
 
 type ConfigPaths struct {

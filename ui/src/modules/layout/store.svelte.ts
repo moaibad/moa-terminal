@@ -4,7 +4,7 @@ import type { UIState } from "../../core/types";
 // Small UI memory kept by the daemon in ~/.moa/state/ui.json.
 export const layout = $state({ sidebarCollapsed: false, lastProfileId: "", loaded: false });
 
-/** Called by the profiles module before it picks a profile. */
+/** Called by the profiles module once connected. */
 export async function loadLayout() {
   try {
     const st = await rpc.call<UIState>("ui.get");
@@ -23,11 +23,5 @@ function save() {
 
 export function toggleSidebar() {
   layout.sidebarCollapsed = !layout.sidebarCollapsed;
-  save();
-}
-
-export function rememberProfile(id: string) {
-  if (layout.lastProfileId === id) return;
-  layout.lastProfileId = id;
   save();
 }

@@ -1,14 +1,12 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
   import { openConfigFolder } from "../../core/wails";
-  import ProfilePicker from "../profiles/ProfilePicker.svelte";
   import { config, loadConfig } from "../profiles/store.svelte";
   import ProjectList from "../projects/ProjectList.svelte";
   import UsageMenu from "../usage/UsageMenu.svelte";
 </script>
 
 <aside class="sidebar">
-  <ProfilePicker />
   <div class="projects"><ProjectList /></div>
   {#if config.snap?.errors.length}
     <div class="errors">

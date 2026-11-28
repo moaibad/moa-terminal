@@ -66,6 +66,12 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if f := filepath.Join(cfgDir, "append-prompt.md"); fileExists(f) {
 		args = append(args, "--append-system-prompt-file", f)
 	}
+	if req.Model != "" {
+		args = append(args, "--model", req.Model)
+	}
+	if req.Effort != "" {
+		args = append(args, "--effort", req.Effort)
+	}
 	args = append(args, req.Profile.Args...)
 
 	env := req.Env.Clone()
@@ -76,7 +82,7 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 }
 
 func (p *Provider) EncodeText(text string) []byte { return providers.BracketedPaste(text) }
-func (p *Provider) InterruptKeys() []byte        { return []byte{0x1b} }
+func (p *Provider) InterruptKeys() []byte         { return []byte{0x1b} }
 
 func fileExists(p string) bool {
 	st, err := os.Stat(p)

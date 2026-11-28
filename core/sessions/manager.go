@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
+	"regexp"
 	"sync"
 	"time"
 
@@ -20,6 +21,10 @@ import (
 )
 
 var errNotRunning = errors.New("session is not running")
+
+// optionRe is what a model or effort may look like ("" = default), e.g.
+// "opus", "gemini-4-hydrogen-high", "9router/claude-opus-4.6".
+var optionRe = regexp.MustCompile(`^[A-Za-z0-9._:/\[\]-]{0,120}$`)
 
 // Manager owns all sessions.
 type Manager struct {
@@ -98,6 +103,11 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	if req.Mode == "" {
 		req.Mode = proto.ModeNew
 	}
+	// They become command-line arguments, and a .cmd shim runs through
+	// cmd.exe: allow only plain model names.
+	if !optionRe.MatchString(req.Model) || !optionRe.MatchString(req.Effort) {
+		return proto.SessionCreateReply{}, fmt.Errorf("invalid model or effort")
+	}
 
 	id := newID()
 	stateDir := m.cfg.Paths().SessionState(id)
@@ -112,7 +122,7 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 
 	spec, err := prov.Launch(ctx, providers.LaunchRequest{
 		Project: project, Profile: profile, Mode: req.Mode, ResumeID: req.ResumeID,
-		MoaSessionID: id, Env: env, StateDir: stateDir,
+		MoaSessionID: id, Env: env, StateDir: stateDir, Model: req.Model, Effort: req.Effort,
 	})
 	if err != nil {
 		_ = os.RemoveAll(stateDir)
@@ -134,6 +144,7 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 			ID: id, ProjectID: project.ID, ProfileID: profile.ID, Provider: prov.ID(),
 			Title: project.Name + " · " + profile.Name, Mode: req.Mode, AgentSessionID: spec.AgentSessionID,
 			State: proto.StateRunning, CreatedAt: now.UTC().Format(time.RFC3339),
+			Model: req.Model, Effort: req.Effort,
 		},
 		ref:  providers.SessionRef{MoaID: id, ProjectDir: project.Dir, Mode: req.Mode, Meta: spec.Meta, StartedAt: now},
 		proc: proc, out: newRing(c.RingBufferBytes), subs: map[int]chan []byte{},

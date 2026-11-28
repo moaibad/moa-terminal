@@ -43,8 +43,8 @@ func Start(path string, args, env []string, dir string, cols, rows int) (*Proces
 
 func (p *Process) Read(b []byte) (int, error)  { return p.pty.Read(b) }
 func (p *Process) Write(b []byte) (int, error) { return p.pty.Write(b) }
-func (p *Process) Resize(cols, rows int) error  { return p.pty.Resize(cols, rows) }
-func (p *Process) Pid() int                     { return p.cmd.Process.Pid }
+func (p *Process) Resize(cols, rows int) error { return p.pty.Resize(cols, rows) }
+func (p *Process) Pid() int                    { return p.cmd.Process.Pid }
 
 // Wait blocks until the program exits and returns its exit code.
 func (p *Process) Wait() int {

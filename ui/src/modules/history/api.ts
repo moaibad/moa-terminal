@@ -1,5 +1,24 @@
 import { rpc } from "../../core/rpc";
-import type { HistoryEntry } from "../../core/types";
+import type { HistoryEntry, Profile } from "../../core/types";
+
+/** A past conversation and the profile it belongs to. */
+export interface ProfileEntry { entry: HistoryEntry; profile: Profile }
+
+/** Every profile's history for a project, newest first. A provider that
+ *  fails (e.g. its CLI is missing) is left out instead of hiding the rest. */
+export async function listAllHistory(projectId: string, profiles: Profile[], limit = 0, query = ""): Promise<ProfileEntry[]> {
+  const lists = await Promise.all(
+    profiles
+      .filter((p) => p.capabilities.history)
+      .map((p) =>
+        listHistory(projectId, p.id, limit, query)
+          .then((es) => es.map((entry) => ({ entry, profile: p })))
+          .catch(() => [] as ProfileEntry[]),
+      ),
+  );
+  const all = lists.flat().sort((a, b) => (Date.parse(b.entry.updatedAt) || 0) - (Date.parse(a.entry.updatedAt) || 0));
+  return limit > 0 ? all.slice(0, limit) : all;
+}
 
 export function listHistory(projectId: string, profileId: string, limit = 0, query = ""): Promise<HistoryEntry[]> {
   return rpc.call<HistoryEntry[]>("history.list", { projectId, profileId, limit, query });

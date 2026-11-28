@@ -30,15 +30,15 @@ type StreamTarget interface {
 }
 
 type Options struct {
-	Router       *rpc.Router
-	Log          *slog.Logger
-	DaemonFile   string
-	Version      string
-	Dev          bool
-	IdleAfter    time.Duration
-	Streams      func(id string) (StreamTarget, bool)
-	Busy         func() bool // true while sessions are running
-	OnShutdown   func()
+	Router     *rpc.Router
+	Log        *slog.Logger
+	DaemonFile string
+	Version    string
+	Dev        bool
+	IdleAfter  time.Duration
+	Streams    func(id string) (StreamTarget, bool)
+	Busy       func() bool // true while sessions are running
+	OnShutdown func()
 }
 
 type Server struct {

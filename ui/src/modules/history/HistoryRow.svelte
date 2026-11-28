@@ -2,6 +2,7 @@
   // One past conversation: click to resume; rename and delete on hover.
   import Dialog from "../../core/ui/Dialog.svelte";
   import Icon from "../../core/ui/Icon.svelte";
+  import ProviderChip from "../../core/ui/ProviderChip.svelte";
   import type { HistoryEntry, Profile, Project } from "../../core/types";
   import { tabs } from "../tabs/store.svelte";
   import { deleteHistory, relTime, renameHistory } from "./api";
@@ -69,6 +70,7 @@
     <input bind:this={input} bind:value={title} {onkeydown} onblur={() => void saveRename()} aria-label="Conversation title" />
   {:else}
     <button class="ghost pick" onclick={() => onpick(entry.id)} title={entry.title}>
+      <ProviderChip provider={profile.provider} name={profile.name} />
       <span class="t">{entry.title}</span><span class="faint when">{relTime(entry.updatedAt)}</span>
     </button>
     <span class="acts">
@@ -97,9 +99,9 @@
 <style>
   .row { display: flex; align-items: center; gap: 2px; border-radius: var(--radius); }
   .row:hover { background: var(--bg-2); }
-  .pick { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 8px; border: 0; padding: 5px 8px; text-align: left; }
+  .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; border: 0; padding: 5px 8px; text-align: left; }
   .compact .pick { padding: 3px 4px; font-size: 12px; }
-  .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .acts { display: none; flex: none; }
   .row:hover .acts, .row:focus-within .acts { display: flex; }
   .row:hover .when { display: none; }

@@ -28,6 +28,9 @@ type Session struct {
 	ExitCode       int          `json:"exitCode"`
 	Error          string       `json:"error,omitempty"`
 	CreatedAt      string       `json:"createdAt"`
+	Model          string       `json:"model,omitempty"`     // requested at launch ("" = the agent's default)
+	Effort         string       `json:"effort,omitempty"`    // requested at launch
+	ModelName      string       `json:"modelName,omitempty"` // what the agent reports it is using
 }
 
 type SessionCreate struct {
@@ -35,6 +38,8 @@ type SessionCreate struct {
 	ProfileID string      `json:"profileId"`
 	Mode      SessionMode `json:"mode"`
 	ResumeID  string      `json:"resumeId,omitempty"`
+	Model     string      `json:"model,omitempty"`
+	Effort    string      `json:"effort,omitempty"`
 }
 
 type SessionCreateReply struct {

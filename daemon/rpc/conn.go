@@ -26,7 +26,7 @@ func NewConn() *Conn {
 
 // Outbox is drained by the transport writer.
 func (c *Conn) Outbox() <-chan Envelope { return c.out }
-func (c *Conn) Done() <-chan struct{}  { return c.closed }
+func (c *Conn) Done() <-chan struct{}   { return c.closed }
 
 func (c *Conn) Send(env Envelope) {
 	select {
