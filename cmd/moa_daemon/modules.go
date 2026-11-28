@@ -14,6 +14,7 @@ import (
 	"moa/core/transcript"
 	"moa/core/usage"
 	"moa/daemon/rpc"
+	"moa/proto"
 )
 
 type wiring struct {
@@ -47,7 +48,14 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 		modules: []rpc.Module{
 			cfg,
 			sess,
-			history.New(cfg, reg),
+			history.New(cfg, reg, func(id string) bool {
+				for _, s := range sess.List() {
+					if info := s.Info(); info.State == proto.StateRunning && info.AgentSessionID == id {
+						return true
+					}
+				}
+				return false
+			}),
 			usage.New(cfg, reg, sess, log),
 			transcript.New(sess, log),
 			prompts.New(sess, log),

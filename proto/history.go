@@ -7,6 +7,19 @@ type HistoryList struct {
 	Query     string `json:"query,omitempty"`
 }
 
+type HistoryDelete struct {
+	ProjectID string `json:"projectId"`
+	ProfileID string `json:"profileId"`
+	ID        string `json:"id"`
+}
+
+type HistoryRename struct {
+	ProjectID string `json:"projectId"`
+	ProfileID string `json:"profileId"`
+	ID        string `json:"id"`
+	Title     string `json:"title"`
+}
+
 type HistoryEntry struct {
 	ID        string `json:"id"`
 	Title     string `json:"title"`

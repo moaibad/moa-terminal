@@ -1,0 +1,106 @@
+<script lang="ts">
+  // One past conversation: click to resume; rename and delete on hover.
+  import Dialog from "../../core/ui/Dialog.svelte";
+  import Icon from "../../core/ui/Icon.svelte";
+  import type { HistoryEntry, Profile, Project } from "../../core/types";
+  import { deleteHistory, relTime, renameHistory } from "./api";
+
+  let { entry, project, profile, onpick, onchanged, compact = false }: {
+    entry: HistoryEntry;
+    project: Project;
+    profile: Profile;
+    onpick: (id: string) => void;
+    onchanged: () => void;
+    compact?: boolean;
+  } = $props();
+
+  let editing = $state(false);
+  let title = $state("");
+  let confirming = $state(false);
+  let error = $state("");
+  let input = $state<HTMLInputElement>();
+
+  function startRename() {
+    title = entry.title;
+    error = "";
+    editing = true;
+    queueMicrotask(() => input?.select());
+  }
+
+  async function saveRename() {
+    const t = title.trim();
+    if (!t || t === entry.title) {
+      editing = false;
+      return;
+    }
+    try {
+      await renameHistory(project.id, profile.id, entry.id, t);
+      editing = false;
+      onchanged();
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  async function remove() {
+    confirming = false;
+    try {
+      await deleteHistory(project.id, profile.id, entry.id);
+      onchanged();
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    if (e.key === "Enter") void saveRename();
+    else if (e.key === "Escape") {
+      e.stopPropagation();
+      editing = false;
+    }
+  }
+</script>
+
+<div class="row" class:compact>
+  {#if editing}
+    <input bind:this={input} bind:value={title} {onkeydown} onblur={() => void saveRename()} aria-label="Conversation title" />
+  {:else}
+    <button class="ghost pick" onclick={() => onpick(entry.id)} title={entry.title}>
+      <span class="t">{entry.title}</span><span class="faint when">{relTime(entry.updatedAt)}</span>
+    </button>
+    <span class="acts">
+      {#if profile.capabilities.historyRename}
+        <button class="ghost act" title="Rename" onclick={startRename}><Icon name="pencil" size={12} /></button>
+      {/if}
+      {#if profile.capabilities.historyDelete}
+        <button class="ghost act" title="Delete" onclick={() => (confirming = true)}><Icon name="trash" size={12} /></button>
+      {/if}
+    </span>
+  {/if}
+</div>
+{#if error}<div class="err">{error}</div>{/if}
+
+{#if confirming}
+  <Dialog title="Delete this conversation?" onclose={() => (confirming = false)}>
+    “{entry.title}” will be permanently deleted from {profile.name}'s history. This can't be undone.
+    {#snippet actions()}
+      <button onclick={() => (confirming = false)}>Cancel</button>
+      <button class="danger" onclick={() => void remove()}>Delete</button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+<style>
+  .row { display: flex; align-items: center; gap: 2px; border-radius: var(--radius); }
+  .row:hover { background: var(--bg-2); }
+  .pick { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 8px; border: 0; padding: 5px 8px; text-align: left; }
+  .compact .pick { padding: 3px 4px; font-size: 12px; }
+  .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .acts { display: none; flex: none; }
+  .row:hover .acts, .row:focus-within .acts { display: flex; }
+  .row:hover .when { display: none; }
+  .act { border: 0; padding: 2px 4px; color: var(--text-2); }
+  .act:hover { color: var(--text); }
+  input { flex: 1; min-width: 0; padding: 2px 6px; font-size: 12px; }
+  .err { color: var(--danger); font-size: 11px; padding: 0 4px; }
+</style>

@@ -1,12 +1,14 @@
 <script lang="ts">
   import Dialog from "../../core/ui/Dialog.svelte";
-  import type { HistoryEntry, Project } from "../../core/types";
-  import { listHistory, relTime } from "./api";
+  import type { HistoryEntry, Profile, Project } from "../../core/types";
+  import { listHistory } from "./api";
+  import HistoryRow from "./HistoryRow.svelte";
 
-  let { project, profileId, onpick, onclose }: {
+  let { project, profile, onpick, onchanged, onclose }: {
     project: Project;
-    profileId: string;
+    profile: Profile;
     onpick: (id: string) => void;
+    onchanged: () => void;
     onclose: () => void;
   } = $props();
 
@@ -14,13 +16,15 @@
   let items = $state<HistoryEntry[]>([]);
   let loading = $state(true);
   let error = $state("");
+  let reloads = $state(0);
 
   $effect(() => {
     const q = query;
+    void reloads;
     loading = true;
     const t = setTimeout(async () => {
       try {
-        items = await listHistory(project.id, profileId, 200, q);
+        items = await listHistory(project.id, profile.id, 200, q);
         error = "";
       } catch (e) {
         error = e instanceof Error ? e.message : String(e);
@@ -30,6 +34,11 @@
     }, 150);
     return () => clearTimeout(t);
   });
+
+  function changed() {
+    reloads++;
+    onchanged();
+  }
 </script>
 
 <Dialog title={`History · ${project.name}`} {onclose} wide>
@@ -37,10 +46,7 @@
   {#if error}<div class="err">{error}</div>{/if}
   <div class="list">
     {#each items as h (h.id)}
-      <button class="item ghost" onclick={() => onpick(h.id)}>
-        <span class="t">{h.title}</span>
-        <span class="faint">{relTime(h.updatedAt)}</span>
-      </button>
+      <HistoryRow entry={h} {project} {profile} {onpick} onchanged={changed} />
     {:else}
       <div class="faint pad">{loading ? "Loading…" : "No history."}</div>
     {/each}
@@ -50,8 +56,6 @@
 <style>
   .filter { width: 100%; margin-bottom: 8px; }
   .list { display: flex; flex-direction: column; max-height: 50vh; overflow: auto; }
-  .item { display: flex; justify-content: space-between; gap: 12px; text-align: left; padding: 6px 8px; }
-  .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .err { color: var(--danger); margin-bottom: 6px; }
   .pad { padding: 8px; }
 </style>

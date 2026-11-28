@@ -31,6 +31,7 @@
 2. Profile picker: Claude / Antigravity / OpenCode.
 3. **New** and **Continue** (`--continue`).
 4. **History per project** (last 10 + an **All history** dialog with a filter) and **resume** for all three providers. Resuming a conversation that is already open focuses its tab.
+   - **Rename** and **Delete** on hover (delete asks for confirmation; both refuse a conversation open in a tab). claude: rename appends the same `custom-title` record its `/rename` writes, delete removes the transcript and its side folder. opencode: delete via `opencode session delete` (no rename: its CLI can't). agy: neither (ACP offers no delete or rename).
 5. **Usage left:** claude (5 hours + weekly) and agy (per model group). Not for opencode.
 6. Permission bypass per profile (default on).
 
@@ -170,6 +171,7 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | `session.list` / `create` / `kill` / `remove` | `{projectId, profileId, mode, resumeId?}` / `{id}` | `Session`, `{session, alreadyOpen}` |
 | `input.text` / `input.keys` / `input.stop` | `{sessionId, text}` / `{sessionId, keys[]}` / `{id}` | |
 | `history.list` | `{projectId, profileId, limit?, query?}` | `[{id, title, updatedAt}]` |
+| `history.rename` / `history.delete` | `{projectId, profileId, id, title}` / `{projectId, profileId, id}` | |
 | `usage.get` / `usage.refresh` | – / `{profileId}` | `[{profileId, windows[], updatedAt, error?}]` |
 | `transcript.subscribe` / `unsubscribe` | `{sessionId}` | first event is a full reset |
 | `prompts.get` / `prompts.answer` / `prompts.dismiss` | `{id}` / `{sessionId, promptId, optionId?, text?}` / `{id}` | |

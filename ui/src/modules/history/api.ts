@@ -5,6 +5,14 @@ export function listHistory(projectId: string, profileId: string, limit = 0, que
   return rpc.call<HistoryEntry[]>("history.list", { projectId, profileId, limit, query });
 }
 
+export function deleteHistory(projectId: string, profileId: string, id: string): Promise<void> {
+  return rpc.call("history.delete", { projectId, profileId, id });
+}
+
+export function renameHistory(projectId: string, profileId: string, id: string, title: string): Promise<void> {
+  return rpc.call("history.rename", { projectId, profileId, id, title });
+}
+
 export function relTime(iso: string): string {
   const t = Date.parse(iso);
   if (!t) return "";

@@ -19,7 +19,9 @@ type Profile struct {
 }
 
 type ProfileCapabilities struct {
-	History    bool `json:"history"`
+	History       bool `json:"history"`
+	HistoryDelete bool `json:"historyDelete"`
+	HistoryRename bool `json:"historyRename"`
 	Usage      bool `json:"usage"`
 	Transcript bool `json:"transcript"`
 	Prompts    bool `json:"prompts"`

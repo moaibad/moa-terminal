@@ -79,6 +79,16 @@ type HistoryProvider interface {
 	ListHistory(ctx context.Context, projectDir string) ([]proto.HistoryEntry, error)
 }
 
+// HistoryDeleter permanently deletes a past conversation.
+type HistoryDeleter interface {
+	DeleteHistory(ctx context.Context, projectDir, id string) error
+}
+
+// HistoryRenamer gives a past conversation a new title.
+type HistoryRenamer interface {
+	RenameHistory(ctx context.Context, projectDir, id, title string) error
+}
+
 // UsagePoller is polled on an interval (agy /usage).
 type UsagePoller interface {
 	PollUsage(ctx context.Context) ([]proto.UsageWindow, error)
@@ -136,7 +146,9 @@ func Capabilities(p Provider) proto.ProfileCapabilities {
 	_, u2 := p.(UsageIngester)
 	_, t := p.(TranscriptProvider)
 	_, pr := p.(PromptProvider)
-	return proto.ProfileCapabilities{History: h, Usage: u1 || u2, Transcript: t, Prompts: pr}
+	_, hd := p.(HistoryDeleter)
+	_, hr := p.(HistoryRenamer)
+	return proto.ProfileCapabilities{History: h, HistoryDelete: hd, HistoryRename: hr, Usage: u1 || u2, Transcript: t, Prompts: pr}
 }
 
 // BracketedPaste wraps text so multi-line input arrives as one paste and is

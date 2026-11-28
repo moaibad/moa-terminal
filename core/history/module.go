@@ -20,8 +20,9 @@ import (
 const cacheFor = 10 * time.Second
 
 type Module struct {
-	cfg *config.Service
-	reg *registry.Registry
+	cfg   *config.Service
+	reg   *registry.Registry
+	inUse func(conversationID string) bool
 
 	mu    sync.Mutex
 	cache map[string]cached
@@ -32,8 +33,10 @@ type cached struct {
 	list []proto.HistoryEntry
 }
 
-func New(cfg *config.Service, reg *registry.Registry) *Module {
-	return &Module{cfg: cfg, reg: reg, cache: map[string]cached{}}
+// New wires the history domain. inUse reports whether a running session is
+// on a conversation, so it can't be deleted from under it.
+func New(cfg *config.Service, reg *registry.Registry, inUse func(string) bool) *Module {
+	return &Module{cfg: cfg, reg: reg, inUse: inUse, cache: map[string]cached{}}
 }
 
 func (m *Module) Name() string { return "history" }
@@ -46,6 +49,83 @@ func (m *Module) Register(r *rpc.Router) {
 		}
 		return m.List(ctx, req)
 	})
+	r.Handle("history.delete", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
+		req, err := rpc.Decode[proto.HistoryDelete](data)
+		if err != nil {
+			return nil, err
+		}
+		return nil, m.Delete(ctx, req)
+	})
+	r.Handle("history.rename", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
+		req, err := rpc.Decode[proto.HistoryRename](data)
+		if err != nil {
+			return nil, err
+		}
+		return nil, m.Rename(ctx, req)
+	})
+}
+
+// Rename gives a past conversation a new title. An open one is left to the
+// agent (/rename) so two writers never append to its transcript at once.
+func (m *Module) Rename(ctx context.Context, req proto.HistoryRename) error {
+	c := m.cfg.Current()
+	project, ok := c.Project(req.ProjectID)
+	if !ok {
+		return fmt.Errorf("project not found")
+	}
+	profile, ok := c.Profile(req.ProfileID)
+	if !ok {
+		return fmt.Errorf("profile not found")
+	}
+	prov, ok := m.reg.Get(profile.Provider)
+	if !ok {
+		return fmt.Errorf("unknown provider")
+	}
+	hr, ok := prov.(providers.HistoryRenamer)
+	if !ok {
+		return fmt.Errorf("%s can't rename conversations", profile.Name)
+	}
+	if m.inUse != nil && m.inUse(req.ID) {
+		return fmt.Errorf("this conversation is open in a tab; use /rename there or close the tab first")
+	}
+	if err := hr.RenameHistory(ctx, project.Dir, req.ID, req.Title); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	delete(m.cache, profile.Provider+"|"+project.Dir)
+	m.mu.Unlock()
+	return nil
+}
+
+// Delete permanently removes a past conversation.
+func (m *Module) Delete(ctx context.Context, req proto.HistoryDelete) error {
+	c := m.cfg.Current()
+	project, ok := c.Project(req.ProjectID)
+	if !ok {
+		return fmt.Errorf("project not found")
+	}
+	profile, ok := c.Profile(req.ProfileID)
+	if !ok {
+		return fmt.Errorf("profile not found")
+	}
+	prov, ok := m.reg.Get(profile.Provider)
+	if !ok {
+		return fmt.Errorf("unknown provider")
+	}
+	hd, ok := prov.(providers.HistoryDeleter)
+	if !ok {
+		return fmt.Errorf("%s can't delete conversations", profile.Name)
+	}
+	if m.inUse != nil && m.inUse(req.ID) {
+		return fmt.Errorf("this conversation is open in a tab; close the tab first")
+	}
+	if err := hd.DeleteHistory(ctx, project.Dir, req.ID); err != nil {
+		return err
+	}
+	m.mu.Lock()
+	delete(m.cache, profile.Provider+"|"+project.Dir)
+	m.mu.Unlock()
+	return nil
 }
 
 func (m *Module) List(ctx context.Context, req proto.HistoryList) ([]proto.HistoryEntry, error) {

@@ -22,6 +22,8 @@
     "arrow-down": "M12 5v14 M6 13l6 6 6-6",
     "circle-check": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M8 12l3 3 5-6",
     "search": "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M21 21l-5-5",
+    "pencil": "M4 20h4L19 9l-4-4L4 16z M14 6l4 4",
+    "trash": "M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3",
   };
   let { name, size = 16, spin = false }: { name: string; size?: number; spin?: boolean } = $props();
 </script>

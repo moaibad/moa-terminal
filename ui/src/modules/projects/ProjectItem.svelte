@@ -1,8 +1,9 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
   import type { HistoryEntry, Project } from "../../core/types";
-  import { listHistory, relTime } from "../history/api";
+  import { listHistory } from "../history/api";
   import HistoryDialog from "../history/HistoryDialog.svelte";
+  import HistoryRow from "../history/HistoryRow.svelte";
   import { config, selectedProfile } from "../profiles/store.svelte";
   import { openSession, tabs } from "../tabs/store.svelte";
 
@@ -12,9 +13,11 @@
   let recent = $state<HistoryEntry[]>([]);
   let loading = $state(false);
   let showAll = $state(false);
+  let reloads = $state(0); // bumped after a rename/delete
 
   // Reload the short list whenever this project opens or the profile changes.
   $effect(() => {
+    void reloads;
     if (!expanded || !profile?.capabilities.history || project.missing) {
       recent = [];
       return;
@@ -55,9 +58,7 @@
         {#if profile?.capabilities.history}
           <div class="faint small">History</div>
           {#each recent as h (h.id)}
-            <button class="hist ghost" onclick={() => resume(h.id)} title={h.title}>
-              <span class="t">{h.title}</span><span class="faint">{relTime(h.updatedAt)}</span>
-            </button>
+            <HistoryRow entry={h} {project} {profile} onpick={resume} onchanged={() => reloads++} compact />
           {:else}
             <div class="faint small">{loading ? "Loading…" : "No history yet."}</div>
           {/each}
@@ -69,7 +70,7 @@
 </div>
 
 {#if showAll && profile}
-  <HistoryDialog {project} profileId={config.selectedProfileId} onpick={resume} onclose={() => (showAll = false)} />
+  <HistoryDialog {project} {profile} onpick={resume} onchanged={() => reloads++} onclose={() => (showAll = false)} />
 {/if}
 
 <style>
@@ -84,8 +85,6 @@
   .body { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; }
   .actions { display: flex; gap: 6px; margin: 2px 0 6px; }
   .actions button { flex: 1; padding: 3px; }
-  .hist { display: flex; justify-content: space-between; gap: 8px; padding: 3px 4px; text-align: left; font-size: 12px; }
-  .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .small { font-size: 12px; }
   .link { color: var(--accent); text-align: left; padding: 3px 4px; font-size: 12px; }
 </style>
