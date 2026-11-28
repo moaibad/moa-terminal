@@ -2,7 +2,11 @@
 
 export interface Project { id: string; name: string; path: string; dir: string; missing: boolean; scratch?: boolean }
 export interface ProfileCapabilities { history: boolean; historyDelete?: boolean; historyRename?: boolean; usage: boolean; transcript: boolean; prompts: boolean; models?: boolean; permissions?: boolean; commands?: boolean }
-export interface Profile { id: string; name: string; provider: string; skipPermissions: boolean; capabilities: ProfileCapabilities }
+export interface Profile {
+  id: string; name: string; provider: string; skipPermissions: boolean; capabilities: ProfileCapabilities;
+  /** Default first, the one skipPermissions uses last. */
+  permissions?: PermissionOption[];
+}
 export interface ConfigSnapshot {
   projects: Project[];
   profiles: Profile[];

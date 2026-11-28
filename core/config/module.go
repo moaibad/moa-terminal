@@ -16,6 +16,7 @@ type Service struct {
 	paths     home.Paths
 	lookupEnv func() func(string) string
 	caps      func(provider string) (proto.ProfileCapabilities, bool)
+	perms     func(provider string) []proto.PermissionOption
 	mu        sync.Mutex
 }
 
@@ -23,6 +24,13 @@ type Service struct {
 // (re-read per call); caps reports what a provider supports.
 func NewService(p home.Paths, lookupEnv func() func(string) string, caps func(string) (proto.ProfileCapabilities, bool)) *Service {
 	return &Service{paths: p, lookupEnv: lookupEnv, caps: caps}
+}
+
+// WithPermissions adds each provider's permission modes to config.get, so
+// the chat bar's mode chip needs no call to the agent.
+func (s *Service) WithPermissions(perms func(provider string) []proto.PermissionOption) *Service {
+	s.perms = perms
+	return s
 }
 
 func (s *Service) Name() string      { return "config" }
@@ -82,7 +90,11 @@ func (s *Service) Snapshot() proto.ConfigSnapshot {
 			out.Errors = append(out.Errors, "profile "+p.ID+": unknown provider: "+p.Provider)
 			continue
 		}
-		out.Profiles = append(out.Profiles, proto.Profile{ID: p.ID, Name: p.Name, Provider: p.Provider, SkipPermissions: p.SkipPermissions, Capabilities: caps})
+		var perms []proto.PermissionOption
+		if s.perms != nil {
+			perms = s.perms(p.Provider)
+		}
+		out.Profiles = append(out.Profiles, proto.Profile{ID: p.ID, Name: p.Name, Provider: p.Provider, SkipPermissions: p.SkipPermissions, Capabilities: caps, Permissions: perms})
 	}
 	return out
 }

@@ -16,6 +16,9 @@ type Profile struct {
 	SkipPermissions bool   `json:"skipPermissions"`
 	// Capabilities the provider implements, so the UI can hide what's missing.
 	Capabilities ProfileCapabilities `json:"capabilities"`
+	// Permissions are the modes a session can start in: the default first,
+	// the one skipPermissions uses last. Bypass ones need SkipPermissions.
+	Permissions []PermissionOption `json:"permissions,omitempty"`
 }
 
 type ProfileCapabilities struct {
