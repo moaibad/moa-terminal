@@ -188,7 +188,17 @@
   .busy { font-size: 12px; display: flex; align-items: center; gap: 6px; min-width: 0; }
   .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .time { flex: none; font-variant-numeric: tabular-nums; }
-  .bottom { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: var(--bg-2); font-size: 12px; }
+  /* It floats over the conversation, whatever color sits behind it (a code
+     block, a bright image): a popover's solid surface, border and shadow,
+     not a flat button that blended in. */
+  .bottom {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5;
+    display: flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 600; color: var(--text);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); box-shadow: var(--pop-shadow);
+  }
+  /* Not a --bg-* color: in Glass those are see-through. */
+  .bottom:hover { background: var(--pop-bg); filter: brightness(1.25); }
   .pending .sent { opacity: 0.6; }
   .unseen { display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 12px; color: var(--text-2); margin-top: 4px; flex-wrap: wrap; }
   .unseen .why { min-width: 0; }
