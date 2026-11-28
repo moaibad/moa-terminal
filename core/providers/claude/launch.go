@@ -34,7 +34,10 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		return providers.LaunchSpec{}, err
 	}
 	// Attachments folder: readable without a permission prompt.
-	args := providers.AddDirArgs(req.AddDirs)
+	// No --add-dir: claude asks to trust an added folder in every session
+	// (a dialog moa must not answer). Reading attachments is allowed by a
+	// Read rule in the session's settings instead (writeSettings).
+	var args []string
 	agentID := ""
 	switch req.Mode {
 	case proto.ModeContinue:
@@ -58,7 +61,7 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	args = append(args, perm...)
 
 	cfgDir := p.deps.Paths.ProviderConfig("claude")
-	settings, err := writeSettings(filepath.Join(cfgDir, "settings.json"), req.StateDir, p.deps.DaemonExe)
+	settings, err := writeSettings(filepath.Join(cfgDir, "settings.json"), req.StateDir, p.deps.DaemonExe, req.AddDirs)
 	if err != nil {
 		return providers.LaunchSpec{}, fmt.Errorf("claude settings: %w", err)
 	}

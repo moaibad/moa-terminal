@@ -53,7 +53,7 @@ func (m *Manager) Register(r *rpc.Router) {
 		if err != nil {
 			return nil, err
 		}
-		return nil, s.Write(s.provider.EncodeText(req.Text))
+		return nil, writeThenSubmit(ctx, s, s.provider.EncodeText(req.Text))
 	})
 	r.Handle("input.keys", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
 		req, err := rpc.Decode[proto.InputKeys](data)

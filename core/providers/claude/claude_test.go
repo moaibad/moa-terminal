@@ -90,7 +90,7 @@ func TestSettingsMerge(t *testing.T) {
 	dir := t.TempDir()
 	base := filepath.Join(dir, "base.json")
 	_ = os.WriteFile(base, []byte(`{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]}]}}`), 0o644)
-	out, err := writeSettings(base, dir, `C:\Users\me\.moa\bin\moa_daemon.exe`)
+	out, err := writeSettings(base, dir, `C:\Users\me\.moa\bin\moa_daemon.exe`, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

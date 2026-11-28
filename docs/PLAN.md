@@ -37,17 +37,24 @@
      - agy: rename by typing `/rename <title>` into the TUI: the open tab (refused while it is busy or shows a menu/dialog), or a hidden `agy --resume <id>` that is stopped afterwards (print mode refuses `/rename`; it aborts if agy shows any dialog, and the conversation can't be resumed while it runs). The new title is checked afterwards. agy has no delete command, so delete removes the conversation's own files in `~/.gemini/antigravity-cli` (`conversations/<id>.db*`, `brain/<id>/`, `annotations/<id>.pbtxt`, `presence/<id>.lock`). Its shared indexes are left alone: `session/list` skips conversations whose database is gone. While an agy outside moa has the conversation open, Windows refuses the delete and nothing is touched.
    - **Tabs show the conversation's name** (the agent's title or the user's rename), refreshed every few seconds; the project · profile label stays in the tooltip.
 5. **Usage left:** claude (5 hours + weekly) and agy (per model group). Not for opencode. A **Usage** button at the bottom of the sidebar (an icon on the collapsed rail) shows each provider's tightest limit; hovering opens every provider's limits, and a click keeps them open until a click elsewhere or Esc.
-6. Permission bypass per profile (default on).
+6. Permission bypass per profile (default on); a tab's permission mode is picked in the chat bar (see 8).
 
 **Views & input**
 7. Many tabs, `Ctrl+Tab` / `Ctrl+Shift+Tab`.
 8. **Chat | Terminal per tab** (toggle top right, new tabs open in Chat):
    - **Terminal** is the terminal alone, filling the tab and typed into directly. Menus, approvals and trust dialogs are answered there.
    - **Chat** is the conversation (markdown, code blocks, collapsible tool calls and thinking) plus the **chat bar**. The terminal keeps running behind it.
-     - The send button becomes **Stop** only while the agent is working and nothing is typed; Esc in an empty chat bar also stops. "Working" comes from claude's hooks (`UserPromptSubmit` … `Stop`, or 15 s without output, since an interrupted turn may send no `Stop`); for agy and opencode it is output in the last 1.5 s.
-     - **Model and effort** chip at its bottom left. It shows the model the agent reports, else the one requested at launch, else "Default model". claude reports through its statusline ("Sonnet 5.5"); opencode through its API: the model of the last reply since the tab started, else of an earlier reply, else its config default (`GET /config`). agy reports nothing, so its chip shows what moa launched it with.
-       - The picker lists `models.list`: claude's aliases (fable, opus, sonnet, haiku), `agy models`, `opencode models` (with a search box); efforts low…max for claude and agy (`--effort`), none for opencode (its TUI has no `--variant`). Picks are drafted; **Apply** restarts the tab in the same place with `--model`/`--effort`: a new session while there is no conversation yet, otherwise the same conversation resumed (verified: claude reports the new model after `--resume … --model haiku`; agy shows "Gemini 3.8 Flash · low" after `--resume … --model gemini-3.8-flash-low`). Not while the agent is working. The pick is also remembered per profile for New and resume.
-       - opencode keeps a resumed conversation's own model: `--session <id> --model X` and `POST /api/session/{id}/model` both left the next reply on the old model (opencode 1.19.6). So for a started opencode conversation Apply is off and the picker points to `/models` in the terminal, and moa doesn't pass `--model` when resuming opencode.
+     - The chat bar is a composer: `📎  Model ▾  Effort ▾  Mode ▾  … Send/Stop`. Its placeholder says "/ for commands, @ for files".
+     - The send button becomes **Stop** only while the agent is working and nothing is typed; Esc in an empty chat bar also stops while it works. "Working" comes from claude's hooks (`UserPromptSubmit` … `Stop`, or 15 s without output, since an interrupted turn may send no `Stop`); for agy and opencode it is output in the last 1.5 s.
+     - Sending types the message (bracketed paste), waits until the TUI's output goes quiet (≥150 ms, ≤5 s), then presses Enter: claude turns an attached image's path into "[Image #1]" and swallowed an Enter sent with the paste.
+     - **Activity line** at the end of the conversation while the agent works: what it is doing (the running tool's title, else "Thinking") and for how long ("Running npm test · 40s"). Not shown before the conversation is ready or during a TUI's start-up burst.
+     - **Model chip** shows the model the agent reports, else the one requested at launch, else "Default model". claude reports through its statusline ("Sonnet 5.5"); opencode through its API (the last reply since the tab started, else an earlier reply, else `GET /config`). agy reports nothing, so its chip shows what moa launched it with. The list comes from `models.list`: claude's aliases (fable, opus, sonnet, haiku), `agy models` grouped by base model (`gemini-4-hydrogen-high/-xhigh/…` → "Gemini 4 Hydrogen"), `opencode models` (with a search box).
+     - **Effort chip** ("High effort ▾") lists only what the current model takes (`ModelOption.efforts`): claude low…max for every alias (a fixed table for the current generation; Claude Code itself can't list them); agy per base model from its variant ids (Hydrogen low…xhigh, Flash low…high, the Claude/GPT models none), launched as the variant id (`gemini-4-hydrogen-xhigh`), with no "Default" since one level is always chosen; opencode none (its TUI has no `--variant`). Hidden when the model has none. Changing the model moves the effort to the closest level it has. A launch with an effort the model lacks is refused.
+     - **Mode chip** ("Ask first ▾"), from `Profile.permissions`: claude `--permission-mode` (Ask first = `manual`, Accept edits, Plan, Don't ask, Auto, Skip permissions); agy `--mode` (Ask first = no flag, Accept edits, Plan, Auto, Skip permissions = `--dangerously-skip-permissions`); opencode `--agent build|plan`, Auto = `--auto`, Skip permissions = the permission-allow config. Auto and Skip permissions run without asking, so they are only offered — and only accepted by the daemon — on a profile with `skipPermissions: true` (user's decision, 2026-11-28). An explicit pick always sends its flag; no pick keeps the profile's default. The last pick is remembered per profile, like model and effort.
+       - Each chip drafts a pick; **Apply** restarts the tab in the same place with the flags: a new session while there is no conversation yet, otherwise the same conversation resumed (verified end to end: claude resumed with "Haiku 5.5 with high effort" and "accept edits on", the conversation intact). Not while the agent is working. A tab keeps its other picks (changing the effort keeps its mode).
+       - opencode keeps a resumed conversation's own model: `--session <id> --model X` and `POST /api/session/{id}/model` both left the next reply on the old model (opencode 1.19.6). So for a started opencode conversation the model Apply is off and points to `/models` in the terminal, and moa passes no `--model` when resuming or continuing opencode.
+     - **"/" menu** (first character of the message): the agent's slash commands from `commands.list` — claude built-ins + custom commands (`~/.claude/commands`, `<project>/.claude/commands`, named by file; a subfolder shows in the source) + skills; agy `agy -p /help` (no quota, cached 10 min) merged with rename/clear/model/usage/help; opencode the tab's `GET /command` + its TUI commands. **"@" menu**: files of the project folder from `files.list` (`git ls-files` with `GIT_OPTIONAL_LOCKS=0`, else a bounded walk skipping build/dependency folders; read-only). ↑/↓, Enter/Tab inserts, Esc closes.
+     - **Attachments** (📎 button, paste an image, drop files): stored by the daemon under `~/.moa/state/attachments/<date>/` (≤ 20 MB, names sanitized, deleted after 14 days), never in the project; the message gets their absolute paths, one per line. The agents may read that folder without asking: claude through a `Read(//c/…/attachments/**)` allow rule in the session's own settings (not `--add-dir`, which makes claude ask to trust the folder in every session — a dialog moa must not answer), agy `--add-dir`, opencode an `external_directory` allow rule merged into `OPENCODE_CONFIG_CONTENT`. Verified with an image saying "ZEBRA 47" in Ask first mode: claude and agy read it without a prompt; opencode read the file without a prompt but its default model (deepseek-v4.1-flash) can't see images.
        - Model and effort are checked against `^[A-Za-z0-9._:/\[\]-]{0,120}$` before they become arguments.
 9. **The agent waiting on the user shows as a card docked right above the chat bar** (chat view only), so it never scrolls out of sight:
    - a question or permission request (claude AskUserQuestion via hooks, opencode via its API): options as buttons; a typed answer goes through the chat bar;
@@ -104,15 +111,15 @@ moa/
 │   ├── home/  logging/  config/  launcher/  acp/  pty/ (ConPTY + Job Object)
 │   ├── providers/           api.go, screen.go, text.go, models.go, registry/, claude/, agy/, opencode/
 │   ├── sessions/            manager, session, remove, tail, ring buffer, keys
-│   ├── history/  models/  usage/  transcript/  prompts/
+│   ├── history/  models/  usage/  transcript/  prompts/  commands/  files/  attachments/
 ├── daemon/                  server, auth, discovery, instance lock, Job Object, rpc/
 ├── client/                  discover/ping/ingest
 ├── app/                     Wails service: EnsureDaemon, AddProject, OpenConfigFolder, Info
-├── proto/                   contract: version, config, session, input, history, models, usage, transcript, prompts
+├── proto/                   contract: version, config, session, input, history, models, commands, attachments, usage, transcript, prompts
 ├── version/  scripts/install.ps1  build/ (icon, manifest, wails dev config)
 └── ui/src/
     ├── core/                rpc.ts, stream.ts, wails.ts, types.ts, modules.ts, ui/ (Icon, Dialog, ProviderChip)
-    └── modules/             connection, layout, profiles, projects, history, usage, models, tabs,
+    └── modules/             connection, layout, profiles, projects, history, usage, models, permissions, commands, attachments, tabs,
                              terminal, chat, chatbar, prompts
 ```
 
@@ -181,13 +188,15 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | Message | Request | Reply / event |
 |---|---|---|
 | `hello` | `{protocolVersion, client}` | `{protocolVersion, daemonVersion, dev}` |
-| `config.get` | – | `{projects, profiles, ui, terminal, errors, paths}` |
+| `config.get` | – | `{projects, profiles (+ `permissions[]`), ui, terminal, errors, paths}` |
 | `ui.get` / `ui.set` | – / `{sidebarCollapsed, lastProfileId}` | |
-| `session.list` / `create` / `kill` / `remove` | `{projectId, profileId, mode, resumeId?, model?, effort?}` / `{id}` | `Session` (+ `model?, effort?, modelName?`), `{session, alreadyOpen}` |
+| `session.list` / `create` / `kill` / `remove` | `{projectId, profileId, mode, resumeId?, model?, effort?, permission?}` / `{id}` | `Session` (+ `model?, effort?, modelName?, permission?`), `{session, alreadyOpen}` |
 | `input.text` / `input.keys` / `input.stop` | `{sessionId, text}` / `{sessionId, keys[]}` / `{id}` | |
 | `history.list` | `{projectId, profileId, limit?, query?}` | `[{id, title, updatedAt}]` |
 | `history.rename` / `history.delete` | `{projectId, profileId, id, title}` / `{projectId, profileId, id}` | |
-| `models.list` | `{profileId}` | `{profileId, models[{id, name}], efforts[], resumeKeepsModel?}` |
+| `models.list` | `{profileId}` | `{profileId, models[{id, name, efforts?}], efforts[], resumeKeepsModel?, perModelEfforts?}` |
+| `commands.list` / `files.list` | `{sessionId}` / `{sessionId, query?, limit?}` | `[{name, description?, source?}]` / `[{path, dir?}]` |
+| `attachments.put` | `{sessionId, name, data (base64)}` | `{path}` |
 | `usage.get` / `usage.refresh` | – / `{profileId}` | `[{profileId, windows[], updatedAt, error?}]` |
 | `transcript.subscribe` / `unsubscribe` | `{sessionId}` | first event is a full reset |
 | `prompts.get` / `prompts.answer` / `prompts.dismiss` | `{id}` / `{sessionId, promptId, optionId?, text?}` / `{id}` | |

@@ -74,10 +74,10 @@ func TestSettingsRefuseMalformedBase(t *testing.T) {
 	dir := t.TempDir()
 	base := filepath.Join(dir, "settings.json")
 	_ = os.WriteFile(base, []byte(`{"permissions":{"deny":["Bash(rm:*)"]},`), 0o644)
-	if _, err := writeSettings(base, dir, "moa_daemon.exe"); err == nil {
+	if _, err := writeSettings(base, dir, "moa_daemon.exe", nil); err == nil {
 		t.Fatal("malformed settings accepted")
 	}
-	if _, err := writeSettings(filepath.Join(dir, "missing.json"), dir, "moa_daemon.exe"); err != nil {
+	if _, err := writeSettings(filepath.Join(dir, "missing.json"), dir, "moa_daemon.exe", nil); err != nil {
 		t.Fatalf("missing settings must be fine: %v", err)
 	}
 }
