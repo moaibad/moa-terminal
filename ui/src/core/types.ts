@@ -1,7 +1,7 @@
 // Mirrors proto/*.go. Additive only, like the Go side.
 
 export interface Project { id: string; name: string; path: string; dir: string; missing: boolean; scratch?: boolean }
-export interface ProfileCapabilities { history: boolean; historyDelete?: boolean; historyRename?: boolean; usage: boolean; transcript: boolean; prompts: boolean; models?: boolean }
+export interface ProfileCapabilities { history: boolean; historyDelete?: boolean; historyRename?: boolean; usage: boolean; transcript: boolean; prompts: boolean; models?: boolean; permissions?: boolean; commands?: boolean }
 export interface Profile { id: string; name: string; provider: string; skipPermissions: boolean; capabilities: ProfileCapabilities }
 export interface ConfigSnapshot {
   projects: Project[];
@@ -18,12 +18,19 @@ export interface Session {
   id: string; projectId: string; profileId: string; provider: string; title: string; name?: string;
   mode: SessionMode; agentSessionId: string; state: "running" | "exited"; exitCode: number;
   error?: string; createdAt: string;
-  model?: string; effort?: string; modelName?: string;
+  model?: string; effort?: string; modelName?: string; permission?: string;
 }
 export interface SessionCreateReply { session: Session; alreadyOpen: boolean }
 
-export interface ModelOption { id: string; name: string }
-export interface ModelsReply { profileId: string; models: ModelOption[]; efforts: string[]; resumeKeepsModel?: boolean }
+export interface ModelOption { id: string; name: string; efforts?: string[] }
+export interface PermissionOption { id: string; name: string; note?: string; bypass?: boolean }
+export interface ModelsReply {
+  profileId: string; models: ModelOption[]; efforts: string[]; resumeKeepsModel?: boolean;
+  perModelEfforts?: boolean; permissions?: PermissionOption[];
+}
+export interface CommandOption { name: string; description?: string; source?: string }
+export interface FileEntry { path: string; dir?: boolean }
+export interface AttachmentReply { path: string }
 
 export interface HistoryEntry { id: string; title: string; updatedAt: string }
 

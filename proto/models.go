@@ -8,6 +8,19 @@ type ModelsList struct {
 type ModelOption struct {
 	ID   string `json:"id"`   // passed to the agent's --model
 	Name string `json:"name"` // shown in the picker
+	// Efforts this model takes; empty: it has no effort setting. Overrides
+	// ModelsReply.Efforts when the reply sets PerModelEfforts.
+	Efforts []string `json:"efforts,omitempty"`
+}
+
+// PermissionOption is a permission mode a session can start in.
+type PermissionOption struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Note string `json:"note,omitempty"`
+	// Bypass: runs without asking; offered only when the profile allows
+	// skipping permissions.
+	Bypass bool `json:"bypass,omitempty"`
 }
 
 type ModelsReply struct {
@@ -17,4 +30,8 @@ type ModelsReply struct {
 	// ResumeKeepsModel: resuming a conversation ignores --model (opencode),
 	// so only the agent's own picker switches a started one.
 	ResumeKeepsModel bool `json:"resumeKeepsModel,omitempty"`
+	// PerModelEfforts: each ModelOption lists its own efforts.
+	PerModelEfforts bool `json:"perModelEfforts,omitempty"`
+	// Permissions are the modes a session can start in, default first.
+	Permissions []PermissionOption `json:"permissions,omitempty"`
 }

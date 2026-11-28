@@ -42,6 +42,10 @@ func (p Paths) ProviderConfig(provider string) string { return filepath.Join(p.C
 // SessionState is scratch space for one moa session (generated settings etc.).
 func (p Paths) SessionState(id string) string { return filepath.Join(p.State(), "sessions", id) }
 
+// Attachments holds files the user attached in the chat bar; agents get it
+// as an extra readable folder.
+func (p Paths) Attachments() string { return filepath.Join(p.State(), "attachments") }
+
 // Ensure creates the folders moa needs.
 func (p Paths) Ensure() error {
 	for _, d := range []string{p.Root, p.Config(), p.State(), filepath.Join(p.State(), "sessions")} {

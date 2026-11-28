@@ -4,7 +4,10 @@ import (
 	"log/slog"
 	"time"
 
+	"moa/core/attachments"
+	"moa/core/commands"
 	"moa/core/config"
+	"moa/core/files"
 	"moa/core/history"
 	"moa/core/home"
 	"moa/core/launcher"
@@ -72,6 +75,9 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 			models.New(cfg, reg),
 			transcript.New(sess, log),
 			prompts.New(sess, log),
+			commands.New(sess, log),
+			files.New(sess, log),
+			attachments.New(paths, log),
 		},
 	}
 }

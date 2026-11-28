@@ -7,7 +7,11 @@
   import { rpc } from "../../core/rpc";
   import type { Session } from "../../core/types";
   import { chats } from "../chat/store.svelte";
+  import AttachButton from "../attachments/AttachButton.svelte";
+  import ComposerMenu from "../commands/ComposerMenu.svelte";
+  import EffortPicker from "../models/EffortPicker.svelte";
   import ModelPicker from "../models/ModelPicker.svelte";
+  import ModePicker from "../permissions/ModePicker.svelte";
   import { answer, askKind, inputBlock, prompts, screenBlocks } from "../prompts/store.svelte";
   import { profileById } from "../profiles/store.svelte";
   import { draftFor } from "./drafts";
@@ -21,6 +25,9 @@
   let error = $state("");
   let sending = $state(false);
   let recall = -1;
+  let box = $state<HTMLTextAreaElement>();
+  let menu = $state<ComposerMenu>();
+  let attach = $state<AttachButton>();
 
   $effect(() => {
     draft.text = text;
@@ -89,6 +96,7 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
+    if (menu?.keydown(e)) return;
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       void send();
@@ -108,9 +116,21 @@
 <div class="bar">
   {#if error}<div class="err">{error}</div>{/if}
   <div class="box" class:waiting={kind !== null || block !== null}>
-    <textarea bind:value={text} rows="1" {onkeydown} disabled={!canType} {placeholder}></textarea>
+    <ComposerMenu bind:this={menu} {session} bind:text {box} />
+    <textarea
+      bind:this={box}
+      bind:value={text}
+      rows="1"
+      {onkeydown}
+      onpaste={(e) => attach?.paste(e) && e.preventDefault()}
+      ondrop={(e) => attach?.drop(e) && e.preventDefault()}
+      disabled={!canType}
+      {placeholder}
+    ></textarea>
     <div class="row">
-      {#if profile?.capabilities.models}<ModelPicker {session} />{/if}
+      <AttachButton bind:this={attach} {session} bind:text />
+      {#if profile?.capabilities.models}<ModelPicker {session} /><EffortPicker {session} />{/if}
+      {#if profile?.capabilities.permissions}<ModePicker {session} />{/if}
       <div class="btns">
         {#if showStop}
           <button class="primary" title="Stop (Esc)" onclick={stop}><Icon name="stop" size={13} /> Stop</button>
@@ -126,7 +146,7 @@
 
 <style>
   .bar { padding: 8px 14px 12px; flex: none; }
-  .box { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 6px 6px 10px; background: var(--bg-1); max-width: 860px; margin: 0 auto; }
+  .box { position: relative; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 6px 6px 10px; background: var(--bg-1); max-width: 860px; margin: 0 auto; }
   .row { display: flex; align-items: center; gap: 8px; margin-left: -6px; }
   .box.waiting { border-color: var(--warning); }
   /* field-sizing grows the box with its text and re-fits on resize (a

@@ -149,6 +149,7 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	spec, err := prov.Launch(ctx, providers.LaunchRequest{
 		Project: project, Profile: profile, Mode: req.Mode, ResumeID: req.ResumeID,
 		MoaSessionID: id, Env: env, StateDir: stateDir, Model: req.Model, Effort: req.Effort,
+		Permission: req.Permission, AddDirs: []string{m.cfg.Paths().Attachments()},
 	})
 	if err != nil {
 		_ = os.RemoveAll(stateDir)
@@ -173,7 +174,7 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 			ID: id, ProjectID: project.ID, ProfileID: profile.ID, Provider: prov.ID(),
 			Title: project.Name + " · " + profile.Name, Mode: req.Mode, AgentSessionID: spec.AgentSessionID,
 			State: proto.StateRunning, CreatedAt: now.UTC().Format(time.RFC3339),
-			Model: req.Model, Effort: req.Effort,
+			Model: req.Model, Effort: req.Effort, Permission: req.Permission,
 		},
 		ref:  providers.SessionRef{MoaID: id, ProjectDir: project.Dir, Mode: req.Mode, Meta: spec.Meta, StartedAt: now},
 		proc: proc, out: newRing(c.RingBufferBytes), subs: map[int]chan []byte{},

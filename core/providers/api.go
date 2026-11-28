@@ -37,6 +37,8 @@ type LaunchRequest struct {
 	StateDir     string       // ~/.moa/state/sessions/<id>, already created
 	Model        string       // "" = the agent's default; validated by the caller
 	Effort       string       // "" = the agent's default; ignored without an effort setting
+	Permission   string       // a PermissionOption.ID; "" = the profile's default; validated by the caller
+	AddDirs      []string     // folders outside the project the agent may read (attachments)
 }
 
 // LaunchSpec is what the session manager runs: Binary + Args in Project.Dir.
@@ -209,6 +211,16 @@ type TurnReporter interface {
 	TurnFromHook(payload []byte) (busy bool, known bool)
 }
 
+// PermissionLister offers the permission modes a session can start in.
+type PermissionLister interface {
+	Permissions() []proto.PermissionOption
+}
+
+// CommandLister lists the slash commands a session's agent offers.
+type CommandLister interface {
+	ListCommands(ctx context.Context, ref SessionRef) ([]proto.CommandOption, error)
+}
+
 // Capabilities reports which optional parts a provider implements.
 func Capabilities(p Provider) proto.ProfileCapabilities {
 	_, h := p.(HistoryProvider)
@@ -219,7 +231,9 @@ func Capabilities(p Provider) proto.ProfileCapabilities {
 	_, hd := p.(HistoryDeleter)
 	_, hr := p.(HistoryRenamer)
 	_, ml := p.(ModelLister)
-	return proto.ProfileCapabilities{History: h, HistoryDelete: hd, HistoryRename: hr, Usage: u1 || u2, Transcript: t, Prompts: pr, Models: ml}
+	_, pl := p.(PermissionLister)
+	_, cl := p.(CommandLister)
+	return proto.ProfileCapabilities{History: h, HistoryDelete: hd, HistoryRename: hr, Usage: u1 || u2, Transcript: t, Prompts: pr, Models: ml, Permissions: pl, Commands: cl}
 }
 
 // BracketedPaste wraps text so multi-line input arrives as one paste and is

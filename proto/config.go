@@ -25,7 +25,9 @@ type ProfileCapabilities struct {
 	Usage         bool `json:"usage"`
 	Transcript    bool `json:"transcript"`
 	Prompts       bool `json:"prompts"`
-	Models        bool `json:"models"` // model/effort can be picked at launch
+	Models        bool `json:"models"`                // model/effort can be picked at launch
+	Permissions   bool `json:"permissions,omitempty"` // a permission mode can be picked at launch
+	Commands      bool `json:"commands,omitempty"`    // slash commands can be listed
 }
 
 type UISettings struct {
