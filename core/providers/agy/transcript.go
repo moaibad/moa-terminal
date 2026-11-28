@@ -99,7 +99,7 @@ func buildMessages(ups []json.RawMessage) []proto.Message {
 			appendText("assistant", "thinking", chunkText(u.Content))
 		case "plan":
 			var b strings.Builder
-			b.WriteString("Rencana:\n")
+			b.WriteString("Plan:\n")
 			for _, e := range u.Entries {
 				mark := "[ ]"
 				if e.Status == "completed" {

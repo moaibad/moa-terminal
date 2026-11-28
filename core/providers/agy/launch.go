@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -20,14 +21,23 @@ import (
 
 type Provider struct {
 	deps providers.Deps
-	acp  *acp.Client
 
 	mu     sync.Mutex
 	loaded map[string]loadedTranscript // by moa session id
+	// existed is, per new tab (moa session id), the conversations that were
+	// on disk before it launched: they can't be the one it starts.
+	existed map[string]map[string]bool
+	// renaming is the conversations a hidden `agy --resume` is renaming,
+	// with their folder: a second TUI on one of them would race it.
+	renaming map[string]string
 
-	freshMu sync.Mutex
-	freshAt time.Time
-	fresh   []acp.SessionInfo // one-shot session/list, for titles
+	// One-shot session/list results, shared by titles, history and session
+	// resolution; one listing runs at a time and the others wait for it.
+	freshMu   sync.Mutex
+	freshAt   time.Time
+	fresh     []acp.SessionInfo
+	freshGen  int           // bumped by dropTitleCache: older results are stale
+	freshWait chan struct{} // closed when the running listing ends
 
 	models providers.ModelCache
 }
@@ -38,9 +48,7 @@ type loadedTranscript struct {
 }
 
 func New(d providers.Deps) *Provider {
-	p := &Provider{deps: d, loaded: map[string]loadedTranscript{}}
-	p.acp = acp.New(p.startACP, d.Log, 2*time.Minute)
-	return p
+	return &Provider{deps: d, loaded: map[string]loadedTranscript{}, existed: map[string]map[string]bool{}, renaming: map[string]string{}}
 }
 
 func (p *Provider) ID() string { return "agy" }
@@ -59,6 +67,9 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if err != nil {
 		return providers.LaunchSpec{}, err
 	}
+	if err := p.renameConflict(req.Mode, req.ResumeID, req.Project.Dir); err != nil {
+		return providers.LaunchSpec{}, err
+	}
 	var args []string
 	agentID := ""
 	switch req.Mode {
@@ -70,6 +81,12 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		}
 		agentID = req.ResumeID
 		args = append(args, "--resume", req.ResumeID)
+	default:
+		if ids := conversationsOnDisk(); ids != nil {
+			p.mu.Lock()
+			p.existed[req.MoaSessionID] = ids
+			p.mu.Unlock()
+		}
 	}
 	if req.Profile.SkipPermissions {
 		args = append(args, "--dangerously-skip-permissions")
@@ -98,7 +115,25 @@ func (p *Provider) InterruptKeys() []byte         { return []byte{0x1b} }
 func (p *Provider) Forget(moaID string) {
 	p.mu.Lock()
 	delete(p.loaded, moaID)
+	delete(p.existed, moaID)
 	p.mu.Unlock()
+}
+
+// conversationsOnDisk lists the conversation ids agy has stored (one
+// conversations/<id>.db each), or nil when the folder can't be read. A
+// directory listing is instant, unlike starting `agy acp` to ask.
+func conversationsOnDisk() map[string]bool {
+	ents, err := os.ReadDir(filepath.Join(dataDir(), "conversations"))
+	if err != nil {
+		return nil
+	}
+	ids := map[string]bool{}
+	for _, e := range ents {
+		if id, ok := strings.CutSuffix(e.Name(), ".db"); ok && !e.IsDir() && conversationIDRe.MatchString(id) {
+			ids[id] = true
+		}
+	}
+	return ids
 }
 
 func fileExists(p string) bool {

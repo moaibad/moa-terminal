@@ -43,10 +43,14 @@ func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef)
 	if ref.AgentSessionID == "" {
 		return nil, nil
 	}
-	var raw []apiMessage
-	if err := p.get(ctx, ref, "/session/"+ref.AgentSessionID+"/message", &raw); err != nil {
+	raw, err := p.messages(ctx, ref, ref.AgentSessionID)
+	if err != nil {
 		return nil, err
 	}
+	return buildMessages(raw), nil
+}
+
+func buildMessages(raw []apiMessage) []proto.Message {
 	out := make([]proto.Message, 0, len(raw))
 	for _, m := range raw {
 		msg := proto.Message{ID: m.Info.ID, Role: m.Info.Role}
@@ -73,7 +77,7 @@ func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef)
 		}
 		out = append(out, msg)
 	}
-	return out, nil
+	return out
 }
 
 type toolArgs struct {
