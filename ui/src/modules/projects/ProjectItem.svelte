@@ -6,6 +6,7 @@
   import { listAllHistory, type ProfileEntry } from "../history/api";
   import HistoryDialog from "../history/HistoryDialog.svelte";
   import HistoryRow from "../history/HistoryRow.svelte";
+  import DeleteProjectDialog from "./DeleteProjectDialog.svelte";
   import { config } from "../profiles/store.svelte";
   import { openSession, tabs } from "../tabs/store.svelte";
 
@@ -18,6 +19,7 @@
   let recent = $state<ProfileEntry[]>([]);
   let loading = $state(false);
   let showAll = $state(false);
+  let deleting = $state(false);
   let picking = $state(false); // the New menu is open
   let reloads = $state(0); // bumped after a rename/delete
   let menuRoot = $state<HTMLDivElement>(); // this project: a click outside it closes the menu
@@ -97,6 +99,11 @@
         <Icon name="plus" size={13} />
       </button>
     {/if}
+    {#if !project.scratch}
+      <button class="ghost del" title={`Delete ${project.name}…`} aria-label={`Delete ${project.name}`} onclick={() => (deleting = true)}>
+        <Icon name="trash" size={13} />
+      </button>
+    {/if}
   </div>
   {#if expanded}
     <div class="body">
@@ -129,6 +136,10 @@
   <HistoryDialog {project} {profiles} onpick={resume} onchanged={() => reloads++} onclose={() => (showAll = false)} />
 {/if}
 
+{#if deleting}
+  <DeleteProjectDialog {project} onclose={() => (deleting = false)} />
+{/if}
+
 <style>
   .row { display: flex; align-items: center; gap: 2px; border-radius: var(--radius); padding-right: 4px; min-height: 32px; }
   .row:hover, .row.open { background: var(--bg-2); }
@@ -143,6 +154,9 @@
   .warn { color: var(--warning); display: flex; padding: 0 4px; }
   .count { flex: none; font-size: 11px; color: var(--text-3); padding: 0 2px; }
   /* + shows on hover, on the open project, and while its menu is open */
+  .del { display: none; padding: 3px; border: 0; color: var(--text-2); }
+  .row:hover .del { display: flex; }
+  .del:hover { color: var(--danger); background: transparent; }
   .plus { display: none; padding: 3px; border: 0; color: var(--text-2); }
   .row:hover .plus, .row.open .plus, .plus.on { display: flex; }
   .plus:hover, .plus.on { color: var(--text); background: transparent; }

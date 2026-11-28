@@ -69,3 +69,10 @@ type UIState struct {
 	// Theme is the id of the UI theme the user picked; empty means the default.
 	Theme string `json:"theme,omitempty"`
 }
+
+// ConfigRemoveProject takes a project out of config.json (its folder is
+// never touched). The window closes its tabs and deletes its conversations
+// first, as the user chose.
+type ConfigRemoveProject struct {
+	ProjectID string `json:"projectId"`
+}

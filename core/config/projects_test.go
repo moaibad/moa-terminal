@@ -42,3 +42,29 @@ func TestAddProject(t *testing.T) {
 		t.Fatal("expected error for missing folder")
 	}
 }
+
+// Removing takes only the config entry; the folder and the other projects
+// and profiles stay.
+func TestRemoveProject(t *testing.T) {
+	root := t.TempDir()
+	p := home.Paths{Root: root}
+	a, b := filepath.Join(root, "a"), filepath.Join(root, "b")
+	_ = os.MkdirAll(a, 0o755)
+	_ = os.MkdirAll(b, 0o755)
+	_ = os.MkdirAll(p.Config(), 0o755)
+	idA, _ := AddProject(p, a)
+	idB, _ := AddProject(p, b)
+	if err := RemoveProject(p, idA); err != nil {
+		t.Fatal(err)
+	}
+	c := Load(p, nil)
+	if len(c.Projects) != 2 || c.Projects[0].ID != idB || len(c.Profiles) != 3 {
+		t.Fatalf("after remove: %+v / %d profiles", c.Projects, len(c.Profiles))
+	}
+	if _, err := os.Stat(a); err != nil {
+		t.Fatal("the project's folder was touched")
+	}
+	if RemoveProject(p, idA) == nil || RemoveProject(p, ScratchID) == nil {
+		t.Fatal("removing a missing or built-in project must fail")
+	}
+}

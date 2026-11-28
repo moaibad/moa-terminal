@@ -51,6 +51,15 @@ func (s *Service) Register(r *rpc.Router) {
 	r.Handle("config.get", func(ctx context.Context, c *rpc.Conn, _ json.RawMessage) (any, error) {
 		return s.Snapshot(), nil
 	})
+	r.Handle("config.removeProject", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
+		req, err := rpc.Decode[proto.ConfigRemoveProject](data)
+		if err != nil {
+			return nil, err
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		return nil, RemoveProject(s.paths, req.ProjectID)
+	})
 	r.Handle("ui.get", func(ctx context.Context, c *rpc.Conn, _ json.RawMessage) (any, error) {
 		var st proto.UIState
 		_ = ReadJSON(s.uiFile(), &st)

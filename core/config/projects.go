@@ -60,3 +60,30 @@ func AddProject(p home.Paths, dir string) (string, error) {
 	}
 	return id, nil
 }
+
+// RemoveProject takes a project out of config.json. Only the entry goes:
+// moa never touches the project's folder. "No project" is built in and
+// can't be removed.
+func RemoveProject(p home.Paths, id string) error {
+	if id == ScratchID || id == HomeID {
+		return fmt.Errorf("%q is built in and can't be removed", id)
+	}
+	var f File
+	if err := readJSON(p.ConfigFile(), &f); err != nil {
+		return fmt.Errorf("config.json: %w", err)
+	}
+	kept := f.Projects[:0]
+	found := false
+	for _, pr := range f.Projects {
+		if pr.ID == id {
+			found = true
+			continue
+		}
+		kept = append(kept, pr)
+	}
+	if !found {
+		return fmt.Errorf("project %q is not in the config", id)
+	}
+	f.Projects = kept
+	return writeJSON(p.ConfigFile(), f)
+}
