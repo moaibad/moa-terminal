@@ -29,6 +29,13 @@ export async function addProject(): Promise<string> {
   return (await Call.ByName(svc + "AddProject")) as string;
 }
 
+/** Shows a project's folder in Explorer (by project id: the window can only
+ *  open folders the config lists). A plain browser has nothing to open. */
+export function openProjectFolder(projectId: string): Promise<void> {
+  if (fromQuery()) return Promise.resolve();
+  return Call.ByName(svc + "OpenProjectFolder", projectId) as Promise<void>;
+}
+
 export function openConfigFolder(): Promise<void> {
   if (fromQuery()) return Promise.resolve();
   return Call.ByName(svc + "OpenConfigFolder") as Promise<void>;

@@ -10,6 +10,7 @@
   import DeleteProjectDialog from "./DeleteProjectDialog.svelte";
   import { config } from "../profiles/store.svelte";
   import { openSession, openTerminal, tabs } from "../tabs/store.svelte";
+  import { openProjectFolder } from "../../core/wails";
 
   let { project, expanded, ontoggle }: { project: Project; expanded: boolean; ontoggle: () => void } = $props();
 
@@ -22,14 +23,16 @@
   let reloads = $state(0); // bumped after a rename/delete
   let menu = $state<RowMenu>();
 
-  // The row's actions, behind ⋯ and on right click: a new session per
-  // profile, a terminal in the folder, and deleting the project.
+  // The row's actions, behind ⋯ and on right click: open the folder, New ▸
+  // (a session per profile, a terminal in the folder), delete the project.
   const actions = $derived.by(() => {
     const out: MenuItem[] = [];
     if (!project.missing) {
-      for (const p of profiles) out.push({ label: `New ${p.name} session`, logo: p.provider, disabled: tabs.busyCreate, onselect: () => start(p) });
+      out.push({ label: "Open in Explorer", icon: "folder", onselect: () => void openProjectFolder(project.id).catch(() => {}) });
+      const fresh: MenuItem[] = profiles.map((p) => ({ label: `${p.name} session`, logo: p.provider, disabled: tabs.busyCreate, onselect: () => start(p) }));
       // "No project" is moa's own scratch folder: no use for a terminal.
-      if (!project.scratch) out.push({ label: "New terminal here", logo: "shell", disabled: tabs.busyCreate, onselect: () => void openTerminal(project.id) });
+      if (!project.scratch) fresh.push({ label: "Terminal", logo: "shell", disabled: tabs.busyCreate, onselect: () => void openTerminal(project.id) });
+      out.push({ label: "New", icon: "plus", children: fresh });
     }
     if (!project.scratch) {
       if (out.length) out.push({ label: "", separator: true });

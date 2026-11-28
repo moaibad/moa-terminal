@@ -100,6 +100,20 @@ func (s *Service) AddProject() (string, error) {
 	return config.AddProject(s.paths, dir)
 }
 
+// OpenProjectFolder shows a project's folder in Explorer. It takes a project
+// id, not a path, so the window can only open folders the config lists.
+func (s *Service) OpenProjectFolder(projectID string) error {
+	p, ok := config.Load(s.paths, nil).Project(projectID)
+	if !ok {
+		return fmt.Errorf("project %q is not in the config", projectID)
+	}
+	if p.Missing {
+		return fmt.Errorf("folder not found: %s", p.Dir)
+	}
+	// Start, not Run: explorer.exe exits 1 even when it opened the folder.
+	return exec.Command("explorer.exe", p.Dir).Start()
+}
+
 // OpenConfigFolder shows ~/.moa/config in Explorer.
 func (s *Service) OpenConfigFolder() error {
 	_ = os.MkdirAll(s.paths.Config(), 0o755)
