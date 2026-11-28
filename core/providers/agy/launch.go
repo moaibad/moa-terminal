@@ -70,8 +70,12 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if err := p.renameConflict(req.Mode, req.ResumeID, req.Project.Dir); err != nil {
 		return providers.LaunchSpec{}, err
 	}
-	// Attachments folder: readable without a permission prompt.
-	args := providers.AddDirArgs(req.AddDirs)
+	// No --add-dir for the attachments folder: agy records the
+	// alphabetically first workspace as the conversation's folder, so a
+	// session in D:\Code\x was listed under ~/.moa/state/attachments and moa
+	// could neither find its conversation nor show it in the project's
+	// history (seen end to end). agy reads an attached file by its path.
+	var args []string
 	agentID := ""
 	switch req.Mode {
 	case proto.ModeContinue:
