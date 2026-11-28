@@ -4,9 +4,19 @@
   import type { Session } from "../../core/types";
   import ViewToggle from "../layout/ViewToggle.svelte";
   import { layout, toggleSidebar } from "../layout/store.svelte";
+  import { config, profileById } from "../profiles/store.svelte";
   import { activate, closeSession, tabs } from "./store.svelte";
 
   let confirming = $state<Session | null>(null);
+
+  // The profile sits in its own chip, so the label is the conversation name
+  // or, before it has one, the project.
+  function profileName(s: Session) {
+    return profileById(s.profileId)?.name ?? s.provider;
+  }
+  function label(s: Session) {
+    return s.name || config.snap?.projects.find((p) => p.id === s.projectId)?.name || s.title;
+  }
 
   function askClose(s: Session) {
     if (s.state === "running") confirming = s;
@@ -23,7 +33,8 @@
       <div class="tab" class:active={s.id === tabs.activeId} class:exited={s.state === "exited"}>
         <button class="ghost label" onclick={() => activate(s.id)} title={s.name ? `${s.name}\n${s.title}` : s.title}>
           {#if s.state === "exited"}<Icon name="circle-check" size={13} />{/if}
-          {s.name || s.title}
+          <span class="chip p-{s.provider}">{profileName(s)}</span>
+          <span class="name">{label(s)}</span>
         </button>
         <button class="ghost x" title="Close" onclick={() => askClose(s)}><Icon name="x" size={12} /></button>
       </div>
@@ -52,5 +63,11 @@
   .label { border: 0; padding: 0 6px 0 12px; height: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); display: flex; gap: 5px; align-items: center; }
   .active .label { color: var(--text); }
   .exited .label { color: var(--text-3); }
+  .name { overflow: hidden; text-overflow: ellipsis; }
+  .chip { flex: none; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 4px; background: var(--bg-2); color: var(--text-2); }
+  .chip.p-claude { color: #d97757; }
+  .chip.p-agy { color: #6ea8fe; }
+  .chip.p-opencode { color: #8fd18f; }
+  .exited .chip { color: var(--text-3); }
   .x { border: 0; padding: 2px 6px; margin-right: 4px; color: var(--text-3); }
 </style>
