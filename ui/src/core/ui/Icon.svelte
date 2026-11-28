@@ -24,6 +24,7 @@
     "search": "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M21 21l-5-5",
     "pencil": "M4 20h4L19 9l-4-4L4 16z M14 6l4 4",
     "trash": "M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3",
+    "gauge": "m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0",
   };
   let { name, size = 16, spin = false }: { name: string; size?: number; spin?: boolean } = $props();
 </script>

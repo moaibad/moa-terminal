@@ -4,12 +4,11 @@
   import ProfilePicker from "../profiles/ProfilePicker.svelte";
   import { config, loadConfig } from "../profiles/store.svelte";
   import ProjectList from "../projects/ProjectList.svelte";
-  import UsageBadge from "../usage/UsageBadge.svelte";
+  import UsageMenu from "../usage/UsageMenu.svelte";
 </script>
 
 <aside class="sidebar">
   <ProfilePicker />
-  <UsageBadge />
   <div class="projects"><ProjectList /></div>
   {#if config.snap?.errors.length}
     <div class="errors">
@@ -17,6 +16,7 @@
     </div>
   {/if}
   <div class="foot">
+    <UsageMenu />
     <button class="ghost" onclick={() => void openConfigFolder()}><Icon name="folder" size={14} /> Open config folder</button>
     <button class="ghost" onclick={() => void loadConfig()} disabled={config.loading}>
       <Icon name="refresh" size={14} spin={config.loading} /> Reload

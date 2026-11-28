@@ -15,7 +15,6 @@
   let error = $state("");
   let sent: string[] = [];
   let recall = -1;
-  let box = $state<HTMLTextAreaElement>();
 
   const running = $derived(session.state === "running");
   const name = $derived(profileById(session.profileId)?.name ?? session.provider);
@@ -68,19 +67,12 @@
     }
   }
 
-  // Grow with content up to a limit.
-  $effect(() => {
-    void text;
-    if (!box) return;
-    box.style.height = "auto";
-    box.style.height = Math.min(220, box.scrollHeight) + "px";
-  });
 </script>
 
 <div class="bar">
   {#if error}<div class="err">{error}</div>{/if}
   <div class="box" class:waiting={kind !== null}>
-    <textarea bind:this={box} bind:value={text} rows="1" {onkeydown} disabled={!canType} {placeholder}></textarea>
+    <textarea bind:value={text} rows="1" {onkeydown} disabled={!canType} {placeholder}></textarea>
     <div class="btns">
       <button title="Stop (Esc)" disabled={!running} onclick={stop}><Icon name="stop" size={13} /> Stop</button>
       <button class="primary" title="Send (Enter)" disabled={!canType || !text.trim()} onclick={() => void send()}>
@@ -94,7 +86,9 @@
   .bar { padding: 8px 14px 12px; flex: none; }
   .box { display: flex; align-items: flex-end; gap: 8px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 6px 6px 6px 10px; background: var(--bg-1); max-width: 860px; margin: 0 auto; }
   .box.waiting { border-color: var(--warning); }
-  textarea { flex: 1; resize: none; border: 0; background: transparent; padding: 4px 0; line-height: 1.45; max-height: 220px; }
+  /* field-sizing grows the box with its text and re-fits on resize (a
+     height measured once went stale when the window was resized). */
+  textarea { flex: 1; resize: none; border: 0; background: transparent; padding: 4px 0; line-height: 1.45; max-height: 220px; field-sizing: content; }
   textarea:focus { border: 0; }
   .btns { display: flex; gap: 4px; }
   .btns button { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }

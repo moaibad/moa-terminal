@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The agent waiting on the user, shown in the conversation: a
-  // card with the question's options, or — for anything the chat can't read
-  // (TUI menus, trust dialogs) — a pointer to the terminal, where it shows.
+  // The agent waiting on the user, docked above the chat bar: a card with
+  // the question's options, or — for anything the chat can't read — a
+  // pointer to the terminal, where it shows.
   import Icon from "../../core/ui/Icon.svelte";
   import { answer, askKind, dismiss, pickMenu, prompts } from "./store.svelte";
 

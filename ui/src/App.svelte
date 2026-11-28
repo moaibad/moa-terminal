@@ -4,6 +4,7 @@
   import { modules } from "./core/modules";
   import ChatView from "./modules/chat/ChatView.svelte";
   import ChatBar from "./modules/chatbar/ChatBar.svelte";
+  import AskCard from "./modules/prompts/AskCard.svelte";
   import ConnectionBanner from "./modules/connection/ConnectionBanner.svelte";
   import { connect, connection } from "./modules/connection/store.svelte";
   import Sidebar from "./modules/layout/Sidebar.svelte";
@@ -67,9 +68,16 @@
         {#if session.state === "exited"}<ExitedNotice {session} />{/if}
         <!-- Chat: conversation + the chat bar. Terminal: the terminal alone,
              typed into directly. -->
-        <ChatView sessionId={session.id} visible={effectiveView === "chat"} agentName={profileById(session.profileId)?.name ?? session.provider} onterminal={() => setView(session.id, "terminal")} />
+        <ChatView sessionId={session.id} visible={effectiveView === "chat"} />
         <TerminalView sessionId={session.id} visible={effectiveView === "terminal"} />
-        {#if effectiveView === "chat"}<ChatBar {session} />{/if}
+        {#if effectiveView === "chat"}
+          <!-- What the agent waits on sits right above the chat bar, so it
+               can't scroll out of sight. -->
+          <div class="dock">
+            <AskCard sessionId={session.id} agentName={profileById(session.profileId)?.name ?? session.provider} onterminal={() => setView(session.id, "terminal")} />
+          </div>
+          <ChatBar {session} />
+        {/if}
       {:else}
         <div class="empty">
           {#if connection.status === "connecting"}
@@ -88,6 +96,8 @@
   .app { display: flex; flex-direction: column; height: 100%; }
   .main { flex: 1; display: flex; min-height: 0; }
   .work { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .dock { flex: none; width: 100%; max-width: 888px; margin: 0 auto; padding: 0 14px; max-height: 50vh; overflow: auto; }
+  .dock:empty { display: none; }
   .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--text-2); }
   .title { font-size: 15px; font-weight: 600; color: var(--text); }
   .error { margin: 8px 14px 0; padding: 6px 10px; border-radius: var(--radius); background: var(--danger-bg); color: var(--danger); display: flex; justify-content: space-between; align-items: center; }

@@ -65,9 +65,9 @@
   .exited .label { color: var(--text-3); }
   .name { overflow: hidden; text-overflow: ellipsis; }
   .chip { flex: none; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 4px; background: var(--bg-2); color: var(--text-2); }
-  .chip.p-claude { color: #d97757; }
-  .chip.p-agy { color: #6ea8fe; }
-  .chip.p-opencode { color: #8fd18f; }
+  .chip.p-claude { color: var(--p-claude); }
+  .chip.p-agy { color: var(--p-agy); }
+  .chip.p-opencode { color: var(--p-opencode); }
   .exited .chip { color: var(--text-3); }
   .x { border: 0; padding: 2px 6px; margin-right: 4px; color: var(--text-3); }
 </style>

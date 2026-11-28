@@ -6,8 +6,8 @@ import { terminals } from "../terminal/terminal";
 import { looksLikePrompt } from "./detect";
 import { parseMenu, selectOption, type Menu } from "./menu";
 
-// What the agent waits on the user for. The chat view shows it as a card in
-// the conversation; the terminal view needs nothing, the TUI shows it.
+// What the agent waits on the user for. The chat view shows it as a card
+// above the chat bar; the terminal view needs nothing, the TUI shows it.
 export interface PromptState {
   structured: Prompt[];
   needsInput: boolean; // from hooks (claude Notification)
@@ -20,7 +20,6 @@ export interface PromptState {
 
 export const prompts = $state<Record<string, PromptState>>({});
 const watched = new Set<string>();
-const trustDone = new Set<string>();
 
 function state(id: string): PromptState {
   if (!prompts[id]) prompts[id] = { structured: [], needsInput: false, detected: false, menu: null, busy: false, dismissedAt: 0, error: "" };
@@ -79,24 +78,6 @@ export function dismiss(id: string) {
   if (p.needsInput) void rpc.call("prompts.dismiss", { id }).catch(() => {});
 }
 
-// Folder trust: the project folder was picked in moa (Add, or No project),
-// which is that decision made — a new session's "trust this
-// folder?" is answered yes once, in its first 30 seconds. Never anything else:
-// the question must mention trust and not the bypass-permissions warning.
-const trustQuestion = /\btrust\b.*\?/i;
-const trustYes = /^(yes|trust)\b/i;
-function autoTrust(id: string, lines: string[], menu: Menu | null) {
-  if (!menu || trustDone.has(id)) return;
-  const s = tabs.sessions.find((x) => x.id === id);
-  if (!s || Date.now() - Date.parse(s.createdAt) > 30_000) return;
-  const text = lines.join("\n");
-  if (!trustQuestion.test(menu.title) || /bypass/i.test(text)) return;
-  const yes = menu.options.findIndex((o) => trustYes.test(o));
-  if (yes < 0) return;
-  trustDone.add(id);
-  void pickMenu(id, yes);
-}
-
 // Screen detection runs for the active tab once output goes quiet. Only the
 // bottom lines decide: menus and their key hints render there, while the
 // agent's own answer text (which may mention "↑/↓" or "Enter") sits above.
@@ -109,9 +90,9 @@ function detectTick() {
   lastChecked.set(id, last);
   const p = state(id);
   p.detected = last > p.dismissedAt && looksLikePrompt(terminals.screenTail(id, 6));
-  const lines = p.detected ? terminals.screenTail(id, 30) : [];
-  p.menu = p.detected ? parseMenu(lines) : null;
-  if (p.detected) autoTrust(id, lines, p.menu);
+  // Every menu, folder trust included, waits for the user: nothing is
+  // answered on their behalf.
+  p.menu = p.detected ? parseMenu(terminals.screenTail(id, 30)) : null;
 }
 
 export function initPrompts() {
@@ -119,7 +100,6 @@ export function initPrompts() {
   onSessionRemoved((id) => {
     watched.delete(id);
     lastChecked.delete(id);
-    trustDone.delete(id);
     delete prompts[id];
   });
   onConnected(() => {

@@ -42,7 +42,7 @@ ui/src/core        rpc, stream, base components      ui/src/modules/<domain>   U
 - Comments explain **why**, not what.
 - **Svelte 5 runes only:** `$state`, `$derived`, `$effect`, `$props`, `onclick`; shared state in `.svelte.ts` files. **Forbidden:** `export let`, `$:`, `on:click`, `createEventDispatcher`, `writable` stores for new state. Non-UI logic lives in plain `.ts` files.
 - Parsers for internal formats (claude jsonl, agy output, opencode API) **must ignore unknown types/fields**, never crash on them.
-- Views: **Terminal** is the terminal alone (typed into directly); **Chat** is the conversation plus the chat bar, its only text input. What the agent waits on shows as a card in the conversation, never as an extra input.
+- Views: **Terminal** is the terminal alone (typed into directly); **Chat** is the conversation plus the chat bar, its only text input. What the agent waits on shows as a card docked above the chat bar, never as an extra input. moa never answers a prompt (folder trust included) on the user's behalf.
 
 ## Never
 - moa **never writes files into the user's project folders**. All moa data lives in `~/.moa` (or `MOA_HOME`).

@@ -16,6 +16,10 @@
   --warning: #e0af68;
   --warning-bg: #3a2f1c;
   --success: #9ece6a;
+  /* one color per provider, shared by tabs, history and usage */
+  --p-claude: #d97757;
+  --p-agy: #6ea8fe;
+  --p-opencode: #8fd18f;
   --radius: 7px;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;

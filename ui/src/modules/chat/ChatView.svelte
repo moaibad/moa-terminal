@@ -1,17 +1,11 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
   import { openURL } from "../../core/wails";
-  import AskCard from "../prompts/AskCard.svelte";
   import { askKind } from "../prompts/store.svelte";
   import Message from "./Message.svelte";
   import { chats, subscribeChat } from "./store.svelte";
 
-  let { sessionId, visible, agentName, onterminal }: {
-    sessionId: string;
-    visible: boolean;
-    agentName: string;
-    onterminal: () => void;
-  } = $props();
+  let { sessionId, visible }: { sessionId: string; visible: boolean } = $props();
   let scroller = $state<HTMLDivElement>();
   let pinned = $state(true); // follow new output unless the user scrolled up
 
@@ -30,7 +24,6 @@
   $effect(() => {
     void chat?.messages.length;
     void chat?.messages[chat.messages.length - 1];
-    void askKind(sessionId);
     if (pinned && scroller) queueMicrotask(() => scroller && (scroller.scrollTop = scroller.scrollHeight));
   });
 
@@ -76,7 +69,6 @@
       {#each chat?.messages ?? [] as m (m.id)}
         <Message message={m} openLastEdit={m.id === lastAssistant} />
       {/each}
-      <AskCard {sessionId} {agentName} {onterminal} />
       {#if chat?.busy && !askKind(sessionId)}
         <div class="faint busy"><Icon name="loader" size={13} spin /> Working…</div>
       {/if}
