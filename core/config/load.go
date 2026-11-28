@@ -57,7 +57,7 @@ func Load(p home.Paths, lookupEnv func(string) string) Config {
 
 	seen := map[string]bool{}
 	for _, pf := range f.Projects {
-		if pf.ID == "" || seen["p:"+pf.ID] {
+		if pf.ID == "" || pf.ID == ScratchID || seen["p:"+pf.ID] {
 			c.Errors = append(c.Errors, fmt.Sprintf("project %q: empty or duplicate id", pf.Name))
 			continue
 		}
@@ -70,6 +70,17 @@ func Load(p home.Paths, lookupEnv func(string) string) Config {
 		}
 		c.Projects = append(c.Projects, Project{ID: pf.ID, Name: name, Path: pf.Path, Dir: dir, Missing: statErr != nil})
 	}
+
+	// Sessions without a project still need a working folder: one fixed
+	// folder keeps trust prompts to a single time and history in one place.
+	scratch := strings.TrimSpace(f.ScratchDir)
+	if scratch == "" {
+		scratch = filepath.Join(p.Root, "scratch")
+	}
+	scratch = filepath.Clean(scratch)
+	_ = os.MkdirAll(scratch, 0o755)
+	_, scratchErr := os.Stat(scratch)
+	c.Projects = append(c.Projects, Project{ID: ScratchID, Name: "No project", Path: scratch, Dir: scratch, Missing: scratchErr != nil, Scratch: true})
 
 	for _, pf := range f.Profiles {
 		if pf.ID == "" || seen["f:"+pf.ID] {

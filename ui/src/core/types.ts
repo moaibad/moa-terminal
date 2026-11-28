@@ -1,6 +1,6 @@
 // Mirrors proto/*.go. Additive only, like the Go side.
 
-export interface Project { id: string; name: string; path: string; dir: string; missing: boolean }
+export interface Project { id: string; name: string; path: string; dir: string; missing: boolean; scratch?: boolean }
 export interface ProfileCapabilities { history: boolean; usage: boolean; transcript: boolean; prompts: boolean }
 export interface Profile { id: string; name: string; provider: string; skipPermissions: boolean; capabilities: ProfileCapabilities }
 export interface ConfigSnapshot {

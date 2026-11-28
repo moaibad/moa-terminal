@@ -40,7 +40,7 @@
 <div class="item" class:open={expanded}>
   <button class="name ghost" onclick={ontoggle} title={project.dir}>
     <Icon name={expanded ? "chevron-down" : "chevron-right"} size={14} />
-    <span class="label" class:missing={project.missing}>{project.name}</span>
+    <span class="label" class:missing={project.missing} class:scratch={project.scratch}>{project.name}</span>
     {#if project.missing}<span class="warn" title="Folder not found"><Icon name="alert" size={13} /></span>{/if}
   </button>
   {#if expanded}
@@ -79,6 +79,7 @@
   .label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .open .label { font-weight: 600; }
   .missing { color: var(--text-3); }
+  .scratch { font-style: italic; color: var(--text-2); }
   .warn { color: var(--warning); }
   .body { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; }
   .actions { display: flex; gap: 6px; margin: 2px 0 6px; }

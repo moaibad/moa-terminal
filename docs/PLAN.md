@@ -26,7 +26,8 @@
 ## 2. Features (V0)
 
 **Projects & sessions**
-1. Project list in the sidebar, read from config (**starts empty**), with **Open config folder** and **Reload**. Projects whose folder is missing are flagged.
+1. Project list in the sidebar, read from config (**starts empty**). **Add** opens a folder picker and writes the project to `config.json` (relative to `codeRoot` when inside it). **Open config folder** and **Reload** stay available. Projects whose folder is missing are flagged.
+   - A built-in **No project** entry always sits on top: sessions without a project run in one fixed folder, `scratchDir` (default `~/.moa/scratch`), so trust prompts are answered once and their history stays together. Its id `_scratch` is reserved.
 2. Profile picker: Claude / Antigravity / OpenCode.
 3. **New** and **Continue** (`--continue`).
 4. **History per project** (last 10 + an **All history** dialog with a filter) and **resume** for all three providers. Resuming a conversation that is already open focuses its tab.

@@ -10,7 +10,13 @@ type File struct {
 	UI              UIFile        `json:"ui"`
 	Terminal        TerminalFile  `json:"terminal"`
 	RingBufferBytes int           `json:"ringBufferBytes,omitempty"`
+	// ScratchDir is where "No project" sessions run (default ~/.moa/scratch).
+	ScratchDir string `json:"scratchDir,omitempty"`
 }
+
+// ScratchID is the reserved id of the built-in "No project" entry. Real
+// project ids are slugs and never start with "_".
+const ScratchID = "_scratch"
 
 type ProjectFile struct {
 	ID   string `json:"id"`
@@ -58,6 +64,7 @@ type Project struct {
 	ID, Name, Path string
 	Dir            string
 	Missing        bool
+	Scratch        bool // the built-in "No project" entry
 }
 
 type Profile struct {

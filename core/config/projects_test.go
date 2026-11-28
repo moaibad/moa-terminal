@@ -32,7 +32,7 @@ func TestAddProject(t *testing.T) {
 		t.Fatalf("id2 %q err %v", id2, err)
 	}
 	c := Load(p, nil)
-	if len(c.Projects) != 2 || c.Projects[0].Path != "My App" || c.Projects[0].Dir != app || c.Projects[1].Path != other {
+	if len(c.Projects) != 3 || c.Projects[0].Path != "My App" || c.Projects[0].Dir != app || c.Projects[1].Path != other {
 		t.Fatalf("projects: %+v", c.Projects)
 	}
 	if len(c.Profiles) != 3 {

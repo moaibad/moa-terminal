@@ -71,7 +71,7 @@ func (s *Service) Snapshot() proto.ConfigSnapshot {
 		Paths:    proto.ConfigPaths{Root: s.paths.Root, Config: s.paths.Config()},
 	}
 	for _, p := range c.Projects {
-		out.Projects = append(out.Projects, proto.Project{ID: p.ID, Name: p.Name, Path: p.Path, Dir: p.Dir, Missing: p.Missing})
+		out.Projects = append(out.Projects, proto.Project{ID: p.ID, Name: p.Name, Path: p.Path, Dir: p.Dir, Missing: p.Missing, Scratch: p.Scratch})
 	}
 	for _, p := range c.Profiles {
 		caps, ok := proto.ProfileCapabilities{}, true

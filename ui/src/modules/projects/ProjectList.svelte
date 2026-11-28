@@ -7,6 +7,10 @@
   let expandedId = $state(localStorage.getItem("moa.expandedProject") ?? "");
   let error = $state("");
 
+  // The built-in "No project" entry always comes first, apart from real projects.
+  const scratch = $derived(config.snap?.projects.find((p) => p.scratch));
+  const projects = $derived(config.snap?.projects.filter((p) => !p.scratch) ?? []);
+
   function toggle(id: string) {
     expandedId = expandedId === id ? "" : id;
     localStorage.setItem("moa.expandedProject", expandedId);
@@ -32,7 +36,11 @@
 </div>
 {#if error}<div class="err">{error}</div>{/if}
 <div class="list">
-  {#each config.snap?.projects ?? [] as p (p.id)}
+  {#if scratch}
+    <ProjectItem project={scratch} expanded={expandedId === scratch.id} ontoggle={() => toggle(scratch.id)} />
+    <div class="sep"></div>
+  {/if}
+  {#each projects as p (p.id)}
     <ProjectItem project={p} expanded={expandedId === p.id} ontoggle={() => toggle(p.id)} />
   {:else}
     <div class="faint empty">No projects yet. Click <b>Add</b> to pick a folder.</div>
@@ -44,5 +52,6 @@
   .add { display: flex; align-items: center; gap: 4px; padding: 2px 6px; color: var(--text-2); font-size: 12px; }
   .list { display: flex; flex-direction: column; gap: 2px; }
   .empty { font-size: 12px; padding: 4px; line-height: 1.5; }
+  .sep { border-top: 1px solid var(--border); margin: 4px 0; }
   .err { color: var(--danger); font-size: 12px; margin-bottom: 4px; }
 </style>

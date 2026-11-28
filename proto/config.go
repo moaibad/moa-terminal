@@ -6,6 +6,7 @@ type Project struct {
 	Path    string `json:"path"`    // as written in config
 	Dir     string `json:"dir"`     // resolved absolute folder
 	Missing bool   `json:"missing"` // folder does not exist
+	Scratch bool   `json:"scratch,omitempty"` // built-in "No project" entry
 }
 
 type Profile struct {

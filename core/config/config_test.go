@@ -40,8 +40,12 @@ func TestProjectsEnvAndErrors(t *testing.T) {
 		}
 		return ""
 	})
-	if len(c.Projects) != 2 {
+	// two real projects + the built-in "No project" entry (last)
+	if len(c.Projects) != 3 || !c.Projects[2].Scratch || c.Projects[2].ID != ScratchID {
 		t.Fatalf("projects: %+v", c.Projects)
+	}
+	if c.Projects[2].Dir != filepath.Join(root, "scratch") || c.Projects[2].Missing {
+		t.Fatalf("scratch: %+v", c.Projects[2])
 	}
 	if c.Projects[0].Missing || !c.Projects[1].Missing {
 		t.Fatalf("missing flags: %+v", c.Projects)
@@ -54,6 +58,21 @@ func TestProjectsEnvAndErrors(t *testing.T) {
 	}
 	if c.Profiles[0].SkipPermissions || c.Profiles[0].Env["KEY"] != "s3-x" {
 		t.Fatalf("profile: %+v", c.Profiles[0])
+	}
+}
+
+func TestScratchDirOverrideAndReservedID(t *testing.T) {
+	root := t.TempDir()
+	p := home.Paths{Root: root}
+	custom := filepath.Join(root, "my-scratch")
+	_ = os.MkdirAll(p.Config(), 0o755)
+	_ = os.WriteFile(p.ConfigFile(), []byte(`{"scratchDir":`+quote(custom)+`,"projects":[{"id":"_scratch","path":"x"}]}`), 0o644)
+	c := Load(p, nil)
+	if len(c.Projects) != 1 || c.Projects[0].Dir != custom || c.Projects[0].Missing {
+		t.Fatalf("projects: %+v", c.Projects)
+	}
+	if len(c.Errors) != 1 {
+		t.Fatalf("reserved id should be rejected: %v", c.Errors)
 	}
 }
 
