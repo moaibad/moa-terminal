@@ -4,6 +4,7 @@
   // its tab when it is already open.
   import Icon from "../../core/ui/Icon.svelte";
   import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
+  import SkeletonRows from "../../core/ui/SkeletonRows.svelte";
   import type { Profile, Project } from "../../core/types";
   import { config } from "../profiles/store.svelte";
   import { openSession, tabs } from "../tabs/store.svelte";
@@ -121,7 +122,11 @@
   {#each visible as r (r.project.id + r.profile.id + r.entry.id)}
     <HistoryRow entry={r.entry} project={r.project} profile={r.profile} subtitle={r.project.name} onpick={() => resume(r)} onchanged={() => reloads++} compact />
   {:else}
-    <div class="faint small empty">{loading ? "Loading…" : query.trim() ? "No conversation matches." : "No conversations yet."}</div>
+    {#if loading}
+      <SkeletonRows rows={5} label="Loading conversations" />
+    {:else}
+      <div class="faint small empty">{query.trim() ? "No conversation matches." : "No conversations yet."}</div>
+    {/if}
   {/each}
   {#if more}
     <button class="link ghost" onclick={() => (shown += PAGE)} disabled={loading}>{loading ? "Loading…" : "Show more"}</button>

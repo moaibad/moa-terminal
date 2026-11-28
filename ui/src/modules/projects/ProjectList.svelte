@@ -1,12 +1,9 @@
 <script lang="ts">
+  // The Projects view: a tree, one project open at a time.
   import Icon from "../../core/ui/Icon.svelte";
   import { addProject } from "../../core/wails";
   import { config, loadConfig } from "../profiles/store.svelte";
-  import type { Snippet } from "svelte";
   import ProjectItem from "./ProjectItem.svelte";
-
-  // tools: extra buttons for the header row, after Add (the sidebar's toggle).
-  let { tools }: { tools?: Snippet } = $props();
 
   let expandedId = $state(localStorage.getItem("moa.expandedProject") ?? "");
   let error = $state("");
@@ -15,9 +12,13 @@
   const scratch = $derived(config.snap?.projects.find((p) => p.scratch));
   const projects = $derived(config.snap?.projects.filter((p) => !p.scratch) ?? []);
 
+  function setExpanded(id: string) {
+    expandedId = id;
+    localStorage.setItem("moa.expandedProject", id);
+  }
+
   function toggle(id: string) {
-    expandedId = expandedId === id ? "" : id;
-    localStorage.setItem("moa.expandedProject", expandedId);
+    setExpanded(expandedId === id ? "" : id);
   }
 
   async function add() {
@@ -26,8 +27,7 @@
       const id = await addProject();
       if (!id) return;
       await loadConfig();
-      expandedId = id;
-      localStorage.setItem("moa.expandedProject", id);
+      setExpanded(id);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
@@ -35,31 +35,28 @@
 </script>
 
 <div class="head">
-  <span class="faint">Projects</span>
-  <span class="acts">
-    <button class="ghost add" title="Add a project folder" onclick={() => void add()}><Icon name="plus" size={14} /> Add</button>
-    {@render tools?.()}
-  </span>
+  <span class="title">Projects</span>
+  <button class="ghost ic" title="Add a project folder" aria-label="Add a project folder" onclick={() => void add()}><Icon name="folder-plus" size={15} /></button>
+  <button class="ghost ic" title="Collapse all" aria-label="Collapse all" onclick={() => setExpanded("")} disabled={!expandedId}><Icon name="collapse" size={15} /></button>
 </div>
 {#if error}<div class="err">{error}</div>{/if}
 <div class="list">
   {#if scratch}
-    <ProjectItem project={scratch} expanded={expandedId === scratch.id} ontoggle={() => toggle(scratch.id)} />
-    <div class="sep"></div>
+    <ProjectItem project={scratch} expanded={expandedId === scratch.id} ontoggle={() => toggle(scratch.id)} onopen={() => setExpanded(scratch.id)} />
   {/if}
   {#each projects as p (p.id)}
-    <ProjectItem project={p} expanded={expandedId === p.id} ontoggle={() => toggle(p.id)} />
+    <ProjectItem project={p} expanded={expandedId === p.id} ontoggle={() => toggle(p.id)} onopen={() => setExpanded(p.id)} />
   {:else}
-    <div class="faint empty">No projects yet. Click <b>Add</b> to pick a folder.</div>
+    <div class="faint empty">No projects yet. Use <Icon name="folder-plus" size={12} /> to add a folder.</div>
   {/each}
 </div>
 
 <style>
-  .head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-bottom: 4px; }
-  .acts { display: flex; align-items: center; gap: 2px; }
-  .add { display: flex; align-items: center; gap: 4px; padding: 2px 6px; color: var(--text-2); font-size: 12px; }
-  .list { display: flex; flex-direction: column; gap: 2px; }
+  .head { display: flex; align-items: center; gap: 2px; padding: 0 0 6px 2px; }
+  .title { flex: 1; font-weight: 600; font-size: 14px; }
+  .ic { display: flex; padding: 4px; border: 0; color: var(--text-2); }
+  .ic:hover:not(:disabled) { color: var(--text); }
+  .list { display: flex; flex-direction: column; gap: 1px; }
   .empty { font-size: 12px; padding: 4px; line-height: 1.5; }
-  .sep { border-top: 1px solid var(--border); margin: 4px 0; }
   .err { color: var(--danger); font-size: 12px; margin-bottom: 4px; }
 </style>

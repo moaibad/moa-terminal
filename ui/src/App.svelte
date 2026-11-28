@@ -8,8 +8,7 @@
   import ConnectionBanner from "./modules/connection/ConnectionBanner.svelte";
   import { connect, connection } from "./modules/connection/store.svelte";
   import Sidebar from "./modules/layout/Sidebar.svelte";
-  import SidebarRail from "./modules/layout/SidebarRail.svelte";
-  import { layout, toggleSidebar } from "./modules/layout/store.svelte";
+  import { toggleSidebar } from "./modules/layout/store.svelte";
   import { config, profileById } from "./modules/profiles/store.svelte";
   import { watchPrompts } from "./modules/prompts/store.svelte";
   import ExitedNotice from "./modules/tabs/ExitedNotice.svelte";
@@ -67,7 +66,7 @@
   <TitleBar />
   <ConnectionBanner />
   <div class="main">
-    {#if layout.sidebarCollapsed}<SidebarRail />{:else}<Sidebar />{/if}
+    <Sidebar />
     <section class="work moa-panel">
       <TabBar />
       {#if tabs.error}
