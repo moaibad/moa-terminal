@@ -15,7 +15,7 @@
 </script>
 
 <div class="bar">
-  <button class="ghost side" title={layout.sidebarCollapsed ? "Tampilkan sidebar (Ctrl+Shift+B)" : "Sembunyikan sidebar (Ctrl+Shift+B)"} onclick={toggleSidebar}>
+  <button class="ghost side" title={layout.sidebarCollapsed ? "Show sidebar (Ctrl+Shift+B)" : "Hide sidebar (Ctrl+Shift+B)"} onclick={toggleSidebar}>
     <Icon name="sidebar" size={15} />
   </button>
   <div class="tabs">
@@ -25,7 +25,7 @@
           {#if s.state === "exited"}<Icon name="circle-check" size={13} />{/if}
           {s.title}
         </button>
-        <button class="ghost x" title="Tutup" onclick={() => askClose(s)}><Icon name="x" size={12} /></button>
+        <button class="ghost x" title="Close" onclick={() => askClose(s)}><Icon name="x" size={12} /></button>
       </div>
     {/each}
   </div>
@@ -34,11 +34,11 @@
 
 {#if confirming}
   {@const s = confirming}
-  <Dialog title={`Tutup ${s.title}?`} onclose={() => (confirming = null)}>
-    Prosesnya masih jalan dan akan dihentikan. Percakapannya tetap tersimpan dan bisa dilanjutkan dari riwayat.
+  <Dialog title={`Close ${s.title}?`} onclose={() => (confirming = null)}>
+    The agent is still running and will be stopped. The conversation is saved and can be resumed from history.
     {#snippet actions()}
-      <button onclick={() => (confirming = null)}>Batal</button>
-      <button class="danger" onclick={() => { const id = s.id; confirming = null; void closeSession(id); }}>Tutup</button>
+      <button onclick={() => (confirming = null)}>Cancel</button>
+      <button class="danger" onclick={() => { const id = s.id; confirming = null; void closeSession(id); }}>Close</button>
     {/snippet}
   </Dialog>
 {/if}

@@ -44,6 +44,6 @@ export async function connect() {
 export function initConnection() {
   rpc.onClose(() => {
     connection.status = "disconnected";
-    connection.error = "Koneksi ke daemon terputus.";
+    connection.error = "The daemon connection dropped.";
   });
 }

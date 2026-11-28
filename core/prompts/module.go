@@ -21,6 +21,8 @@ import (
 const (
 	tick     = 700 * time.Millisecond
 	fallback = 5 * time.Second
+	// stepPause lets a TUI react between keystroke steps of one answer.
+	stepPause = 350 * time.Millisecond
 )
 
 type Module struct {
@@ -197,11 +199,11 @@ func (m *Module) Watch(id string) { m.ensureWatch(id) }
 func (m *Module) answer(ctx context.Context, a proto.PromptAnswer) error {
 	s, ok := m.sessions.Get(a.SessionID)
 	if !ok {
-		return fmt.Errorf("sesi tidak ditemukan")
+		return fmt.Errorf("session not found")
 	}
 	pp, ok := s.Provider().(providers.PromptProvider)
 	if !ok {
-		return fmt.Errorf("provider tidak mendukung jawaban terstruktur")
+		return fmt.Errorf("provider does not support structured answers")
 	}
 	m.mu.Lock()
 	var pr *proto.Prompt
@@ -213,14 +215,17 @@ func (m *Module) answer(ctx context.Context, a proto.PromptAnswer) error {
 	}
 	m.mu.Unlock()
 	if pr == nil {
-		return fmt.Errorf("pertanyaan sudah tidak aktif")
+		return fmt.Errorf("the question is no longer open")
 	}
 	b, err := pp.AnswerPrompt(ctx, s.Ref(), *pr, a)
 	if err != nil {
 		return err
 	}
-	if len(b) > 0 {
-		if err := s.Write(b); err != nil {
+	for i, step := range b {
+		if i > 0 {
+			time.Sleep(stepPause)
+		}
+		if err := s.Write(step); err != nil {
 			return err
 		}
 	}

@@ -1,24 +1,24 @@
 # IDEAS.md
 
-Ide yang **belum** dikerjakan. Catat di sini dulu, jangan langsung diimplementasikan.
+Ideas that are **not** being built yet. Write them down here first; don't implement them right away.
 
-## Fitur
-- Indikator status sesi (bekerja / butuh input / selesai) + notifikasi OS
-- Tombol aksi cepat dari config (cek GPU, kill proses, dll) dengan konfirmasi
-- Ingat tab yang terbuka setelah reboot
-- Tema terang
-- Cari teks di terminal (addon `search`), dengan shortcut yang tidak bentrok dengan TUI
-- Tambah/edit proyek lewat UI
+## Features
+- "Add project" button with a folder picker (today projects are added in `config.json`)
+- Session status indicator (working / needs input / done) + OS notifications
+- Quick-action buttons from config (check GPU, kill processes, …) with confirmation
+- Remember open tabs across reboots
+- Light theme
+- Search in the terminal (`search` addon) with a shortcut that doesn't clash with TUIs
 - Tray icon
 - Auto-update
-- CLI `cmd/moa_cli` (memakai `client/`): `moa list`, `moa new <proyek>`
-- Usage opencode / 9router (API dashboard butuh login, tidak terdokumentasi)
-- Provider `generic` dari config (CLI apa pun tanpa kode)
-- Dukungan macOS + build CI
+- CLI `cmd/moa_cli` (built on `client/`): `moa list`, `moa new <project>`
+- opencode / 9router usage (the dashboard API needs a login and is undocumented)
+- `generic` provider from config (any CLI, no code)
+- macOS support + CI builds
 
-## Penyempurnaan dari temuan V0
-- Deteksi "menunggu input" agy yang lebih akurat (sekarang: deteksi layar + tombol manual)
-- Popup terstruktur untuk izin claude (saat `skipPermissions: false`) dan persetujuan plan: perlu verifikasi pemetaan tombolnya dulu
-- AskUserQuestion multi-pertanyaan / multi-select sebagai popup terstruktur
-- RAM jendela (~230 MB private, didominasi WebView2): coba buang xterm untuk tab yang lama tidak dibuka, atau UI native (Go) di masa depan
-- Bundle JS ~720 KB: pecah highlight.js / xterm-webgl dengan dynamic import
+## Follow-ups from V0
+- Better "waiting for input" detection for agy (today: bottom-of-screen markers + the manual key strip)
+- Structured prompts for claude permission requests (when `skipPermissions: false`) and plan approval — verify the key mapping first
+- AskUserQuestion with several questions / multi-select as a structured prompt
+- Window RAM (~230 MB private, mostly WebView2): drop xterm instances of tabs not viewed for a while, or a native Go UI later
+- JS bundle ~720 KB: split highlight.js / xterm-webgl with dynamic imports

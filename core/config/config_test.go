@@ -49,7 +49,7 @@ func TestProjectsEnvAndErrors(t *testing.T) {
 	if c.Projects[0].Dir != filepath.Join(code, "okanote") {
 		t.Fatalf("dir: %s", c.Projects[0].Dir)
 	}
-	if len(c.Errors) != 1 || !strings.Contains(c.Errors[0], "duplikat") {
+	if len(c.Errors) != 1 || !strings.Contains(c.Errors[0], "duplicate") {
 		t.Fatalf("errors: %v", c.Errors)
 	}
 	if c.Profiles[0].SkipPermissions || c.Profiles[0].Env["KEY"] != "s3-x" {
@@ -62,7 +62,7 @@ func TestSyntaxErrorHasLine(t *testing.T) {
 	_ = os.MkdirAll(p.Config(), 0o755)
 	_ = os.WriteFile(p.ConfigFile(), []byte("{\n  \"projects\": [\n  ,\n]}"), 0o644)
 	c := Load(p, nil)
-	if len(c.Errors) == 0 || !strings.Contains(c.Errors[0], "baris 3") {
+	if len(c.Errors) == 0 || !strings.Contains(c.Errors[0], "line 3") {
 		t.Fatalf("errors: %v", c.Errors)
 	}
 }

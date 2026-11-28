@@ -25,7 +25,7 @@ const (
 func Load(p home.Paths, lookupEnv func(string) string) Config {
 	var c Config
 	if err := EnsureDefaults(p); err != nil {
-		c.Errors = append(c.Errors, "membuat config default: "+err.Error())
+		c.Errors = append(c.Errors, "creating default config: "+err.Error())
 	}
 
 	var f File
@@ -58,7 +58,7 @@ func Load(p home.Paths, lookupEnv func(string) string) Config {
 	seen := map[string]bool{}
 	for _, pf := range f.Projects {
 		if pf.ID == "" || seen["p:"+pf.ID] {
-			c.Errors = append(c.Errors, fmt.Sprintf("proyek %q: id kosong atau duplikat", pf.Name))
+			c.Errors = append(c.Errors, fmt.Sprintf("project %q: empty or duplicate id", pf.Name))
 			continue
 		}
 		seen["p:"+pf.ID] = true
@@ -73,7 +73,7 @@ func Load(p home.Paths, lookupEnv func(string) string) Config {
 
 	for _, pf := range f.Profiles {
 		if pf.ID == "" || seen["f:"+pf.ID] {
-			c.Errors = append(c.Errors, fmt.Sprintf("profil %q: id kosong atau duplikat", pf.Name))
+			c.Errors = append(c.Errors, fmt.Sprintf("profile %q: empty or duplicate id", pf.Name))
 			continue
 		}
 		seen["f:"+pf.ID] = true
@@ -105,7 +105,7 @@ func resolveDir(path, codeRoot string) string {
 	return filepath.Clean(filepath.Join(codeRoot, path))
 }
 
-// readJSON decodes a file and turns syntax errors into "baris N" messages.
+// readJSON decodes a file and turns syntax errors into "line N" messages.
 func readJSON(path string, v any) error {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -116,7 +116,7 @@ func readJSON(path string, v any) error {
 		var se *json.SyntaxError
 		if errors.As(err, &se) {
 			line := 1 + bytes.Count(b[:min(int(se.Offset), len(b))], []byte("\n"))
-			return fmt.Errorf("baris %d: %s", line, se.Error())
+			return fmt.Errorf("line %d: %s", line, se.Error())
 		}
 		return err
 	}

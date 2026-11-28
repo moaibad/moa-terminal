@@ -10,7 +10,7 @@
 <aside class="sidebar">
   <ProfilePicker />
   <UsageBadge />
-  <div class="section faint">Proyek</div>
+  <div class="section faint">Projects</div>
   <div class="projects"><ProjectList /></div>
   {#if config.snap?.errors.length}
     <div class="errors">
@@ -18,9 +18,9 @@
     </div>
   {/if}
   <div class="foot">
-    <button class="ghost" onclick={() => void openConfigFolder()}><Icon name="folder" size={14} /> Buka folder config</button>
+    <button class="ghost" onclick={() => void openConfigFolder()}><Icon name="folder" size={14} /> Open config folder</button>
     <button class="ghost" onclick={() => void loadConfig()} disabled={config.loading}>
-      <Icon name="refresh" size={14} spin={config.loading} /> Muat ulang
+      <Icon name="refresh" size={14} spin={config.loading} /> Reload
     </button>
   </div>
 </aside>

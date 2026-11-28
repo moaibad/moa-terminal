@@ -15,7 +15,7 @@
     <ProjectItem project={p} expanded={expandedId === p.id} ontoggle={() => toggle(p.id)} />
   {:else}
     <div class="faint empty">
-      Belum ada proyek. Tambahkan di <span class="mono">config.json</span>, lalu klik Muat ulang.
+      No projects yet. Add them to <span class="mono">config.json</span>, then click Reload.
     </div>
   {/each}
 </div>

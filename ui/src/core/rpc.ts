@@ -26,9 +26,9 @@ export class Rpc {
       };
       ws.onmessage = (e) => this.onMessage(String(e.data));
       ws.onclose = () => {
-        if (!opened) reject(new Error("tidak bisa terhubung ke daemon"));
+        if (!opened) reject(new Error("could not connect to the daemon"));
         if (this.ws === ws) this.ws = null;
-        for (const p of this.pending.values()) p.reject(new Error("koneksi daemon terputus"));
+        for (const p of this.pending.values()) p.reject(new Error("daemon connection lost"));
         this.pending.clear();
         if (opened) for (const h of this.closeHandlers) h();
       };
@@ -46,7 +46,7 @@ export class Rpc {
 
   call<T = any>(type: string, data?: unknown): Promise<T> {
     const ws = this.ws;
-    if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error("daemon tidak terhubung"));
+    if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error("daemon is not connected"));
     const id = String(++this.nextId);
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve, reject });

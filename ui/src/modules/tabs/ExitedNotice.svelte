@@ -6,10 +6,10 @@
 </script>
 
 <div class="notice">
-  Proses selesai (kode {session.exitCode}).
-  <button class="ghost link" onclick={() => void rerun(session)}>Jalankan lagi</button>
+  The agent exited (code {session.exitCode}).
+  <button class="ghost link" onclick={() => void rerun(session)}>Run again</button>
   ·
-  <button class="ghost link" onclick={() => void closeSession(session.id)}>Tutup</button>
+  <button class="ghost link" onclick={() => void closeSession(session.id)}>Close</button>
 </div>
 
 <style>

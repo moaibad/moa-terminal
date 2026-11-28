@@ -44,7 +44,7 @@ func (p *Provider) ListHistory(ctx context.Context, projectDir string) ([]proto.
 	}
 	var all []listedSession
 	if err := json.Unmarshal(bytes.TrimSpace(out.Bytes()), &all); err != nil {
-		return nil, fmt.Errorf("format session list tidak dikenal: %w", err)
+		return nil, fmt.Errorf("unrecognized session list output: %w", err)
 	}
 	var mine []listedSession
 	for _, s := range all {
@@ -57,7 +57,7 @@ func (p *Provider) ListHistory(ctx context.Context, projectDir string) ([]proto.
 	for _, s := range mine {
 		title := s.Title
 		if title == "" {
-			title = "(tanpa judul)"
+			title = "(untitled)"
 		}
 		res = append(res, proto.HistoryEntry{ID: s.ID, Title: providers.FirstLine(title, 80), UpdatedAt: time.UnixMilli(s.Updated).UTC().Format(time.RFC3339)})
 	}

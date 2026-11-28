@@ -44,8 +44,8 @@ func (p *Provider) LoadPrompts(ctx context.Context, ref providers.SessionRef) ([
 		for _, r := range perms.Data {
 			out = append(out, proto.Prompt{
 				ID: "perm:" + r.ID, SessionID: ref.MoaID, Kind: "permission",
-				Title: "Izinkan " + r.Action + "?", Body: strings.Join(r.Resources, "\n"),
-				Options: []proto.PromptOption{{ID: "reject", Label: "Tolak"}, {ID: "once", Label: "Izinkan sekali"}, {ID: "always", Label: "Selalu izinkan"}},
+				Title: "Allow " + r.Action + "?", Body: strings.Join(r.Resources, "\n"),
+				Options: []proto.PromptOption{{ID: "reject", Label: "Deny"}, {ID: "once", Label: "Allow once"}, {ID: "always", Label: "Always allow"}},
 			})
 		}
 	}
@@ -68,7 +68,7 @@ func (p *Provider) LoadPrompts(ctx context.Context, ref providers.SessionRef) ([
 	return out, nil
 }
 
-func (p *Provider) AnswerPrompt(ctx context.Context, ref providers.SessionRef, pr proto.Prompt, a proto.PromptAnswer) ([]byte, error) {
+func (p *Provider) AnswerPrompt(ctx context.Context, ref providers.SessionRef, pr proto.Prompt, a proto.PromptAnswer) ([][]byte, error) {
 	switch {
 	case strings.HasPrefix(pr.ID, "perm:"):
 		id := strings.TrimPrefix(pr.ID, "perm:")
@@ -79,11 +79,11 @@ func (p *Provider) AnswerPrompt(ctx context.Context, ref providers.SessionRef, p
 		if a.OptionID != "" {
 			i, err := strconv.Atoi(a.OptionID)
 			if err != nil || i < 0 || i >= len(pr.Options) {
-				return nil, fmt.Errorf("opsi tidak valid")
+				return nil, fmt.Errorf("invalid option")
 			}
 			answer = pr.Options[i].Label
 		}
 		return nil, p.post(ctx, ref, "/api/session/"+ref.AgentSessionID+"/question/"+id+"/reply", map[string]any{"answers": [][]string{{answer}}})
 	}
-	return nil, fmt.Errorf("prompt tidak dikenal")
+	return nil, fmt.Errorf("unknown prompt")
 }

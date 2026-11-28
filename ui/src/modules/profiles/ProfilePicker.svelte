@@ -3,7 +3,7 @@
 </script>
 
 <label class="picker">
-  <span class="faint">Profil</span>
+  <span class="faint">Profile</span>
   <select value={config.selectedProfileId} onchange={(e) => selectProfile(e.currentTarget.value)}>
     {#each config.snap?.profiles ?? [] as p (p.id)}
       <option value={p.id}>{p.name}</option>

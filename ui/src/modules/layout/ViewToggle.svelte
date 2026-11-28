@@ -9,8 +9,8 @@
 </script>
 
 {#if s}
-  <div class="toggle" role="group" aria-label="Tampilan">
-    <button class:on={view === "chat"} disabled={!chatOk} title={chatOk ? "Chat (Ctrl+Shift+M)" : "Chat view belum didukung"} onclick={() => setView(s.id, "chat")}>
+  <div class="toggle" role="group" aria-label="View">
+    <button class:on={view === "chat"} disabled={!chatOk} title={chatOk ? "Chat (Ctrl+Shift+M)" : "Chat view is not supported for this agent yet"} onclick={() => setView(s.id, "chat")}>
       <Icon name="message" size={14} /> Chat
     </button>
     <button class:on={view === "terminal"} title="Terminal (Ctrl+Shift+M)" onclick={() => setView(s.id, "terminal")}>

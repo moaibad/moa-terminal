@@ -1,49 +1,53 @@
-# AGENTS.md — aturan pengembangan moa
+# AGENTS.md — development rules for moa
 
-`moa` adalah aplikasi desktop pribadi yang ringan untuk menjalankan banyak sesi CLI agent (claude, agy, opencode) dalam tab. Setiap tab bisa tampil sebagai **Chat** atau **Terminal**, dengan satu chat bar yang sama. Sesi dipegang daemon Go (`moa_daemon.exe`), jendelanya Wails (`moa.exe`).
-Rencana lengkap ada di [docs/PLAN.md](docs/PLAN.md). Ide yang belum dikerjakan dicatat di [IDEAS.md](IDEAS.md), jangan langsung dikerjakan.
+`moa` is a lightweight personal desktop app that runs several CLI agent sessions (claude, agy, opencode) in tabs. Each tab shows either a **Chat** view or a **Terminal** view, with one shared chat bar. Sessions are owned by a Go daemon (`moa_daemon.exe`); the window is Wails (`moa.exe`).
+The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being built yet go in [IDEAS.md](IDEAS.md) — write them down, don't build them.
 
-## Stack (terkunci)
-- Go (lihat `go.mod`), **Wails v3.1.x** (`wails3`), WebView2. Target: **Windows 11 x64**.
-- UI: **Svelte 5 (runes) + TypeScript + Vite**, tanpa SvelteKit. Terminal: xterm.js (`@xterm/*`). Chat: `marked` + `dompurify` + `highlight.js`.
+**Language:** everything in the repo is English — UI text, error messages, comments, docs.
+
+## Stack (locked)
+- Go (see `go.mod`), **Wails v3.1.x** (`wails3`), WebView2. Target: **Windows 11 x64**.
+- UI: **Svelte 5 (runes) + TypeScript + Vite**, no SvelteKit. Terminal: xterm.js (`@xterm/*`). Chat: `marked` + `dompurify` + `highlight.js`.
 - PTY: `github.com/aymanbagabas/go-pty` (ConPTY). WebSocket: `github.com/coder/websocket`.
 
-## Perintah
-| Perintah | Fungsi |
+## Commands
+| Command | What it does |
 |---|---|
-| `wails3 task dev` | mode dev (hot reload UI). Data di `~/.moa/dev`, daemon terpisah dari stable |
+| `wails3 task dev` | dev mode (UI hot reload). Data in `~/.moa/dev`, separate daemon from stable |
 | `wails3 task build` | `build/bin/moa.exe` + `build/bin/moa_daemon.exe` |
-| `wails3 task test` | `go test ./...` + `svelte-check` — **wajib dijalankan setelah setiap edit** |
-| `wails3 task install` | pasang build stable ke `~/.moa/bin` + shortcut Start Menu |
+| `wails3 task test` | `go vet` + `go test ./...` + `svelte-check` — **run after every change** |
+| `wails3 task install` | install the stable build to `~/.moa/bin` + Start Menu shortcut |
 
-**Uji UI di browser:** jalankan daemon dev (`MOA_HOME=<folder tes>`, `build/bin/moa_daemon.exe serve --dev`) dan `npm --prefix ui run dev`. Lalu buka `http://localhost:9245/?daemon=ws://127.0.0.1:<port>&token=<token>` (port dan token ada di `<MOA_HOME>/state/daemon.json`). Pakai folder tes dengan `skipPermissions: false`, dan **jangan pernah** menjawab dialog keamanan agent (bypass/trust) atas nama user.
+**Testing the UI in a browser:** start a dev daemon (`MOA_HOME=<test folder>`, `build/bin/moa_daemon.exe serve --dev`) and `npm --prefix ui run dev`, then open `http://localhost:9245/?daemon=ws://127.0.0.1:<port>&token=<token>` (port and token are in `<MOA_HOME>/state/daemon.json`). Use a test folder whose profiles have `skipPermissions: false`, and **never** answer an agent's safety dialog (bypass warning, folder trust) on the user's behalf.
 
-## Struktur
+## Layout
 ```
-cmd/moa            app Wails (tipis)          cmd/moa_daemon   daemon + subcommand hook/statusline
-core/<domain>      logika, satu folder = satu domain (config, launcher, providers, sessions, history,
+cmd/moa            Wails app (thin)            cmd/moa_daemon   daemon + hook/statusline subcommands
+core/<domain>      logic, one folder per domain (config, launcher, providers, sessions, history,
                    usage, transcript, prompts, acp, home, logging)
-daemon/ (+rpc/)    transport: HTTP/WS, token, lifecycle, router modul
-client/            klien daemon      app/   service Wails      proto/   kontrak daemon ↔ UI
-ui/src/core        rpc, stream, komponen dasar      ui/src/modules/<domain>   UI per domain
+daemon/ (+rpc/)    transport: HTTP/WS, token, lifecycle, module router
+client/            daemon client      app/   Wails service      proto/   daemon ↔ UI contract
+ui/src/core        rpc, stream, base components      ui/src/modules/<domain>   UI per domain
 ```
 
-## Aturan modular
-1. **Satu domain = satu folder** di `core/`, plus `proto/<domain>.go` dan `ui/src/modules/<domain>/` kalau ada UI-nya.
-2. Modul Go mengimplementasikan `rpc.Module` (`Name()`, `Register(*rpc.Router)`). Nama pesan diberi awalan domain (`session.create`, `history.list`).
-3. Dependensi satu arah: `transcript/prompts/history/usage/sessions → providers → acp/launcher/config → home/logging`. `daemon/` dan `proto/` **tidak boleh** meng-import `core/`.
-4. **Tambah fitur** = folder baru + 1 baris di `cmd/moa_daemon/modules.go` (+ `ui/src/core/modules.ts`). **Buang fitur** = hapus folder dan baris itu.
-5. **Tambah provider** = `core/providers/<nama>/` + 1 baris di `core/providers/registry/registry.go`. Capability (history, usage, transcript, prompts) bersifat opsional.
+## Modularity rules
+1. **One domain = one folder** in `core/`, plus `proto/<domain>.go` and `ui/src/modules/<domain>/` when it has UI.
+2. Go modules implement `rpc.Module` (`Name()`, `Register(*rpc.Router)`). Message names are prefixed with the domain (`session.create`, `history.list`).
+3. Dependencies point one way: `transcript/prompts/history/usage/sessions → providers → acp/launcher/config → home/logging`. `daemon/` and `proto/` **must not** import `core/`.
+4. **Add a feature** = new folder + 1 line in `cmd/moa_daemon/modules.go` (+ `ui/src/core/modules.ts`). **Remove a feature** = delete the folder and that line.
+5. **Add a provider** = `core/providers/<name>/` + 1 line in `core/providers/registry/registry.go`. Capabilities (history, usage, transcript, prompts) are optional interfaces.
 
-## Aturan kode
-- Kode khusus OS di `*_windows.go` / `*_unix.go`. File ≤ ~400 baris. Dilarang nama `utils`, `helpers`, `common`.
-- Komentar menjelaskan **kenapa**, bukan apa.
-- **Svelte 5 runes saja:** `$state`, `$derived`, `$effect`, `$props`, `onclick`; state bersama di file `.svelte.ts`. **Dilarang:** `export let`, `$:`, `on:click`, `createEventDispatcher`, store `writable` untuk state baru. Logika non-UI ditaruh di file `.ts` biasa.
-- Parser untuk format internal (jsonl claude, output agy, API opencode) **wajib mengabaikan tipe/field yang tidak dikenal**, tidak boleh crash.
+## Code rules
+- OS-specific code goes in `*_windows.go` / `*_unix.go`. Files ≤ ~400 lines. No vague names (`utils`, `helpers`, `common`).
+- Comments explain **why**, not what.
+- **Svelte 5 runes only:** `$state`, `$derived`, `$effect`, `$props`, `onclick`; shared state in `.svelte.ts` files. **Forbidden:** `export let`, `$:`, `on:click`, `createEventDispatcher`, `writable` stores for new state. Non-UI logic lives in plain `.ts` files.
+- Parsers for internal formats (claude jsonl, agy output, opencode API) **must ignore unknown types/fields**, never crash on them.
+- The chat bar is the **only** text input. Prompt strips above it show choices/keys, never their own text field.
 
-## Larangan
-- moa **tidak pernah menulis file ke folder proyek user**. Semua data moa ada di `~/.moa` (atau `MOA_HOME`).
-- Protokol daemon ↔ UI **hanya boleh bertambah**: jangan mengubah atau menghapus pesan/field yang sudah ada.
-- API key tidak boleh ditulis di config moa. Pakai `${env:NAME}`.
-- Aksi berbahaya di UI (tutup tab yang masih jalan, kill) wajib konfirmasi.
-- Bypass izin agent hanya lewat opsi `skipPermissions` per profil, jangan di-hardcode.
+## Never
+- moa **never writes files into the user's project folders**. All moa data lives in `~/.moa` (or `MOA_HOME`).
+- The daemon ↔ UI protocol is **additive only**: never change or remove an existing message or field.
+- No API keys in moa's config files. Use `${env:NAME}`.
+- Dangerous UI actions (closing a running tab, killing) require confirmation.
+- Permission bypass only through the per-profile `skipPermissions` option, never hard-coded.
+- Never send ACP `session/close` to agy: it cancels the turn the TUI is running.

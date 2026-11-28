@@ -61,7 +61,7 @@ func (s *Service) EnsureDaemon() (DaemonConn, error) {
 	cmd := exec.Command(exe, args...)
 	cmd.Env = append(os.Environ(), "MOA_HOME="+s.paths.Root)
 	if err := startDetached(cmd); err != nil {
-		return DaemonConn{}, fmt.Errorf("menjalankan daemon: %w", err)
+		return DaemonConn{}, fmt.Errorf("start daemon: %w", err)
 	}
 	_ = cmd.Process.Release()
 
@@ -73,7 +73,7 @@ func (s *Service) EnsureDaemon() (DaemonConn, error) {
 		}
 		time.Sleep(150 * time.Millisecond)
 	}
-	return DaemonConn{}, errors.New("daemon tidak merespons; cek " + s.paths.LogFile())
+	return DaemonConn{}, errors.New("daemon did not respond; see " + s.paths.LogFile())
 }
 
 // OpenConfigFolder shows ~/.moa/config in Explorer.
@@ -92,7 +92,7 @@ func (s *Service) daemonPath() (string, error) {
 	}
 	p := filepath.Join(filepath.Dir(self), "moa_daemon.exe")
 	if _, err := os.Stat(p); err != nil {
-		return "", fmt.Errorf("moa_daemon.exe tidak ditemukan di %s", filepath.Dir(self))
+		return "", fmt.Errorf("moa_daemon.exe not found in %s", filepath.Dir(self))
 	}
 	return p, nil
 }

@@ -103,21 +103,21 @@ func toolBlock(pt apiPart) *proto.ToolBlock {
 	_ = json.Unmarshal(pt.State.Input, &a)
 	switch pt.Tool {
 	case "read":
-		t.Title = "Membaca " + a.FilePath
+		t.Title = "Reading " + a.FilePath
 	case "edit":
-		t.Title = "Mengedit " + a.FilePath
+		t.Title = "Editing " + a.FilePath
 		t.Diff = &proto.Diff{File: a.FilePath, Old: providers.Truncate(a.OldString, providers.MaxToolOutput), New: providers.Truncate(a.NewString, providers.MaxToolOutput)}
 	case "write":
-		t.Title = "Menulis " + a.FilePath
+		t.Title = "Writing " + a.FilePath
 		t.Diff = &proto.Diff{File: a.FilePath, New: providers.Truncate(a.Content, providers.MaxToolOutput)}
 	case "bash":
-		t.Title = "Menjalankan " + providers.FirstLine(a.Command, 80)
+		t.Title = "Running " + providers.FirstLine(a.Command, 80)
 	case "grep":
-		t.Title = "Mencari \"" + a.Pattern + "\""
+		t.Title = "Searching \"" + a.Pattern + "\""
 	case "glob":
-		t.Title = "Mencari file " + a.Pattern
+		t.Title = "Finding files " + a.Pattern
 	case "webfetch":
-		t.Title = "Membuka " + a.URL
+		t.Title = "Opening " + a.URL
 	}
 	if strings.TrimSpace(t.Title) == "" {
 		t.Title = pt.Tool

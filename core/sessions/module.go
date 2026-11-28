@@ -102,7 +102,7 @@ func (m *Manager) Register(r *rpc.Router) {
 func (m *Manager) running(id string) (*Session, error) {
 	s, ok := m.Get(id)
 	if !ok {
-		return nil, fmt.Errorf("sesi tidak ditemukan")
+		return nil, fmt.Errorf("session not found")
 	}
 	if !s.Running() {
 		return nil, errNotRunning

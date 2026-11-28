@@ -32,8 +32,8 @@
   });
 </script>
 
-<Dialog title={`Riwayat · ${project.name}`} {onclose} wide>
-  <input class="filter" placeholder="Filter judul" bind:value={query} />
+<Dialog title={`History · ${project.name}`} {onclose} wide>
+  <input class="filter" placeholder="Filter by title" bind:value={query} />
   {#if error}<div class="err">{error}</div>{/if}
   <div class="list">
     {#each items as h (h.id)}
@@ -42,7 +42,7 @@
         <span class="faint">{relTime(h.updatedAt)}</span>
       </button>
     {:else}
-      <div class="faint pad">{loading ? "Memuat…" : "Tidak ada riwayat."}</div>
+      <div class="faint pad">{loading ? "Loading…" : "No history."}</div>
     {/each}
   </div>
 </Dialog>

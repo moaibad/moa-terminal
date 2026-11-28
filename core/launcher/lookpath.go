@@ -10,7 +10,7 @@ import (
 )
 
 // ErrNotFound means the program is not on PATH (and no override was set).
-var ErrNotFound = errors.New("tidak ditemukan di PATH")
+var ErrNotFound = errors.New("not found on PATH")
 
 // lookPath searches an explicit PATH/PATHEXT (not the daemon's own env).
 func lookPath(name, pathVar, pathext string) (string, error) {

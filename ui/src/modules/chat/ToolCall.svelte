@@ -30,7 +30,7 @@
         <pre class="mono">{tool.input}</pre>
       {/if}
       {#if tool.output}
-        <div class="label faint">Hasil</div>
+        <div class="label faint">Output</div>
         <pre class="mono">{tool.output}</pre>
       {/if}
     </div>

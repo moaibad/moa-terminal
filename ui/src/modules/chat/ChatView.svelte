@@ -48,8 +48,8 @@
     if (t.matches("button[data-copy]")) {
       const code = t.closest(".code")?.querySelector("code")?.textContent ?? "";
       void navigator.clipboard.writeText(code);
-      t.textContent = "Tersalin";
-      setTimeout(() => (t.textContent = "Salin"), 1200);
+      t.textContent = "Copied";
+      setTimeout(() => (t.textContent = "Copy"), 1200);
     }
   }
 </script>
@@ -61,20 +61,20 @@
       {#if chat?.error}
         <div class="faint center">{chat.error}</div>
       {:else if !chat || (!chat.ready && chat.messages.length === 0)}
-        <div class="faint center"><Icon name="loader" size={14} spin /> Menyiapkan percakapan…</div>
+        <div class="faint center"><Icon name="loader" size={14} spin /> Preparing the conversation…</div>
       {:else if chat.messages.length === 0}
-        <div class="faint center">Mulai dengan mengetik pesan di bawah.</div>
+        <div class="faint center">Type a message below to start.</div>
       {/if}
       {#each chat?.messages ?? [] as m (m.id)}
         <Message message={m} openLastEdit={m.id === lastAssistant} />
       {/each}
       {#if chat?.busy}
-        <div class="faint busy"><Icon name="loader" size={13} spin /> Sedang bekerja…</div>
+        <div class="faint busy"><Icon name="loader" size={13} spin /> Working…</div>
       {/if}
     </div>
   </div>
   {#if !pinned}
-    <button class="bottom" onclick={toBottom}><Icon name="arrow-down" size={13} /> Terbaru</button>
+    <button class="bottom" onclick={toBottom}><Icon name="arrow-down" size={13} /> Latest</button>
   {/if}
 </div>
 

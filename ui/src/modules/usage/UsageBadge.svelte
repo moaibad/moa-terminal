@@ -21,7 +21,7 @@
     if (!(ms > 0)) return "";
     const h = Math.floor(ms / 3600000);
     const m = Math.floor((ms % 3600000) / 60000);
-    return h >= 24 ? `${Math.floor(h / 24)}h ${h % 24}j` : h > 0 ? `${h}j ${m}m` : `${m}m`;
+    return h >= 24 ? `${Math.floor(h / 24)}d ${h % 24}h` : h > 0 ? `${h}h ${m}m` : `${m}m`;
   }
 
   // Bars always show what is left, so every provider reads the same way.
@@ -34,20 +34,20 @@
 {#if profile?.capabilities.usage}
   <div class="usage">
     <div class="head">
-      <span class="faint">Sisa usage</span>
-      <button class="ghost icon" title="Muat ulang usage" onclick={() => refreshUsage(profile.id)}>
+      <span class="faint">Usage left</span>
+      <button class="ghost icon" title="Refresh usage" onclick={() => refreshUsage(profile.id)}>
         <Icon name="refresh" size={13} spin={usage.refreshing} />
       </button>
     </div>
     {#if !data || data.windows.length === 0}
-      <div class="faint small">{data?.error ? data.error : profile.provider === "claude" ? "Muncul setelah balasan pertama." : "Belum ada data."}</div>
+      <div class="faint small">{data?.error ? data.error : profile.provider === "claude" ? "Shows up after the first reply." : "No data yet."}</div>
     {:else}
       {#each groups as [group, ws] (group)}
         {#if groups.length > 1}<div class="group">{group}</div>{/if}
         {#each ws as w (w.name)}
           <div class="row">
             <span>{w.name}</span>
-            <span class="muted">{w.disabled ? "nonaktif" : `${left(w)}%`}{#if untilReset(w.resetsAt)} · {untilReset(w.resetsAt)}{/if}</span>
+            <span class="muted">{w.disabled ? "off" : `${left(w)}%`}{#if untilReset(w.resetsAt)} · {untilReset(w.resetsAt)}{/if}</span>
           </div>
           {#if !w.disabled}
             <div class="bar"><div class="fill" class:low={left(w) < 20} style="width:{left(w)}%"></div></div>

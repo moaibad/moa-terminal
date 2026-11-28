@@ -19,7 +19,7 @@ import (
 	"moa/proto"
 )
 
-var errNotRunning = errors.New("sesi tidak berjalan")
+var errNotRunning = errors.New("session is not running")
 
 // Manager owns all sessions.
 type Manager struct {
@@ -82,18 +82,18 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	c := m.cfg.Current()
 	project, ok := c.Project(req.ProjectID)
 	if !ok {
-		return proto.SessionCreateReply{}, fmt.Errorf("proyek %q tidak ada di config", req.ProjectID)
+		return proto.SessionCreateReply{}, fmt.Errorf("project %q is not in the config", req.ProjectID)
 	}
 	if project.Missing {
-		return proto.SessionCreateReply{}, fmt.Errorf("folder proyek tidak ditemukan: %s", project.Dir)
+		return proto.SessionCreateReply{}, fmt.Errorf("project folder not found: %s", project.Dir)
 	}
 	profile, ok := c.Profile(req.ProfileID)
 	if !ok {
-		return proto.SessionCreateReply{}, fmt.Errorf("profil %q tidak ada di config", req.ProfileID)
+		return proto.SessionCreateReply{}, fmt.Errorf("profile %q is not in the config", req.ProfileID)
 	}
 	prov, ok := m.reg.Get(profile.Provider)
 	if !ok {
-		return proto.SessionCreateReply{}, fmt.Errorf("provider tidak dikenal: %s", profile.Provider)
+		return proto.SessionCreateReply{}, fmt.Errorf("unknown provider: %s", profile.Provider)
 	}
 	if req.Mode == "" {
 		req.Mode = proto.ModeNew
@@ -125,7 +125,7 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	proc, err := pty.Start(spec.Binary.Path, args, spec.Env.List(), project.Dir, cols, rows)
 	if err != nil {
 		_ = os.RemoveAll(stateDir)
-		return proto.SessionCreateReply{}, fmt.Errorf("gagal menjalankan %s: %w", spec.Binary.Resolved, err)
+		return proto.SessionCreateReply{}, fmt.Errorf("failed to start %s: %w", spec.Binary.Resolved, err)
 	}
 	now := time.Now()
 	s := &Session{
@@ -218,7 +218,7 @@ func (m *Manager) SetSessionInfo(id string, info providers.SessionInfo) {
 func (m *Manager) Kill(id string) error {
 	s, ok := m.Get(id)
 	if !ok {
-		return fmt.Errorf("sesi tidak ditemukan")
+		return fmt.Errorf("session not found")
 	}
 	s.mu.Lock()
 	proc := s.proc

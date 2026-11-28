@@ -57,7 +57,7 @@ func (p *Provider) ListHistory(ctx context.Context, projectDir string) ([]proto.
 	for _, s := range ss {
 		title := strings.TrimSpace(s.Title)
 		if title == "" {
-			title = "(tanpa judul)"
+			title = "(untitled)"
 		}
 		out = append(out, proto.HistoryEntry{ID: s.SessionID, Title: providers.FirstLine(title, 80), UpdatedAt: s.UpdatedAt})
 	}

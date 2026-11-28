@@ -41,27 +41,27 @@
   <button class="name ghost" onclick={ontoggle} title={project.dir}>
     <Icon name={expanded ? "chevron-down" : "chevron-right"} size={14} />
     <span class="label" class:missing={project.missing}>{project.name}</span>
-    {#if project.missing}<span class="warn" title="Folder tidak ditemukan"><Icon name="alert" size={13} /></span>{/if}
+    {#if project.missing}<span class="warn" title="Folder not found"><Icon name="alert" size={13} /></span>{/if}
   </button>
   {#if expanded}
     <div class="body">
       {#if project.missing}
-        <div class="faint small">Folder tidak ditemukan: {project.dir}</div>
+        <div class="faint small">Folder not found: {project.dir}</div>
       {:else}
         <div class="actions">
-          <button onclick={() => start("new")} disabled={!profile || tabs.busyCreate}>Baru</button>
-          <button onclick={() => start("continue")} disabled={!profile || tabs.busyCreate}>Lanjutkan</button>
+          <button onclick={() => start("new")} disabled={!profile || tabs.busyCreate}>New</button>
+          <button onclick={() => start("continue")} disabled={!profile || tabs.busyCreate}>Continue</button>
         </div>
         {#if profile?.capabilities.history}
-          <div class="faint small">Riwayat</div>
+          <div class="faint small">History</div>
           {#each recent as h (h.id)}
             <button class="hist ghost" onclick={() => resume(h.id)} title={h.title}>
               <span class="t">{h.title}</span><span class="faint">{relTime(h.updatedAt)}</span>
             </button>
           {:else}
-            <div class="faint small">{loading ? "Memuat…" : "Belum ada riwayat."}</div>
+            <div class="faint small">{loading ? "Loading…" : "No history yet."}</div>
           {/each}
-          <button class="link ghost" onclick={() => (showAll = true)}>Semua riwayat</button>
+          <button class="link ghost" onclick={() => (showAll = true)}>All history</button>
         {/if}
       {/if}
     </div>

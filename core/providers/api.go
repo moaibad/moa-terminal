@@ -123,8 +123,10 @@ type HookPrompter interface {
 
 type PromptProvider interface {
 	LoadPrompts(ctx context.Context, ref SessionRef) ([]proto.Prompt, error)
-	// AnswerPrompt returns bytes to write to the PTY (nil if answered via API).
-	AnswerPrompt(ctx context.Context, ref SessionRef, p proto.Prompt, a proto.PromptAnswer) ([]byte, error)
+	// AnswerPrompt returns keystroke steps to write to the PTY, written with
+	// a short pause between steps so the TUI can switch modes (e.g. "pick
+	// 'Type something'" then the text then Enter). Nil when answered via API.
+	AnswerPrompt(ctx context.Context, ref SessionRef, p proto.Prompt, a proto.PromptAnswer) ([][]byte, error)
 }
 
 // Capabilities reports which optional parts a provider implements.

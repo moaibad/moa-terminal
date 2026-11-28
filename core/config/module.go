@@ -79,7 +79,7 @@ func (s *Service) Snapshot() proto.ConfigSnapshot {
 			caps, ok = s.caps(p.Provider)
 		}
 		if !ok {
-			out.Errors = append(out.Errors, "profil "+p.ID+": provider tidak dikenal: "+p.Provider)
+			out.Errors = append(out.Errors, "profile "+p.ID+": unknown provider: "+p.Provider)
 			continue
 		}
 		out.Profiles = append(out.Profiles, proto.Profile{ID: p.ID, Name: p.Name, Provider: p.Provider, SkipPermissions: p.SkipPermissions, Capabilities: caps})

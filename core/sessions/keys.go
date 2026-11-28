@@ -24,7 +24,7 @@ func EncodeKeys(keys []string) ([]byte, error) {
 			b.WriteString(k)
 			continue
 		}
-		return nil, fmt.Errorf("tombol tidak dikenal: %s", k)
+		return nil, fmt.Errorf("unknown key: %s", k)
 	}
 	return []byte(b.String()), nil
 }

@@ -52,15 +52,15 @@ func (m *Module) List(ctx context.Context, req proto.HistoryList) ([]proto.Histo
 	c := m.cfg.Current()
 	project, ok := c.Project(req.ProjectID)
 	if !ok {
-		return nil, fmt.Errorf("proyek tidak ditemukan")
+		return nil, fmt.Errorf("project not found")
 	}
 	profile, ok := c.Profile(req.ProfileID)
 	if !ok {
-		return nil, fmt.Errorf("profil tidak ditemukan")
+		return nil, fmt.Errorf("profile not found")
 	}
 	prov, ok := m.reg.Get(profile.Provider)
 	if !ok {
-		return nil, fmt.Errorf("provider tidak dikenal")
+		return nil, fmt.Errorf("unknown provider")
 	}
 	hp, ok := prov.(providers.HistoryProvider)
 	if !ok {

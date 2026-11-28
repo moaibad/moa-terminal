@@ -62,11 +62,11 @@ func (m *Module) Register(r *rpc.Router) {
 func (m *Module) subscribe(c *rpc.Conn, id string) error {
 	s, ok := m.sessions.Get(id)
 	if !ok {
-		return fmt.Errorf("sesi tidak ditemukan")
+		return fmt.Errorf("session not found")
 	}
 	tp, ok := s.Provider().(providers.TranscriptProvider)
 	if !ok {
-		return fmt.Errorf("chat view belum didukung untuk provider ini")
+		return fmt.Errorf("chat view is not supported for this provider yet")
 	}
 	m.mu.Lock()
 	w := m.watchers[id]

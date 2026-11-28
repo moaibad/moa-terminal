@@ -21,7 +21,7 @@ func fileExists(p string) bool {
 func baseURL(ref providers.SessionRef) (string, error) {
 	port := ref.Meta["port"]
 	if port == "" {
-		return "", fmt.Errorf("port opencode belum diketahui")
+		return "", fmt.Errorf("opencode port not known yet")
 	}
 	return "http://127.0.0.1:" + port, nil
 }

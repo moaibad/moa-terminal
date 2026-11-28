@@ -28,7 +28,7 @@ type toolInput struct {
 	} `json:"questions"`
 }
 
-// toolBlock builds a friendly title so the chat reads "Membaca x.go" rather
+// toolBlock builds a friendly title so the chat reads "Reading x.go" rather
 // than a raw tool name + JSON.
 func toolBlock(id, name string, raw json.RawMessage) *proto.ToolBlock {
 	var in toolInput
@@ -40,34 +40,34 @@ func toolBlock(id, name string, raw json.RawMessage) *proto.ToolBlock {
 	}
 	switch name {
 	case "Read":
-		t.Title = "Membaca " + file
+		t.Title = "Reading " + file
 	case "Edit", "MultiEdit":
-		t.Title = "Mengedit " + file
+		t.Title = "Editing " + file
 		t.Diff = &proto.Diff{File: file, Old: providers.Truncate(in.OldString, providers.MaxToolOutput), New: providers.Truncate(in.NewString, providers.MaxToolOutput)}
 	case "Write":
-		t.Title = "Menulis " + file
+		t.Title = "Writing " + file
 		t.Diff = &proto.Diff{File: file, New: providers.Truncate(in.Content, providers.MaxToolOutput)}
 	case "Bash", "PowerShell":
-		t.Title = "Menjalankan " + providers.FirstLine(in.Command, 80)
+		t.Title = "Running " + providers.FirstLine(in.Command, 80)
 	case "Grep":
-		t.Title = "Mencari \"" + in.Pattern + "\""
+		t.Title = "Searching \"" + in.Pattern + "\""
 	case "Glob":
-		t.Title = "Mencari file " + in.Pattern
+		t.Title = "Finding files " + in.Pattern
 	case "WebFetch":
-		t.Title = "Membuka " + in.URL
+		t.Title = "Opening " + in.URL
 	case "WebSearch":
-		t.Title = "Mencari di web: " + in.Query
+		t.Title = "Searching the web: " + in.Query
 	case "Task", "Agent":
 		t.Title = "Agent: " + in.Description
 	case "TodoWrite":
-		t.Title = "Memperbarui daftar tugas"
+		t.Title = "Updating the to-do list"
 	case "AskUserQuestion":
-		t.Title = "Bertanya"
+		t.Title = "Asking"
 		if len(in.Questions) > 0 {
-			t.Title = "Bertanya: " + in.Questions[0].Question
+			t.Title = "Asking: " + in.Questions[0].Question
 		}
 	case "ExitPlanMode":
-		t.Title = "Rencana siap untuk disetujui"
+		t.Title = "Plan ready for approval"
 	}
 	return t
 }

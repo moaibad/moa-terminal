@@ -34,7 +34,7 @@ func main() {
 	var win *application.WebviewWindow
 	a := application.New(application.Options{
 		Name:        "moa",
-		Description: "Sesi agent CLI dalam tab",
+		Description: "CLI agent sessions in tabs",
 		Services:    []application.Service{application.NewService(svc)},
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
 		Windows: application.WindowsOptions{

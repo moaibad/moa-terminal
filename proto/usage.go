@@ -1,6 +1,6 @@
 package proto
 
-// UsageWindow is one limit bucket (e.g. claude "5 jam", agy "Gemini weekly").
+// UsageWindow is one limit bucket (e.g. claude "5 hours", agy "Gemini weekly").
 type UsageWindow struct {
 	Group    string  `json:"group"`
 	Name     string  `json:"name"`

@@ -191,7 +191,7 @@ func (st *transcriptState) applyUser(e rawEntry) {
 				texts = append(texts, t)
 			}
 		case "image":
-			texts = append(texts, "[gambar]")
+			texts = append(texts, "[image]")
 		}
 	}
 	if len(texts) > 0 {
@@ -302,7 +302,7 @@ func contentText(raw json.RawMessage) string {
 		case "text":
 			parts = append(parts, b.Text)
 		case "image":
-			parts = append(parts, "[gambar]")
+			parts = append(parts, "[image]")
 		}
 	}
 	return strings.Join(parts, "\n")

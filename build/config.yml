@@ -5,7 +5,7 @@ info:
   companyName: "moa"
   productName: "moa"
   productIdentifier: "com.moa.app"
-  description: "Sesi agent CLI dalam tab"
+  description: "CLI agent sessions in tabs"
   copyright: "moa"
   version: "0.1.0"
 

@@ -33,7 +33,7 @@ func (p *Provider) PollUsage(ctx context.Context) ([]proto.UsageWindow, error) {
 	}
 	ws := ParseUsage(out.String())
 	if len(ws) == 0 {
-		return nil, fmt.Errorf("format /usage tidak dikenal")
+		return nil, fmt.Errorf("unrecognized /usage output")
 	}
 	return ws, nil
 }
@@ -75,9 +75,9 @@ func shortName(s string) string {
 	l := strings.ToLower(s)
 	switch {
 	case strings.Contains(l, "five hour"):
-		return "5 jam"
+		return "5 hours"
 	case strings.Contains(l, "weekly"):
-		return "Mingguan"
+		return "Weekly"
 	}
 	return s
 }

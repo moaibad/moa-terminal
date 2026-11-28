@@ -81,21 +81,22 @@ func (p *Provider) LoadPrompts(ctx context.Context, ref providers.SessionRef) ([
 	return append([]proto.Prompt(nil), p.pending[ref.MoaID]...), nil
 }
 
-func (p *Provider) AnswerPrompt(ctx context.Context, ref providers.SessionRef, pr proto.Prompt, a proto.PromptAnswer) ([]byte, error) {
+func (p *Provider) AnswerPrompt(ctx context.Context, ref providers.SessionRef, pr proto.Prompt, a proto.PromptAnswer) ([][]byte, error) {
 	if a.OptionID != "" {
 		n, err := strconv.Atoi(a.OptionID)
 		if err != nil || n < 1 || n > 9 {
-			return nil, fmt.Errorf("opsi tidak valid")
+			return nil, fmt.Errorf("invalid option")
 		}
-		return []byte(strconv.Itoa(n)), nil
+		return [][]byte{[]byte(strconv.Itoa(n))}, nil
 	}
 	if a.Text != "" {
-		// The free-text choice is the entry right after the listed options.
+		// The free-text choice ("Type something") is the entry right after
+		// the listed options; it opens a text field, so pause before typing.
 		other := len(pr.Options) + 1
 		if other > 9 {
-			return nil, fmt.Errorf("terlalu banyak opsi untuk jawaban teks")
+			return nil, fmt.Errorf("too many options for a typed answer")
 		}
-		return []byte(strconv.Itoa(other) + a.Text + "\r"), nil
+		return [][]byte{[]byte(strconv.Itoa(other)), []byte(a.Text), []byte("\r")}, nil
 	}
-	return nil, fmt.Errorf("jawaban kosong")
+	return nil, fmt.Errorf("empty answer")
 }

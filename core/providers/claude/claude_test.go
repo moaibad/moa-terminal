@@ -11,13 +11,13 @@ import (
 	"moa/core/providers"
 )
 
-const fixture = `{"type":"custom-title","customTitle":"Judul saya","sessionId":"s1"}
-{"type":"user","uuid":"u1","timestamp":"2026-11-28T00:00:00Z","message":{"role":"user","content":"perbaiki bug <system-reminder>abaikan</system-reminder>"}}
+const fixture = `{"type":"custom-title","customTitle":"My title","sessionId":"s1"}
+{"type":"user","uuid":"u1","timestamp":"2026-11-28T00:00:00Z","message":{"role":"user","content":"fix the bug <system-reminder>ignore</system-reminder>"}}
 {"type":"user","uuid":"u0","isMeta":true,"message":{"role":"user","content":"meta"}}
 {"type":"assistant","uuid":"a1","message":{"id":"msg1","role":"assistant","content":[{"type":"thinking","thinking":"hmm"}]}}
 {"type":"assistant","uuid":"a2","message":{"id":"msg1","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"a.go","old_string":"x","new_string":"y"}}]}}
 {"type":"user","uuid":"u2","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}
-{"type":"assistant","uuid":"a3","message":{"id":"msg2","role":"assistant","content":[{"type":"text","text":"Selesai."}]}}
+{"type":"assistant","uuid":"a3","message":{"id":"msg2","role":"assistant","content":[{"type":"text","text":"Done."}]}}
 {"type":"weird-new-type","foo":1}
 {"type":"assistant","uuid":"a4","isSidechain":true,"message":{"id":"msg3","role":"assistant","content":[{"type":"text","text":"subagent"}]}}
 `
@@ -44,7 +44,7 @@ func TestTranscriptParse(t *testing.T) {
 		b, _ := json.MarshalIndent(msgs, "", " ")
 		t.Fatalf("want 3 messages, got %d: %s", len(msgs), b)
 	}
-	if msgs[0].Role != "user" || msgs[0].Blocks[0].Text != "perbaiki bug" {
+	if msgs[0].Role != "user" || msgs[0].Blocks[0].Text != "fix the bug" {
 		t.Fatalf("user: %+v", msgs[0])
 	}
 	a := msgs[1]
@@ -52,10 +52,10 @@ func TestTranscriptParse(t *testing.T) {
 		t.Fatalf("assistant: %+v", a)
 	}
 	tool := a.Blocks[1].Tool
-	if tool.Status != "done" || tool.Output != "ok" || tool.Diff == nil || tool.Title != "Mengedit a.go" {
+	if tool.Status != "done" || tool.Output != "ok" || tool.Diff == nil || tool.Title != "Editing a.go" {
 		t.Fatalf("tool: %+v", tool)
 	}
-	if msgs[2].Blocks[0].Text != "Selesai." {
+	if msgs[2].Blocks[0].Text != "Done." {
 		t.Fatalf("last: %+v", msgs[2])
 	}
 }
@@ -64,7 +64,7 @@ func TestScanTitlePrefersCustom(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "s.jsonl")
 	_ = os.WriteFile(path, []byte(fixture), 0o644)
 	title, empty := scanTitle(path)
-	if empty || title != "Judul saya" {
+	if empty || title != "My title" {
 		t.Fatalf("title %q empty %v", title, empty)
 	}
 }

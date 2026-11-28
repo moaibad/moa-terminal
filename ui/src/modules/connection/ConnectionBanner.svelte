@@ -10,8 +10,8 @@
 
 {#if connection.status === "disconnected"}
   <div class="banner">
-    <span>Daemon terputus. {connection.error}</span>
-    <button class="ghost link" onclick={() => void retry()}>Hubungkan ulang</button>
+    <span>Lost connection to the daemon. {connection.error}</span>
+    <button class="ghost link" onclick={() => void retry()}>Reconnect</button>
   </div>
 {/if}
 

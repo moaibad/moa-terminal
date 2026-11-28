@@ -22,7 +22,7 @@
         <div class="md">{@html renderMarkdown(b.text)}</div>
       {:else if b.kind === "thinking"}
         <button class="thinking ghost" onclick={() => (thinkingOpen[i] = !thinkingOpen[i])}>
-          {thinkingOpen[i] ? "▾" : "▸"} Berpikir
+          {thinkingOpen[i] ? "▾" : "▸"} Thinking
         </button>
         {#if thinkingOpen[i]}<div class="thought">{b.text}</div>{/if}
       {:else if b.kind === "tool" && b.tool}

@@ -11,15 +11,15 @@ New-Item -ItemType Directory -Force $bin | Out-Null
 foreach ($name in @("moa.exe", "moa_daemon.exe")) {
     $src = Join-Path $Source $name
     $dst = Join-Path $bin $name
-    if (-not (Test-Path $src)) { throw "Tidak ada $src, jalankan build dulu." }
+    if (-not (Test-Path $src)) { throw "Missing $src; run the build first." }
     try {
         Copy-Item $src $dst -Force
-        Write-Host "terpasang: $dst"
+        Write-Host "installed: $dst"
     } catch {
         if ($name -eq "moa_daemon.exe") {
-            Write-Warning "moa_daemon.exe sedang dipakai (daemon jalan); dilewati. Daemon lama tetap dipakai sampai semua sesi ditutup."
+            Write-Warning "moa_daemon.exe is in use (daemon running); skipped. The old daemon keeps serving until all sessions are closed."
         } else {
-            Write-Warning "moa.exe sedang terbuka; tutup jendela moa lalu jalankan install lagi."
+            Write-Warning "moa.exe is open; close the moa window and run install again."
         }
     }
 }

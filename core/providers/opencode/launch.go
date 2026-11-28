@@ -47,7 +47,7 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		args = append(args, "--continue")
 	case proto.ModeResume:
 		if req.ResumeID == "" {
-			return providers.LaunchSpec{}, fmt.Errorf("resume tanpa id sesi")
+			return providers.LaunchSpec{}, fmt.Errorf("resume needs a session id")
 		}
 		agentID = req.ResumeID
 		args = append(args, "--session", req.ResumeID)

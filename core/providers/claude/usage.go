@@ -48,8 +48,8 @@ func (p *Provider) UsageFromStatusline(payload []byte) ([]proto.UsageWindow, boo
 		}
 		out = append(out, uw)
 	}
-	add("5 jam", s.RateLimits.FiveHour)
-	add("Mingguan", s.RateLimits.SevenDay)
+	add("5 hours", s.RateLimits.FiveHour)
+	add("Weekly", s.RateLimits.SevenDay)
 	return out, len(out) > 0
 }
 
@@ -64,10 +64,10 @@ func StatusLineText(payload []byte) string {
 		parts = append(parts, s.Model.DisplayName)
 	}
 	if s.ContextWindow.UsedPercentage > 0 {
-		parts = append(parts, "konteks "+itoa(int(s.ContextWindow.UsedPercentage+0.5))+"%")
+		parts = append(parts, "context "+itoa(int(s.ContextWindow.UsedPercentage+0.5))+"%")
 	}
 	if s.RateLimits != nil && s.RateLimits.FiveHour != nil {
-		parts = append(parts, "5 jam "+itoa(int(s.RateLimits.FiveHour.UsedPercentage+0.5))+"%")
+		parts = append(parts, "5h "+itoa(int(s.RateLimits.FiveHour.UsedPercentage+0.5))+"%")
 	}
 	return strings.Join(parts, " · ")
 }

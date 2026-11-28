@@ -68,15 +68,15 @@
         {#if session.state === "exited"}<ExitedNotice {session} />{/if}
         <ChatView sessionId={session.id} visible={effectiveView === "chat"} />
         <TerminalView sessionId={session.id} visible={effectiveView === "terminal"} />
-        <PromptPopup sessionId={session.id} providerName={profileById(session.profileId)?.name ?? session.provider} onterminal={() => setView(session.id, "terminal")} />
+        <PromptPopup sessionId={session.id} agentName={profileById(session.profileId)?.name ?? session.provider} inChat={effectiveView === "chat"} onterminal={() => setView(session.id, "terminal")} />
         <ChatBar {session} />
       {:else}
         <div class="empty">
           {#if connection.status === "connecting"}
-            <Icon name="loader" spin /> Menghubungkan ke daemon…
+            <Icon name="loader" spin /> Connecting to the daemon…
           {:else}
-            <div class="title">Belum ada sesi</div>
-            <div class="faint">Pilih proyek di sidebar, lalu klik <b>Baru</b> atau <b>Lanjutkan</b>.</div>
+            <div class="title">No sessions yet</div>
+            <div class="faint">Pick a project in the sidebar, then click <b>New</b> or <b>Continue</b>.</div>
           {/if}
         </div>
       {/if}

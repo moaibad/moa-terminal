@@ -40,7 +40,7 @@ const md = new Marked({
   renderer: {
     code({ text, lang }) {
       const l = (lang ?? "").split(/\s/)[0];
-      return `<div class="code"><div class="code-head"><span>${escapeHtml(l)}</span><button class="copy" data-copy>Salin</button></div><pre><code class="hljs">${highlight(text, l)}</code></pre></div>`;
+      return `<div class="code"><div class="code-head"><span>${escapeHtml(l)}</span><button class="copy" data-copy>Copy</button></div><pre><code class="hljs">${highlight(text, l)}</code></pre></div>`;
     },
   },
 });
