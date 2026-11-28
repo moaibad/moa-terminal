@@ -8,13 +8,15 @@
   import { tabs } from "../tabs/store.svelte";
   import { deleteHistory, relTime, renameHistory } from "./api";
 
-  let { entry, project, profile, onpick, onchanged, compact = false }: {
+  // subtitle: shown faint after the title (the project, in the flat list).
+  let { entry, project, profile, onpick, onchanged, compact = false, subtitle = "" }: {
     entry: HistoryEntry;
     project: Project;
     profile: Profile;
     onpick: (id: string) => void;
     onchanged: () => void;
     compact?: boolean;
+    subtitle?: string;
   } = $props();
 
   let editing = $state(false);
@@ -88,7 +90,10 @@
   {:else}
     <button class="ghost pick" onclick={() => onpick(entry.id)} title={`${profile.name} · ${entry.title}`}>
       {#if compact}<ProviderLogo provider={profile.provider} size={13} />{:else}<ProviderChip provider={profile.provider} name={profile.name} />{/if}
-      <span class="t">{entry.title}</span><span class="faint when">{relTime(entry.updatedAt)}</span>
+      <span class="t">{entry.title}</span>
+      {#if subtitle}<span class="faint sub">{subtitle}</span>{/if}
+      {#if open}<span class="dot" title="Open in a tab"></span>{/if}
+      <span class="faint when">{relTime(entry.updatedAt)}</span>
     </button>
     <span class="acts">
       {#if profile.capabilities.historyRename}
@@ -119,6 +124,8 @@
   .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; border: 0; padding: 5px 8px; text-align: left; }
   .compact .pick { padding: 3px 4px; font-size: 12px; }
   .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+  .sub { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+  .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .acts { display: none; flex: none; }
   .row:hover .acts, .row:focus-within .acts { display: flex; }
   .row:hover .when { display: none; }

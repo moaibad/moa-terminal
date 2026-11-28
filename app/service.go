@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -87,6 +88,12 @@ func (s *Service) AddProject() (string, error) {
 		CanChooseDirectories(true).
 		CanChooseFiles(false).
 		PromptForSingleSelection()
+	// Closing the picker is no error: Wails reports it as one ("cancelled
+	// by user", from an internal package moa can't import), which the
+	// sidebar showed in red.
+	if err != nil && strings.Contains(strings.ToLower(err.Error()), "cancelled by user") {
+		return "", nil
+	}
 	if err != nil || dir == "" {
 		return "", err
 	}
