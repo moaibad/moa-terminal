@@ -41,10 +41,11 @@ func (p *Provider) RenameHistory(ctx context.Context, projectDir, id, title stri
 		dir, _ = os.UserHomeDir()
 	}
 	srv := launcher.Exec(context.Background(), bin, []string{"serve", "--port", strconv.Itoa(port), "--hostname", "127.0.0.1"}, p.deps.Env(), dir)
-	if err := srv.Start(); err != nil {
+	// In a kill-on-close job: `opencode serve` starts the user's MCP servers.
+	if err := launcher.Start(srv); err != nil {
 		return fmt.Errorf("start opencode serve: %w", err)
 	}
-	defer func() { _ = srv.Process.Kill(); _ = srv.Wait() }()
+	defer func() { _ = launcher.KillTree(srv); _ = srv.Wait() }()
 
 	base := "http://127.0.0.1:" + strconv.Itoa(port)
 	deadline := time.Now().Add(20 * time.Second)

@@ -24,7 +24,7 @@ type Module struct {
 	reg *registry.Registry
 	// closeUsers stops and removes every session on a conversation, so it
 	// can be deleted without the agent writing it back.
-	closeUsers func(conversationID string)
+	closeUsers func(conversationID string) error
 	// openOn finds a running session on a conversation (nil when none).
 	openOn func(conversationID string) *providers.OpenSession
 
@@ -39,7 +39,7 @@ type cached struct {
 
 // New wires the history domain. closeUsers closes the tabs on a conversation
 // before it is deleted; openOn finds the tab a rename should go through.
-func New(cfg *config.Service, reg *registry.Registry, closeUsers func(string), openOn func(string) *providers.OpenSession) *Module {
+func New(cfg *config.Service, reg *registry.Registry, closeUsers func(string) error, openOn func(string) *providers.OpenSession) *Module {
 	return &Module{cfg: cfg, reg: reg, closeUsers: closeUsers, openOn: openOn, cache: map[string]cached{}}
 }
 
@@ -123,7 +123,10 @@ func (m *Module) Delete(ctx context.Context, req proto.HistoryDelete) error {
 	}
 	// An open tab would keep writing the conversation: close it first.
 	if m.closeUsers != nil {
-		m.closeUsers(req.ID)
+		// An agent that didn't stop would write the conversation back.
+		if err := m.closeUsers(req.ID); err != nil {
+			return fmt.Errorf("couldn't close the open tab first: %w", err)
+		}
 	}
 	if err := hd.DeleteHistory(ctx, project.Dir, req.ID); err != nil {
 		return err

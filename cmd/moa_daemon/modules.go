@@ -50,12 +50,15 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 			cfg,
 			sess,
 			history.New(cfg, reg,
-				func(id string) {
+				func(id string) error {
 					for _, s := range sess.List() {
 						if info := s.Info(); info.AgentSessionID == id {
-							_ = sess.Remove(info.ID) // kills and waits for it to exit
+							if err := sess.Remove(info.ID); err != nil { // kills and waits for it to exit
+								return err
+							}
 						}
 					}
+					return nil
 				},
 				func(id string) *providers.OpenSession {
 					for _, s := range sess.List() {

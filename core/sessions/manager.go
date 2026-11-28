@@ -128,7 +128,7 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	}
 	// An agent that ignores --model on resume would only make the tab claim
 	// a model it isn't using.
-	if ms, ok := prov.(providers.ModelSticky); ok && ms.ResumeKeepsModel() && req.Mode == proto.ModeResume {
+	if ms, ok := prov.(providers.ModelSticky); ok && ms.ResumeKeepsModel() && (req.Mode == proto.ModeResume || req.Mode == proto.ModeContinue) {
 		req.Model, req.Effort = "", ""
 	}
 	if err := validateCreate(&req); err != nil {

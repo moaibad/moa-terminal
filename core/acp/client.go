@@ -15,6 +15,8 @@ import (
 	"os/exec"
 	"sync"
 	"time"
+
+	"moa/core/launcher"
 )
 
 // Starter launches the ACP process (e.g. `agy acp`) with pipes attached.
@@ -77,7 +79,8 @@ func (c *Client) ensure(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := cmd.Start(); err != nil {
+	// In a kill-on-close job, so whatever `agy acp` spawns dies with it.
+	if err := launcher.Start(cmd); err != nil {
 		return fmt.Errorf("acp start: %w", err)
 	}
 	c.cmd, c.stdin = cmd, stdin
@@ -134,7 +137,7 @@ func (c *Client) killLocked() {
 		_ = c.stdin.Close()
 	}
 	if c.cmd != nil && c.cmd.Process != nil {
-		_ = c.cmd.Process.Kill()
+		_ = launcher.KillTree(c.cmd)
 	}
 	for _, ch := range c.pending {
 		close(ch)
