@@ -6,7 +6,7 @@
   import Icon from "../../core/ui/Icon.svelte";
   import { rpc } from "../../core/rpc";
   import type { Session } from "../../core/types";
-  import { chats } from "../chat/store.svelte";
+  import { addPending, chats, dropPending } from "../chat/store.svelte";
   import AttachButton from "../attachments/AttachButton.svelte";
   import { attachmentsFor } from "../attachments/store.svelte";
   import ComposerMenu from "../commands/ComposerMenu.svelte";
@@ -24,7 +24,6 @@
   const draft = draftFor(session.id);
   let text = $state(draft.text);
   let error = $state("");
-  let sending = $state(false);
   let recall = -1;
   let box = $state<HTMLTextAreaElement>();
   let menu = $state<ComposerMenu>();
@@ -66,42 +65,63 @@
               : `Message ${name}, @ for files`,
   );
 
-  async function send() {
+  // Messages go out one at a time, in order, and the box is free again the
+  // moment Enter is pressed. Before, a message typed while the previous one
+  // was still going out had its Enter ignored and was then wiped when the
+  // box cleared: it was lost without a trace (seen end to end).
+  let queue: Promise<void> = Promise.resolve();
+
+  function send() {
     const t = text.trim();
     // Attached files go into a message as paths, never into a question's
-    // typed answer. They are cleared only once the message went out.
-    const files = question ? [] : (attach?.paths() ?? []);
-    if ((!t && !files.length) || !canType || sending) return;
-    if (!question && attach?.uploading()) {
+    // typed answer.
+    const q = question;
+    const files = q ? [] : (attach?.paths() ?? []);
+    if ((!t && !files.length) || !canType) return;
+    if (!q && attach?.uploading()) {
       error = "Wait until the attachments have uploaded";
       return;
     }
     error = "";
-    sending = true;
+    text = "";
+    if (!q) attach?.take();
+    if (t) draft.sent.push(t);
+    recall = -1;
+    // Shown at once: agy's chat may only catch up when its turn is over.
+    const echo = q ? "" : addPending(session.id, t, files.length);
+    queue = queue.then(() => deliver(q, t, files, echo));
+  }
+
+  async function deliver(q: typeof question, t: string, files: string[], echo: string) {
     try {
-      if (question) {
+      if (q) {
         // The daemon answers structured prompts itself (it knows the menu
         // the TUI shows for them), so no screen check here.
-        if (!(await answer(session.id, question, "", t))) return;
-      } else {
-        // Detection lags behind output: re-read the screen right before
-        // sending, since Enter on a menu would accept its default.
-        const why = await screenBlocks(session.id);
-        if (why) {
-          error = why;
-          return;
-        }
-        await rpc.call("input.text", { sessionId: session.id, text: attach ? attach.compose(t, files) : t });
-        attach?.take();
+        if (!(await answer(session.id, q, "", t))) giveBack(t, []);
+        return;
       }
-      if (t) draft.sent.push(t);
-      recall = -1;
-      text = "";
+      // Detection lags behind output: re-read the screen right before
+      // sending, since Enter on a menu would accept its default.
+      const why = await screenBlocks(session.id);
+      if (why) {
+        dropPending(session.id, echo);
+        error = why;
+        giveBack(t, files);
+        return;
+      }
+      await rpc.call("input.text", { sessionId: session.id, text: attach ? attach.compose(t, files) : t });
     } catch (e) {
+      dropPending(session.id, echo);
       error = e instanceof Error ? e.message : String(e);
-    } finally {
-      sending = false;
+      giveBack(t, files);
     }
+  }
+
+  // A message that didn't go out comes back into the box (with its
+  // attachments as paths), ahead of anything typed since.
+  function giveBack(t: string, files: string[]) {
+    const back = attach ? attach.compose(t, files) : t;
+    text = text.trim() ? `${back}\n${text}` : back;
   }
 
   function stop() {
@@ -112,7 +132,7 @@
     if (menu?.keydown(e)) return;
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      void send();
+      send();
     } else if (e.key === "Escape" && !text && busy) {
       // Only while the agent works: Stop sends Esc, which on an idle TUI
       // could cancel a dialog the chat bar hasn't detected yet.
@@ -148,7 +168,7 @@
         {#if showStop}
           <button class="primary" title="Stop (Esc)" onclick={stop}><Icon name="stop" size={13} /> Stop</button>
         {:else}
-          <button class="primary" title="Send (Enter)" disabled={!canType || sending || (!text.trim() && !hasFiles)} onclick={() => void send()}>
+          <button class="primary" title="Send (Enter)" disabled={!canType || (!text.trim() && !hasFiles)} onclick={() => void send()}>
             <Icon name="send" size={14} />
           </button>
         {/if}

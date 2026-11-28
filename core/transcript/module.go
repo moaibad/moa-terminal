@@ -24,6 +24,10 @@ const (
 	minInterval = 700 * time.Millisecond
 	busyWindow  = 1500 * time.Millisecond
 	turnQuiet   = 15 * time.Second
+	// busyRefresh bounds how stale a working agent's chat gets when its
+	// provider only reloads after quiet output (each agy reload starts a
+	// short-lived `agy acp`, so not much more often than this).
+	busyRefresh = 10 * time.Second
 )
 
 type Module struct {
@@ -197,7 +201,11 @@ func (w *watcher) run() {
 			busy = b && time.Since(out) < turnQuiet
 		}
 		changed := out.After(seenOutput) && time.Since(out) >= quiet
-		due := first || time.Since(lastLoad) > every || (changed && time.Since(lastLoad) > minGap)
+		// An agent that waits for quiet output (agy) never goes quiet while
+		// it works, so its chat would only catch up when the turn is over:
+		// reload now and then anyway while new output keeps coming.
+		streaming := quiet > 0 && out.After(seenOutput) && time.Since(lastLoad) > busyRefresh
+		due := first || time.Since(lastLoad) > every || (changed && time.Since(lastLoad) > minGap) || streaming
 		if !due {
 			w.setBusy(busy)
 			continue

@@ -5,6 +5,7 @@
   import { tabs } from "../tabs/store.svelte";
   import { activityLine, DEBOUNCE_MS, track, type BusyTrack } from "./activity";
   import Message from "./Message.svelte";
+  import { asMessage } from "./pending";
   import { chats, subscribeChat } from "./store.svelte";
 
   let { sessionId, visible }: { sessionId: string; visible: boolean } = $props();
@@ -61,6 +62,7 @@
   // back from Terminal must scroll again.
   $effect(() => {
     void chat?.messages.length;
+    void chat?.pending.length;
     void chat?.messages[chat.messages.length - 1];
     const id = sessionId;
     if (!visible || !scroller) return;
@@ -120,11 +122,14 @@
         <div class="faint center">{chat.error}</div>
       {:else if !chat || (!chat.ready && chat.messages.length === 0)}
         <div class="faint center"><Icon name="loader" size={14} spin /> Preparing the conversation…</div>
-      {:else if chat.messages.length === 0 && !askKind(sessionId)}
+      {:else if chat.messages.length === 0 && !chat.pending.length && !activity && !askKind(sessionId)}
         <div class="faint center">Type a message below to start.</div>
       {/if}
       {#each chat?.messages ?? [] as m (m.id)}
         <Message message={m} openLastEdit={m.id === lastAssistant} />
+      {/each}
+      {#each chat?.pending ?? [] as p (p.key)}
+        <div class="pending" title="Sent; the agent's transcript shows it soon"><Message message={asMessage(p)} openLastEdit={false} /></div>
       {/each}
       {#if activity}
         <div class="faint busy" title={activity.label}>
@@ -148,4 +153,5 @@
   .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .time { flex: none; font-variant-numeric: tabular-nums; }
   .bottom { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: var(--bg-2); font-size: 12px; }
+  .pending { opacity: 0.6; }
 </style>

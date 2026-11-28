@@ -30,6 +30,7 @@ type Session struct {
 	removed    bool // guarded by Manager.emitMu, not mu
 
 	lastOutput atomic.Int64 // unix nanos
+	inputMu    sync.Mutex   // one message typed at a time (writeThenSubmit)
 	turn       atomic.Int32 // from hooks: 0 unknown, 1 idle, 2 working
 	done       chan struct{}
 }
