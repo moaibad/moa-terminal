@@ -205,20 +205,17 @@ func (m *Module) answer(ctx context.Context, a proto.PromptAnswer) error {
 	if !ok {
 		return fmt.Errorf("provider does not support structured answers")
 	}
-	m.mu.Lock()
-	var pr *proto.Prompt
-	for i := range m.get(a.SessionID).prompts {
-		if p := &m.get(a.SessionID).prompts[i]; p.ID == a.PromptID {
-			c := *p
-			pr = &c
-		}
-	}
-	m.mu.Unlock()
-	if pr == nil {
+	// Claim the prompt before typing anything: a second click while the
+	// keystrokes are still going out must not answer it again.
+	pr, ok := m.claim(a.SessionID, a.PromptID)
+	if !ok {
 		return fmt.Errorf("the question is no longer open")
 	}
-	b, err := pp.AnswerPrompt(ctx, s.Ref(), *pr, a)
+	m.broadcast(a.SessionID)
+	b, err := pp.AnswerPrompt(ctx, s.Ref(), pr, a)
 	if err != nil {
+		m.restore(a.SessionID, pr) // nothing was typed: it is still open
+		m.broadcast(a.SessionID)
 		return err
 	}
 	for i, step := range b {
@@ -229,17 +226,40 @@ func (m *Module) answer(ctx context.Context, a proto.PromptAnswer) error {
 			return err
 		}
 	}
+	m.setNeedsInput(a.SessionID, false)
+	return nil
+}
+
+// claim takes a prompt out of the open list. The list is replaced, never
+// changed in place: update() hands the old slice out without the lock.
+func (m *Module) claim(sessionID, promptID string) (proto.Prompt, bool) {
 	m.mu.Lock()
-	st := m.get(a.SessionID)
-	kept := st.prompts[:0]
+	defer m.mu.Unlock()
+	st := m.get(sessionID)
+	var pr proto.Prompt
+	found := false
+	kept := make([]proto.Prompt, 0, len(st.prompts))
 	for _, p := range st.prompts {
-		if p.ID != a.PromptID {
-			kept = append(kept, p)
+		if p.ID == promptID && !found {
+			pr, found = p, true
+			continue
+		}
+		kept = append(kept, p)
+	}
+	if found {
+		st.prompts = kept
+	}
+	return pr, found
+}
+
+func (m *Module) restore(sessionID string, pr proto.Prompt) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st := m.get(sessionID)
+	for _, p := range st.prompts {
+		if p.ID == pr.ID {
+			return // a poll already brought it back
 		}
 	}
-	st.prompts = kept
-	st.needsInput = false
-	m.mu.Unlock()
-	m.broadcast(a.SessionID)
-	return nil
+	st.prompts = append(append(make([]proto.Prompt, 0, len(st.prompts)+1), st.prompts...), pr)
 }

@@ -90,7 +90,7 @@ func Resolve(name, override string, env Env) (Command, error) {
 		}
 		path = p
 	}
-	return unwrapShim(path), nil
+	return unwrapShim(path, env), nil
 }
 
 // npmShimTarget matches the line npm writes in *.cmd shims:
@@ -100,26 +100,55 @@ var npmShimTarget = regexp.MustCompile(`"%~?dp0%?\\([^"]+)"`)
 
 // unwrapShim follows npm .cmd shims to the real program. Running the .cmd via
 // cmd.exe would make Ctrl+C ask "Terminate batch job (Y/N)?" inside the TUI.
-func unwrapShim(path string) Command {
+func unwrapShim(path string, env Env) Command {
 	ext := strings.ToLower(filepath.Ext(path))
 	if ext != ".cmd" && ext != ".bat" {
 		return Command{Path: path, Resolved: path}
 	}
 	b, err := os.ReadFile(path)
 	if err == nil {
+		// Shims for JS bins run them through "%_prog%" (node), and the
+		// script often has no extension (bin\opencode).
+		viaNode := strings.Contains(string(b), "%_prog%")
 		for _, m := range npmShimTarget.FindAllStringSubmatch(string(b), -1) {
 			target := filepath.Join(filepath.Dir(path), m[1])
-			if _, err := os.Stat(target); err != nil {
+			if st, err := os.Stat(target); err != nil || st.IsDir() {
 				continue
 			}
-			switch strings.ToLower(filepath.Ext(target)) {
-			case ".exe":
+			ext := strings.ToLower(filepath.Ext(target))
+			// Standard shims start with IF EXIST "%dp0%\node.exe": that is
+			// the interpreter, not the program.
+			if strings.EqualFold(filepath.Base(target), "node.exe") {
+				continue
+			}
+			switch {
+			case ext == ".exe":
 				return Command{Path: target, Resolved: target}
-			case ".js", ".mjs", ".cjs":
-				return Command{Path: "node", Prefix: []string{target}, Resolved: "node " + target}
+			case ext == ".js" || ext == ".mjs" || ext == ".cjs" || (ext == "" && viaNode):
+				if node, ok := shimNode(path, env); ok {
+					return Command{Path: node, Prefix: []string{target}, Resolved: node + " " + target}
+				}
 			}
 		}
 	}
+	return cmdShim(path)
+}
+
+// shimNode picks the node a shim would run, as an absolute path: a bare
+// "node" would be looked up relative to the project folder by the PTY
+// starter, so a node.exe planted in a project would run.
+func shimNode(shim string, env Env) (string, bool) {
+	if p := filepath.Join(filepath.Dir(shim), "node.exe"); isExecutable(p) {
+		return p, true
+	}
+	p, err := lookPath("node", env.Get("PATH"), env.Get("PATHEXT"))
+	if err != nil || !filepath.IsAbs(p) {
+		return "", false
+	}
+	return p, true
+}
+
+func cmdShim(path string) Command {
 	comspec := os.Getenv("ComSpec")
 	if comspec == "" {
 		comspec = `C:\Windows\System32\cmd.exe`

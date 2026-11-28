@@ -5,8 +5,11 @@ package usage
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"log/slog"
 	"path/filepath"
+	"reflect"
 	"sync"
 	"time"
 
@@ -25,15 +28,30 @@ type Module struct {
 	log      *slog.Logger
 	router   *rpc.Router
 
-	mu     sync.Mutex
-	byProv map[string]proto.ProfileUsage // keyed by provider id
-	conns  int
-	kick   map[string]chan struct{}
+	mu       sync.Mutex
+	byProv   map[string]proto.ProfileUsage // keyed by provider id
+	conns    int
+	kick     map[string]chan struct{}
+	writeSeq uint64 // snapshots handed to persist, under mu
+
+	// writeMu serializes usage.json writes: several claude sessions post
+	// statuslines at once, and they all share one .tmp file.
+	writeMu sync.Mutex
+	written uint64 // newest snapshot on disk, under writeMu
 }
 
 func New(cfg *config.Service, reg *registry.Registry, s *sessions.Manager, log *slog.Logger) *Module {
 	m := &Module{cfg: cfg, reg: reg, sessions: s, log: log, byProv: map[string]proto.ProfileUsage{}, kick: map[string]chan struct{}{}}
-	_ = config.ReadJSON(m.file(), &m.byProv)
+	if err := config.ReadJSON(m.file(), &m.byProv); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		log.Warn("usage.json is unreadable, starting without saved usage", "err", err)
+		m.byProv = map[string]proto.ProfileUsage{}
+	}
+	for k, u := range m.byProv {
+		if u.Windows == nil {
+			u.Windows = []proto.UsageWindow{}
+			m.byProv[k] = u
+		}
+	}
 	return m
 }
 
@@ -140,20 +158,43 @@ func (m *Module) providerInUse(id string) bool {
 
 func (m *Module) store(provider string, ws []proto.UsageWindow, errMsg string) {
 	m.mu.Lock()
-	prev := m.byProv[provider]
+	prev, had := m.byProv[provider]
 	u := proto.ProfileUsage{Windows: ws, UpdatedAt: time.Now().UTC().Format(time.RFC3339), Error: errMsg}
 	if errMsg != "" && len(ws) == 0 {
 		u.Windows = prev.Windows // keep the last good numbers, show the error
 	}
+	if u.Windows == nil {
+		u.Windows = []proto.UsageWindow{} // the UI expects a list, never null
+	}
 	m.byProv[provider] = u
+	// claude posts a statusline on every redraw; only a change is worth a
+	// disk write and an event.
+	if had && u.Error == prev.Error && reflect.DeepEqual(u.Windows, prev.Windows) {
+		m.mu.Unlock()
+		return
+	}
+	m.writeSeq++
+	seq := m.writeSeq
 	copyMap := map[string]proto.ProfileUsage{}
 	for k, v := range m.byProv {
 		copyMap[k] = v
 	}
 	m.mu.Unlock()
-	_ = config.WriteJSON(m.file(), copyMap)
+	m.persist(seq, copyMap)
 	if m.router != nil {
 		m.router.Broadcast("usage.updated", m.snapshot())
+	}
+}
+
+func (m *Module) persist(seq uint64, data map[string]proto.ProfileUsage) {
+	m.writeMu.Lock()
+	defer m.writeMu.Unlock()
+	if seq <= m.written {
+		return // a newer snapshot is already on disk
+	}
+	m.written = seq
+	if err := config.WriteJSON(m.file(), data); err != nil {
+		m.log.Warn("save usage.json", "err", err)
 	}
 }
 

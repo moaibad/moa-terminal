@@ -15,6 +15,7 @@ type Conn struct {
 
 	mu         sync.Mutex
 	closeHooks []func()
+	hooksRan   bool
 	values     map[string]any
 }
 
@@ -48,17 +49,25 @@ func (c *Conn) Event(typ string, data any) {
 
 func (c *Conn) Close() { c.closeOnce.Do(func() { close(c.closed) }) }
 
-// OnClose registers cleanup (e.g. drop a transcript subscription).
+// OnClose registers cleanup (e.g. drop a transcript subscription). A handler
+// may still be running when the connection goes away; its hook then runs
+// right here instead of never.
 func (c *Conn) OnClose(f func()) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	if c.hooksRan {
+		c.mu.Unlock()
+		f()
+		return
+	}
 	c.closeHooks = append(c.closeHooks, f)
+	c.mu.Unlock()
 }
 
 func (c *Conn) runCloseHooks() {
 	c.mu.Lock()
 	hooks := c.closeHooks
 	c.closeHooks = nil
+	c.hooksRan = true
 	c.mu.Unlock()
 	for _, f := range hooks {
 		f()

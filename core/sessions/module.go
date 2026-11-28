@@ -122,7 +122,7 @@ func (m *Manager) Register(r *rpc.Router) {
 		s.info.ModelName = name
 		s.mu.Unlock()
 		if changed {
-			m.emit("session.updated", s.Info())
+			m.emitUpdated(s)
 		}
 	})
 }

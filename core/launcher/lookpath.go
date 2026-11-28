@@ -37,7 +37,9 @@ func lookPath(name, pathVar, pathext string) (string, error) {
 	}
 	for _, dir := range filepath.SplitList(pathVar) {
 		dir = strings.Trim(dir, `"`)
-		if dir == "" {
+		// A relative entry (".") would resolve against whatever folder the
+		// program is started in, i.e. the user's project.
+		if dir == "" || !filepath.IsAbs(dir) {
 			continue
 		}
 		for _, e := range exts {
