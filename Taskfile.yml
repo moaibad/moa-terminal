@@ -49,6 +49,7 @@ tasks:
       - go vet ./...
       - go test ./...
       - npm --prefix ui run check
+      - npm --prefix ui test
 
   install:
     desc: Install the stable build to ~/.moa/bin (sessions keep running)

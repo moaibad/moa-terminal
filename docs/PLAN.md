@@ -42,7 +42,10 @@
    - **Chat** is the conversation (markdown, code blocks, collapsible tool calls and thinking) plus the **chat bar**: Send and **Stop** (Esc). The terminal keeps running behind it.
 9. **The agent waiting on the user shows as a card at the end of the conversation** (chat view only):
    - a question or permission request (claude AskUserQuestion via hooks, opencode via its API): options as buttons; a typed answer goes through the chat bar;
-   - anything only the terminal shows (agy menus, `/model`, trust dialogs): "*Agent* is waiting for you" with **Answer in the terminal**. The chat bar waits until it is answered, so Enter can't pick a menu's default.
+   - a TUI selection menu (agy and claude dialogs, `/model`, permission prompts): its question and options are **read from the screen** and shown as buttons. A click moves the cursor with arrow keys, **re-reads the screen, and presses Enter only if the cursor is on the chosen option**; otherwise nothing is answered and the card says to use the terminal;
+   - anything it can't read: "*Agent* is waiting for you" with **Answer in the terminal**.
+   The chat bar waits while a menu or terminal-only prompt is open, so Enter can't pick a menu's default.
+   - **Folder trust is answered automatically**: the folder was picked in moa (Add, or No project), so within a new session's first 30 s a question mentioning "trust" whose options include "Yes…/Trust…" gets that option. Never the bypass-permissions warning — that one the user accepts.
 10. Agents without a chat view open on the terminal and hide the toggle.
 11. Collapsible sidebar (`Ctrl+Shift+B`) that becomes a rail of project initials.
 12. Terminal: colors, resize, clickable links, Windows Terminal–style copy/paste.

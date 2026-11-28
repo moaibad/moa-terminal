@@ -21,11 +21,13 @@
   const name = $derived(profileById(session.profileId)?.name ?? session.provider);
   const kind = $derived(askKind(session.id));
   const question = $derived(kind === "question" ? prompts[session.id]?.structured[0] : undefined);
-  const canType = $derived(running && kind !== "waiting" && !(question && !question.allowText));
+  const canType = $derived(running && kind !== "waiting" && kind !== "menu" && !(question && !question.allowText));
   const placeholder = $derived(
     !running
       ? "Session has ended"
-      : kind === "waiting"
+      : kind === "menu"
+        ? "Pick an option above"
+        : kind === "waiting"
         ? "Answer in the terminal first"
         : question
           ? question.allowText

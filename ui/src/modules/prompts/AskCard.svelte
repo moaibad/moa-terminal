@@ -3,7 +3,7 @@
   // card with the question's options, or — for anything the chat can't read
   // (TUI menus, trust dialogs) — a pointer to the terminal, where it shows.
   import Icon from "../../core/ui/Icon.svelte";
-  import { answer, askKind, dismiss, prompts } from "./store.svelte";
+  import { answer, askKind, dismiss, pickMenu, prompts } from "./store.svelte";
 
   let { sessionId, agentName, onterminal }: { sessionId: string; agentName: string; onterminal: () => void } = $props();
 
@@ -31,6 +31,26 @@
     {#if q.allowText}<div class="faint small">Or type your own answer below.</div>{/if}
     {#if p?.error}<div class="err">{p.error}</div>{/if}
   </div>
+{:else if kind === "menu" && p?.menu}
+  {@const menu = p.menu}
+  <div class="card">
+    <div class="head">
+      <span class="title">{menu.title || `${agentName} is waiting for a choice`}</span>
+      <button class="ghost x" title="Dismiss" onclick={() => dismiss(sessionId)}><Icon name="x" size={13} /></button>
+    </div>
+    <div class="options">
+      {#each menu.options as o, i (i)}
+        <button class="opt" class:current={i === menu.cursor} disabled={p.busy} onclick={() => void pickMenu(sessionId, i)}>
+          <span class="label">{o}</span>
+        </button>
+      {/each}
+    </div>
+    <div class="foot">
+      <span class="faint small">Read from {agentName}'s screen.</span>
+      <button class="ghost link" onclick={onterminal}><Icon name="terminal" size={12} /> Answer in the terminal</button>
+    </div>
+    {#if p.error}<div class="err">{p.error}</div>{/if}
+  </div>
 {:else if kind === "waiting"}
   <div class="card">
     <div class="head">
@@ -55,6 +75,9 @@
   .label { font-weight: 500; }
   .hint { margin-left: auto; font-size: 12px; }
   .small { font-size: 12px; }
+  .opt.current { border-color: var(--accent); }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .link { font-size: 12px; color: var(--text-2); padding: 2px 4px; }
   .err { color: var(--danger); font-size: 12px; }
   button { display: inline-flex; align-items: center; gap: 6px; }
 </style>

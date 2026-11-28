@@ -152,6 +152,15 @@ export const terminals = {
   reconnectAll() {
     for (const e of entries.values()) e.stream.reconnect();
   },
+  /** Raw keystrokes to the session (as if typed in its terminal). */
+  write(id: string, data: string) {
+    this.ensure(id).stream.write(data);
+  },
+  /** Arrow key bytes as this TUI expects them (application cursor mode). */
+  arrow(id: string, dir: "up" | "down"): string {
+    const app = entries.get(id)?.term.modes.applicationCursorKeysMode;
+    return (app ? "\x1bO" : "\x1b[") + (dir === "up" ? "A" : "B");
+  },
   lastData(id: string): number {
     return entries.get(id)?.lastData ?? 0;
   },
