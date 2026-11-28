@@ -4,7 +4,7 @@
   import Icon from "../../core/ui/Icon.svelte";
   import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import { config } from "../profiles/store.svelte";
-  import { left, tightestWindow, untilReset } from "./format";
+  import { left, summaryWindow, untilReset } from "./format";
   import { usage } from "./store.svelte";
   import UsagePanel from "./UsagePanel.svelte";
 
@@ -22,7 +22,7 @@
     (config.snap?.profiles ?? [])
       .filter((p) => p.capabilities.usage)
       .map((p) => {
-        const w = tightestWindow(usage.byProfile[p.id]?.windows);
+        const w = summaryWindow(usage.byProfile[p.id]?.windows);
         return { id: p.id, provider: p.provider, name: p.name, window: w?.name ?? "", pct: w ? left(w) : null, reset: untilReset(w?.resetsAt) };
       }),
   );

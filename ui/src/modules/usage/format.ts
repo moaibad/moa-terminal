@@ -44,3 +44,13 @@ export function tightestWindow(ws: UsageWindow[] | null | undefined): UsageWindo
   }
   return best;
 }
+
+/** The window a provider's one-line summary shows: the tightest of its
+ *  first group, the provider's own models (agy lists "Gemini Models" first,
+ *  then "Claude and GPT models", whose spent weekly limit said 0% for an
+ *  agy whose Gemini quota was mostly left). Without a usable window there,
+ *  the tightest of all. */
+export function summaryWindow(ws: UsageWindow[] | null | undefined): UsageWindow | null {
+  const first = grouped(ws)[0]?.[1];
+  return tightestWindow(first) ?? tightestWindow(ws);
+}

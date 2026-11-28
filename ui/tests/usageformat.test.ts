@@ -43,3 +43,20 @@ test("untilReset", () => {
   assert.equal(untilReset("2026-11-27T00:00:00Z", now), "");
   assert.equal(untilReset(undefined, now), "");
 });
+
+test("the summary uses the provider's own models: agy's Gemini group", async () => {
+  const { summaryWindow } = await import("../src/modules/usage/format.ts");
+  const agy = [
+    w("Gemini Models", "Weekly", 25, "remaining"),
+    w("Gemini Models", "5 hours", 97, "remaining"),
+    w("Claude and GPT models", "Weekly", 0, "remaining"),
+    w("Claude and GPT models", "5 hours", 0, "remaining", true),
+  ];
+  const s = summaryWindow(agy);
+  assert.equal(s?.group, "Gemini Models");
+  assert.equal(s?.name, "Weekly");
+  // One group (claude): its tightest, as before.
+  assert.equal(summaryWindow([w("", "5 hours", 84, "remaining"), w("", "Weekly", 63, "remaining")])?.name, "Weekly");
+  // First group all disabled: the tightest of all.
+  assert.equal(summaryWindow([w("a", "x", 0, "remaining", true), w("b", "y", 40, "remaining")])?.name, "y");
+});
