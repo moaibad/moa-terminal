@@ -65,7 +65,14 @@
 
   async function send() {
     const t = text.trim();
-    if (!t || !canType || sending) return;
+    // Attached files go into a message as paths, never into a question's
+    // typed answer. They are cleared only once the message went out.
+    const files = question ? [] : (attach?.paths() ?? []);
+    if ((!t && !files.length) || !canType || sending) return;
+    if (!question && attach?.uploading()) {
+      error = "Wait until the attachments have uploaded";
+      return;
+    }
     error = "";
     sending = true;
     try {
@@ -81,9 +88,10 @@
           error = why;
           return;
         }
-        await rpc.call("input.text", { sessionId: session.id, text: t });
+        await rpc.call("input.text", { sessionId: session.id, text: attach ? attach.compose(t, files) : t });
+        attach?.take();
       }
-      draft.sent.push(t);
+      if (t) draft.sent.push(t);
       recall = -1;
       text = "";
     } catch (e) {

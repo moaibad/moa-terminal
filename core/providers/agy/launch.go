@@ -70,7 +70,8 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if err := p.renameConflict(req.Mode, req.ResumeID, req.Project.Dir); err != nil {
 		return providers.LaunchSpec{}, err
 	}
-	var args []string
+	// Attachments folder: readable without a permission prompt.
+	args := providers.AddDirArgs(req.AddDirs)
 	agentID := ""
 	switch req.Mode {
 	case proto.ModeContinue:
