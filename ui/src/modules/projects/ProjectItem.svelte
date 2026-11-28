@@ -124,7 +124,7 @@
         {#each recent as h (h.profile.id + h.entry.id)}
           <HistoryRow entry={h.entry} {project} profile={h.profile} onpick={(id) => resume(id, h.profile)} onchanged={() => reloads++} compact />
         {:else}
-          <div class="faint small">No conversations yet. Start one with <Icon name="plus" size={11} />.</div>
+          <div class="faint small">No conversations yet.</div>
         {/each}
         {#if recent.length}<button class="link ghost" onclick={() => (showAll = true)}>Show all</button>{/if}
       {/if}

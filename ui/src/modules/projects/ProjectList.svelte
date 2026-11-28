@@ -1,24 +1,40 @@
 <script lang="ts">
-  // The Projects view: a tree, one project open at a time.
+  // The Projects view: a tree; any number of projects can be open at once.
   import Icon from "../../core/ui/Icon.svelte";
   import { addProject } from "../../core/wails";
   import { config, loadConfig } from "../profiles/store.svelte";
   import ProjectItem from "./ProjectItem.svelte";
 
-  let expandedId = $state(localStorage.getItem("moa.expandedProject") ?? "");
+  // Open projects, remembered. Read once from the old single-project key.
+  let expanded = $state<string[]>(loadExpanded());
+
+  function loadExpanded(): string[] {
+    try {
+      const v = JSON.parse(localStorage.getItem("moa.expandedProjects") ?? "null");
+      if (Array.isArray(v)) return v.filter((x) => typeof x === "string");
+    } catch {
+      // fall through
+    }
+    const old = localStorage.getItem("moa.expandedProject");
+    return old ? [old] : [];
+  }
   let error = $state("");
 
   // The built-in "No project" entry always comes first, apart from real projects.
   const scratch = $derived(config.snap?.projects.find((p) => p.scratch));
   const projects = $derived(config.snap?.projects.filter((p) => !p.scratch) ?? []);
 
-  function setExpanded(id: string) {
-    expandedId = id;
-    localStorage.setItem("moa.expandedProject", id);
+  function save(ids: string[]) {
+    expanded = ids;
+    localStorage.setItem("moa.expandedProjects", JSON.stringify(ids));
   }
 
   function toggle(id: string) {
-    setExpanded(expandedId === id ? "" : id);
+    save(expanded.includes(id) ? expanded.filter((x) => x !== id) : [...expanded, id]);
+  }
+
+  function open(id: string) {
+    if (!expanded.includes(id)) save([...expanded, id]);
   }
 
   async function add() {
@@ -27,7 +43,7 @@
       const id = await addProject();
       if (!id) return;
       await loadConfig();
-      setExpanded(id);
+      open(id);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
     }
@@ -37,15 +53,15 @@
 <div class="head">
   <span class="title">Projects</span>
   <button class="ghost ic" title="Add a project folder" aria-label="Add a project folder" onclick={() => void add()}><Icon name="folder-plus" size={15} /></button>
-  <button class="ghost ic" title="Collapse all" aria-label="Collapse all" onclick={() => setExpanded("")} disabled={!expandedId}><Icon name="collapse" size={15} /></button>
+  <button class="ghost ic" title="Collapse all" aria-label="Collapse all" onclick={() => save([])} disabled={!expanded.length}><Icon name="collapse" size={15} /></button>
 </div>
 {#if error}<div class="err">{error}</div>{/if}
 <div class="list">
   {#if scratch}
-    <ProjectItem project={scratch} expanded={expandedId === scratch.id} ontoggle={() => toggle(scratch.id)} onopen={() => setExpanded(scratch.id)} />
+    <ProjectItem project={scratch} expanded={expanded.includes(scratch.id)} ontoggle={() => toggle(scratch.id)} onopen={() => open(scratch.id)} />
   {/if}
   {#each projects as p (p.id)}
-    <ProjectItem project={p} expanded={expandedId === p.id} ontoggle={() => toggle(p.id)} onopen={() => setExpanded(p.id)} />
+    <ProjectItem project={p} expanded={expanded.includes(p.id)} ontoggle={() => toggle(p.id)} onopen={() => open(p.id)} />
   {:else}
     <div class="faint empty">No projects yet. Use <Icon name="folder-plus" size={12} /> to add a folder.</div>
   {/each}
