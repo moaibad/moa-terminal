@@ -73,6 +73,20 @@ type apiSession struct {
 	} `json:"time"`
 }
 
+// SessionTitle asks the TUI's own server for the session's title.
+func (p *Provider) SessionTitle(ctx context.Context, ref providers.SessionRef) (string, error) {
+	if ref.AgentSessionID == "" {
+		return "", nil
+	}
+	var s struct {
+		Title string `json:"title"`
+	}
+	if err := p.get(ctx, ref, "/session/"+ref.AgentSessionID, &s); err != nil {
+		return "", err
+	}
+	return providers.FirstLine(s.Title, 80), nil
+}
+
 // ResolveSession asks the TUI's own server which session it is showing:
 // the newest session for this folder updated since the TUI started.
 func (p *Provider) ResolveSession(ctx context.Context, ref providers.SessionRef) (providers.SessionInfo, bool, error) {

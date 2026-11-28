@@ -241,6 +241,14 @@ func OneShotLoad(ctx context.Context, start Starter, log *slog.Logger, sessionID
 	return c.LoadSession(ctx, sessionID, cwd)
 }
 
+// OneShotList lists sessions from a fresh ACP process (titles changed in the
+// TUI, e.g. by /rename, are not seen by a long-lived one).
+func OneShotList(ctx context.Context, start Starter, log *slog.Logger, cwd string) ([]SessionInfo, error) {
+	c := New(start, log, 0)
+	defer c.Close()
+	return c.ListSessions(ctx, cwd)
+}
+
 // SessionInfo is one entry of session/list.
 type SessionInfo struct {
 	SessionID string `json:"sessionId"`

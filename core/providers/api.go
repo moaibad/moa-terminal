@@ -84,9 +84,22 @@ type HistoryDeleter interface {
 	DeleteHistory(ctx context.Context, projectDir, id string) error
 }
 
-// HistoryRenamer gives a past conversation a new title.
+// TitleProvider names a running session after its conversation's title.
+type TitleProvider interface {
+	SessionTitle(ctx context.Context, ref SessionRef) (string, error)
+}
+
+// OpenSession is a running session on a conversation, when there is one:
+// renaming goes through it (its TUI or API) instead of a second process.
+type OpenSession struct {
+	Ref   SessionRef
+	Write func([]byte) error
+}
+
+// HistoryRenamer gives a conversation a new title. open is nil when no tab
+// has the conversation.
 type HistoryRenamer interface {
-	RenameHistory(ctx context.Context, projectDir, id, title string) error
+	RenameHistory(ctx context.Context, projectDir, id, title string, open *OpenSession) error
 }
 
 // UsagePoller is polled on an interval (agy /usage).

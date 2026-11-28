@@ -3,6 +3,7 @@
   import Dialog from "../../core/ui/Dialog.svelte";
   import Icon from "../../core/ui/Icon.svelte";
   import type { HistoryEntry, Profile, Project } from "../../core/types";
+  import { tabs } from "../tabs/store.svelte";
   import { deleteHistory, relTime, renameHistory } from "./api";
 
   let { entry, project, profile, onpick, onchanged, compact = false }: {
@@ -19,6 +20,8 @@
   let confirming = $state(false);
   let error = $state("");
   let input = $state<HTMLInputElement>();
+  // Deleting a conversation that is open closes its tab first.
+  const open = $derived(tabs.sessions.some((s) => s.agentSessionId === entry.id));
 
   function startRename() {
     title = entry.title;
@@ -83,6 +86,7 @@
 {#if confirming}
   <Dialog title="Delete this conversation?" onclose={() => (confirming = false)}>
     “{entry.title}” will be permanently deleted from {profile.name}'s history. This can't be undone.
+    {#if open}<br /><br />It is open in a tab: the tab will be closed and its agent stopped first.{/if}
     {#snippet actions()}
       <button onclick={() => (confirming = false)}>Cancel</button>
       <button class="danger" onclick={() => void remove()}>Delete</button>

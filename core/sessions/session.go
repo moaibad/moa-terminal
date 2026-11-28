@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"moa/core/providers"
-	"moa/core/sessions/pty"
+	"moa/core/pty"
 	"moa/proto"
 )
 

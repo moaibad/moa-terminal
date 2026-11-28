@@ -21,9 +21,9 @@
   <div class="tabs">
     {#each tabs.sessions as s (s.id)}
       <div class="tab" class:active={s.id === tabs.activeId} class:exited={s.state === "exited"}>
-        <button class="ghost label" onclick={() => activate(s.id)} title={s.title}>
+        <button class="ghost label" onclick={() => activate(s.id)} title={s.name ? `${s.name}\n${s.title}` : s.title}>
           {#if s.state === "exited"}<Icon name="circle-check" size={13} />{/if}
-          {s.title}
+          {s.name || s.title}
         </button>
         <button class="ghost x" title="Close" onclick={() => askClose(s)}><Icon name="x" size={12} /></button>
       </div>
@@ -34,7 +34,7 @@
 
 {#if confirming}
   {@const s = confirming}
-  <Dialog title={`Close ${s.title}?`} onclose={() => (confirming = null)}>
+  <Dialog title={`Close ${s.name || s.title}?`} onclose={() => (confirming = null)}>
     The agent is still running and will be stopped. The conversation is saved and can be resumed from history.
     {#snippet actions()}
       <button onclick={() => (confirming = null)}>Cancel</button>

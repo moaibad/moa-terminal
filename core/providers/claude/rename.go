@@ -7,12 +7,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"moa/core/providers"
 )
 
 // RenameHistory appends the same "custom-title" record claude's own /rename
 // writes, so claude and moa both show the new title. Appending one line keeps
 // the rest of the transcript untouched.
-func (p *Provider) RenameHistory(ctx context.Context, projectDir, id, title string) error {
+func (p *Provider) RenameHistory(ctx context.Context, projectDir, id, title string, open *providers.OpenSession) error {
 	title = strings.TrimSpace(strings.ReplaceAll(title, "\n", " "))
 	if title == "" {
 		return fmt.Errorf("title is empty")

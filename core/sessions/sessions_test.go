@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"moa/core/sessions/pty"
+	"moa/core/pty"
 )
 
 func TestRing(t *testing.T) {

@@ -15,7 +15,7 @@ export interface UIState { sidebarCollapsed: boolean; lastProfileId: string }
 
 export type SessionMode = "new" | "continue" | "resume";
 export interface Session {
-  id: string; projectId: string; profileId: string; provider: string; title: string;
+  id: string; projectId: string; profileId: string; provider: string; title: string; name?: string;
   mode: SessionMode; agentSessionId: string; state: "running" | "exited"; exitCode: number;
   error?: string; createdAt: string;
 }

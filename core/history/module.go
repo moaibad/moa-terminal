@@ -20,9 +20,13 @@ import (
 const cacheFor = 10 * time.Second
 
 type Module struct {
-	cfg   *config.Service
-	reg   *registry.Registry
-	inUse func(conversationID string) bool
+	cfg *config.Service
+	reg *registry.Registry
+	// closeUsers stops and removes every session on a conversation, so it
+	// can be deleted without the agent writing it back.
+	closeUsers func(conversationID string)
+	// openOn finds a running session on a conversation (nil when none).
+	openOn func(conversationID string) *providers.OpenSession
 
 	mu    sync.Mutex
 	cache map[string]cached
@@ -33,10 +37,10 @@ type cached struct {
 	list []proto.HistoryEntry
 }
 
-// New wires the history domain. inUse reports whether a running session is
-// on a conversation, so it can't be deleted from under it.
-func New(cfg *config.Service, reg *registry.Registry, inUse func(string) bool) *Module {
-	return &Module{cfg: cfg, reg: reg, inUse: inUse, cache: map[string]cached{}}
+// New wires the history domain. closeUsers closes the tabs on a conversation
+// before it is deleted; openOn finds the tab a rename should go through.
+func New(cfg *config.Service, reg *registry.Registry, closeUsers func(string), openOn func(string) *providers.OpenSession) *Module {
+	return &Module{cfg: cfg, reg: reg, closeUsers: closeUsers, openOn: openOn, cache: map[string]cached{}}
 }
 
 func (m *Module) Name() string { return "history" }
@@ -65,8 +69,8 @@ func (m *Module) Register(r *rpc.Router) {
 	})
 }
 
-// Rename gives a past conversation a new title. An open one is left to the
-// agent (/rename) so two writers never append to its transcript at once.
+// Rename gives a conversation a new title, open or not. For claude it is one
+// appended line, the same record /rename writes.
 func (m *Module) Rename(ctx context.Context, req proto.HistoryRename) error {
 	c := m.cfg.Current()
 	project, ok := c.Project(req.ProjectID)
@@ -85,10 +89,11 @@ func (m *Module) Rename(ctx context.Context, req proto.HistoryRename) error {
 	if !ok {
 		return fmt.Errorf("%s can't rename conversations", profile.Name)
 	}
-	if m.inUse != nil && m.inUse(req.ID) {
-		return fmt.Errorf("this conversation is open in a tab; use /rename there or close the tab first")
+	var open *providers.OpenSession
+	if m.openOn != nil {
+		open = m.openOn(req.ID)
 	}
-	if err := hr.RenameHistory(ctx, project.Dir, req.ID, req.Title); err != nil {
+	if err := hr.RenameHistory(ctx, project.Dir, req.ID, req.Title, open); err != nil {
 		return err
 	}
 	m.mu.Lock()
@@ -116,8 +121,9 @@ func (m *Module) Delete(ctx context.Context, req proto.HistoryDelete) error {
 	if !ok {
 		return fmt.Errorf("%s can't delete conversations", profile.Name)
 	}
-	if m.inUse != nil && m.inUse(req.ID) {
-		return fmt.Errorf("this conversation is open in a tab; close the tab first")
+	// An open tab would keep writing the conversation: close it first.
+	if m.closeUsers != nil {
+		m.closeUsers(req.ID)
 	}
 	if err := hd.DeleteHistory(ctx, project.Dir, req.ID); err != nil {
 		return err

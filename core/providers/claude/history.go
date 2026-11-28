@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"moa/core/providers"
 	"moa/proto"
 )
 
@@ -46,6 +47,33 @@ func encodeProjectDir(dir string) string {
 
 func transcriptPathFor(projectDir, sessionID string) string {
 	return filepath.Join(projectsRoot(), encodeProjectDir(projectDir), sessionID+".jsonl")
+}
+
+// SessionTitle is the title History shows for the session's conversation
+// (cached by file size and time, like the history list).
+func (p *Provider) SessionTitle(ctx context.Context, ref providers.SessionRef) (string, error) {
+	path := ref.TranscriptPath
+	if path == "" && ref.AgentSessionID != "" {
+		path = transcriptPathFor(ref.ProjectDir, ref.AgentSessionID)
+	}
+	if path == "" {
+		return "", nil
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		return "", nil // not written yet
+	}
+	p.mu.Lock()
+	cached, ok := p.history[path]
+	p.mu.Unlock()
+	if !ok || cached.size != info.Size() || !cached.mtime.Equal(info.ModTime()) {
+		title, empty := scanTitle(path)
+		cached = historyEntry{size: info.Size(), mtime: info.ModTime(), title: title, empty: empty}
+		p.mu.Lock()
+		p.history[path] = cached
+		p.mu.Unlock()
+	}
+	return cached.title, nil
 }
 
 func (p *Provider) ListHistory(ctx context.Context, projectDir string) ([]proto.HistoryEntry, error) {

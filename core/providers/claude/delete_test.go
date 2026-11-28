@@ -19,14 +19,14 @@ func TestRenameHistory(t *testing.T) {
 	_ = os.WriteFile(filepath.Join(dir, id+".jsonl"), []byte(fixture), 0o644)
 
 	p := New(providers.Deps{})
-	if err := p.RenameHistory(context.Background(), project, id, "  Login fix\n"); err != nil {
+	if err := p.RenameHistory(context.Background(), project, id, "  Login fix\n", nil); err != nil {
 		t.Fatal(err)
 	}
 	list, err := p.ListHistory(context.Background(), project)
 	if err != nil || len(list) != 1 || list[0].Title != "Login fix" {
 		t.Fatalf("list %+v err %v", list, err)
 	}
-	if err := p.RenameHistory(context.Background(), project, id, " "); err == nil {
+	if err := p.RenameHistory(context.Background(), project, id, " ", nil); err == nil {
 		t.Fatal("empty title must be refused")
 	}
 }

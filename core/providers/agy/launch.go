@@ -24,6 +24,10 @@ type Provider struct {
 
 	mu     sync.Mutex
 	loaded map[string]loadedTranscript // by moa session id
+
+	freshMu sync.Mutex
+	freshAt time.Time
+	fresh   []acp.SessionInfo // one-shot session/list, for titles
 }
 
 type loadedTranscript struct {

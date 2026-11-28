@@ -15,7 +15,7 @@ import (
 	"moa/core/launcher"
 	"moa/core/providers"
 	"moa/core/providers/registry"
-	"moa/core/sessions/pty"
+	"moa/core/pty"
 	"moa/proto"
 )
 
@@ -149,6 +149,9 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	if _, ok := prov.(providers.SessionResolver); ok {
 		go m.resolveLoop(s)
 	}
+	if tp, ok := prov.(providers.TitleProvider); ok {
+		go m.titleLoop(s, tp)
+	}
 	info := s.Info()
 	m.emit("session.created", info)
 	return proto.SessionCreateReply{Session: info}, nil
@@ -192,6 +195,37 @@ func (m *Manager) resolveLoop(s *Session) {
 				return
 			}
 			t.Reset(5 * time.Second)
+		}
+	}
+}
+
+// titleLoop names the tab after its conversation (auto title, /rename, or a
+// rename from History) and keeps it current while the session runs.
+func (m *Manager) titleLoop(s *Session, tp providers.TitleProvider) {
+	t := time.NewTicker(4 * time.Second)
+	defer t.Stop()
+	for {
+		select {
+		case <-s.done:
+			return
+		case <-t.C:
+		}
+		ref := s.Ref()
+		if ref.AgentSessionID == "" {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		title, err := tp.SessionTitle(ctx, ref)
+		cancel()
+		if err != nil || title == "" {
+			continue
+		}
+		s.mu.Lock()
+		changed := s.info.Name != title
+		s.info.Name = title
+		s.mu.Unlock()
+		if changed {
+			m.emit("session.updated", s.Info())
 		}
 	}
 }

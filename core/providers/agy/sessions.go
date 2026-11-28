@@ -48,8 +48,37 @@ func (p *Provider) projectSessions(ctx context.Context, projectDir string) ([]ac
 	return out, nil
 }
 
+// freshSessions is a session/list from a one-shot ACP process, reused for
+// 20s: it sees titles renamed in the TUI, which the long-lived client misses.
+func (p *Provider) freshSessions(ctx context.Context, projectDir string) ([]acp.SessionInfo, error) {
+	p.freshMu.Lock()
+	defer p.freshMu.Unlock()
+	if p.fresh == nil || time.Since(p.freshAt) > 20*time.Second {
+		all, err := acp.OneShotList(ctx, p.startACP, p.deps.Log, projectDir)
+		if err != nil {
+			return nil, err
+		}
+		p.fresh, p.freshAt = all, time.Now()
+	}
+	want := normDir(projectDir)
+	var out []acp.SessionInfo
+	for _, s := range p.fresh {
+		if normDir(s.Cwd) == want {
+			out = append(out, s)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return parseTime(out[i].UpdatedAt).After(parseTime(out[j].UpdatedAt)) })
+	return out, nil
+}
+
+func (p *Provider) dropTitleCache() {
+	p.freshMu.Lock()
+	p.fresh = nil
+	p.freshMu.Unlock()
+}
+
 func (p *Provider) ListHistory(ctx context.Context, projectDir string) ([]proto.HistoryEntry, error) {
-	ss, err := p.projectSessions(ctx, projectDir)
+	ss, err := p.freshSessions(ctx, projectDir)
 	if err != nil {
 		return nil, err
 	}
@@ -62,6 +91,23 @@ func (p *Provider) ListHistory(ctx context.Context, projectDir string) ([]proto.
 		out = append(out, proto.HistoryEntry{ID: s.SessionID, Title: providers.FirstLine(title, 80), UpdatedAt: s.UpdatedAt})
 	}
 	return out, nil
+}
+
+// SessionTitle is the conversation's title from ACP session/list.
+func (p *Provider) SessionTitle(ctx context.Context, ref providers.SessionRef) (string, error) {
+	if ref.AgentSessionID == "" {
+		return "", nil
+	}
+	ss, err := p.freshSessions(ctx, ref.ProjectDir)
+	if err != nil {
+		return "", err
+	}
+	for _, s := range ss {
+		if s.SessionID == ref.AgentSessionID {
+			return providers.FirstLine(s.Title, 80), nil
+		}
+	}
+	return "", nil
 }
 
 // ResolveSession finds the conversation a new/continued TUI is writing to:

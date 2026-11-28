@@ -20,7 +20,8 @@ type Session struct {
 	ProjectID      string       `json:"projectId"`
 	ProfileID      string       `json:"profileId"`
 	Provider       string       `json:"provider"`
-	Title          string       `json:"title"`
+	Title          string       `json:"title"`          // "Project · Profile"
+	Name           string       `json:"name,omitempty"` // the conversation's title, once known
 	Mode           SessionMode  `json:"mode"`
 	AgentSessionID string       `json:"agentSessionId"`
 	State          SessionState `json:"state"`
