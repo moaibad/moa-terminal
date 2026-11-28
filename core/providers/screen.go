@@ -17,12 +17,14 @@ var (
 // dialogMarkers recognise a TUI waiting for a choice. Ported from the UI's
 // prompt detection (ui/src/modules/prompts/detect.ts) so the daemon refuses
 // the same screens the chat bar waits on. A bare "❯" is claude's normal input
-// prompt, so only a numbered option after it counts.
+// prompt, so only a numbered option after it counts. "Esc to cancel" is left
+// out: this reads raw output, where agy's busy footer ("esc to cancel") from
+// a turn that just ended would block an idle tab; real dialogs carry one of
+// the other markers.
 var dialogMarkers = []*regexp.Regexp{
 	regexp.MustCompile(`↑\s*/\s*↓`),
 	regexp.MustCompile(`(?i)\b(enter|return)\s+to\s+(confirm|select|continue)`),
 	regexp.MustCompile(`(?i)\benter\s+confirm`),
-	regexp.MustCompile(`(?i)\besc\s+to\s+(cancel|exit|go back)`),
 	regexp.MustCompile(`(?i)\(y/n\)|\[y/n\]`),
 	regexp.MustCompile(`(?i)do you (trust|want to proceed|want to make this edit)`),
 	regexp.MustCompile(`(?i)trust this folder`),

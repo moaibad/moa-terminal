@@ -32,9 +32,9 @@
 3. No **Continue** button: continuing is clicking the newest conversation in the history. (`--continue` is still used to re-run an exited tab whose conversation id is unknown.)
 4. **History per project, every provider together** (last 10 + an **All history** dialog with a filter), newest first, each row with its profile's chip in the provider's color. Clicking one **resumes** it with that profile. Resuming a conversation that is already open focuses its tab. A provider whose listing fails is left out instead of hiding the rest.
    - **Rename** and **Delete** on hover, also for a conversation open in a tab. Delete asks for confirmation, and an open tab on that conversation is closed (its agent stopped) first, so the agent can't write it back. A rename of an open conversation goes through its tab, so the agent sees the new title too.
-     - claude: rename appends the same `custom-title` record its `/rename` writes; delete removes the transcript and its side folder.
+     - claude: an open, idle tab gets `/rename <title>` typed into it (confirmed from its output); otherwise, or when it is busy or shows a dialog, moa appends the same `custom-title` record `/rename` writes. Delete removes the transcript and its side folder.
      - opencode: rename via its API (`PATCH /session/{id}`): the open tab's `--port`, or a temporary `opencode serve`. Delete via `opencode session delete`.
-     - agy: rename by typing `/rename <title>` into the TUI: the open tab, or a hidden `agy --resume <id>` that is stopped afterwards (print mode refuses `/rename`). agy has no delete command, so delete removes the conversation's own files in `~/.gemini/antigravity-cli` (`conversations/<id>.db*`, `brain/<id>/`, `annotations/<id>.pbtxt`, `presence/<id>.lock`). Its shared indexes are left alone: `session/list` skips conversations whose database is gone. While an agy outside moa has the conversation open, Windows refuses the delete and nothing is touched.
+     - agy: rename by typing `/rename <title>` into the TUI: the open tab (refused while it is busy or shows a menu/dialog), or a hidden `agy --resume <id>` that is stopped afterwards (print mode refuses `/rename`; it aborts if agy shows any dialog, and the conversation can't be resumed while it runs). The new title is checked afterwards. agy has no delete command, so delete removes the conversation's own files in `~/.gemini/antigravity-cli` (`conversations/<id>.db*`, `brain/<id>/`, `annotations/<id>.pbtxt`, `presence/<id>.lock`). Its shared indexes are left alone: `session/list` skips conversations whose database is gone. While an agy outside moa has the conversation open, Windows refuses the delete and nothing is touched.
    - **Tabs show the conversation's name** (the agent's title or the user's rename), refreshed every few seconds; the project · profile label stays in the tooltip.
 5. **Usage left:** claude (5 hours + weekly) and agy (per model group). Not for opencode. A **Usage** button at the bottom of the sidebar (an icon on the collapsed rail) shows each provider's tightest limit; hovering opens every provider's limits, and a click keeps them open until a click elsewhere or Esc.
 6. Permission bypass per profile (default on).
@@ -53,7 +53,7 @@
    - a question or permission request (claude AskUserQuestion via hooks, opencode via its API): options as buttons; a typed answer goes through the chat bar;
    - a TUI selection menu (agy and claude dialogs, `/model`, permission prompts): its question and options are **read from the screen** and shown as buttons. A click moves the cursor with arrow keys, **re-reads the screen, and presses Enter only if the cursor is on the chosen option**; otherwise nothing is answered and the card says to use the terminal;
    - anything it can't read: "*Agent* is waiting for you" with **Answer in the terminal**.
-   The chat bar waits while a menu or terminal-only prompt is open, so Enter can't pick a menu's default.
+   The chat bar waits while a menu or terminal-only prompt is open, so Enter can't pick a menu's default. Dismissing a card only hides it: the chat bar keeps waiting while the screen still shows the prompt, and it re-reads the screen right before every send (detection alone lags behind output). A menu pick checks the same title and options are still on screen before each key. The daemon refuses to type a rename into a tab that is busy or shows a dialog.
    - **Nothing is answered on the user's behalf**, folder trust included: it shows as a menu card like any other.
 10. Agents without a chat view open on the terminal and hide the toggle.
 11. Collapsible sidebar (`Ctrl+Shift+B`) that becomes a rail of project initials.
@@ -101,18 +101,18 @@ moa/
 ├── cmd/moa/                 Wails app
 ├── cmd/moa_daemon/          main.go (serve | hook | statusline), modules.go (← active modules)
 ├── core/
-│   ├── home/  logging/  config/  launcher/  acp/
-│   ├── providers/           api.go, text.go, registry/, claude/, agy/, opencode/
-│   ├── sessions/            manager, session, ring buffer, keys, pty/ (ConPTY + Job Object)
-│   ├── history/  usage/  transcript/  prompts/
-├── daemon/                  server, auth, discovery, Job Object, rpc/
+│   ├── home/  logging/  config/  launcher/  acp/  pty/ (ConPTY + Job Object)
+│   ├── providers/           api.go, screen.go, text.go, models.go, registry/, claude/, agy/, opencode/
+│   ├── sessions/            manager, session, remove, tail, ring buffer, keys
+│   ├── history/  models/  usage/  transcript/  prompts/
+├── daemon/                  server, auth, discovery, instance lock, Job Object, rpc/
 ├── client/                  discover/ping/ingest
-├── app/                     Wails service: EnsureDaemon, OpenConfigFolder, Info
-├── proto/                   contract: version, config, session, input, history, usage, transcript, prompts
+├── app/                     Wails service: EnsureDaemon, AddProject, OpenConfigFolder, Info
+├── proto/                   contract: version, config, session, input, history, models, usage, transcript, prompts
 ├── version/  scripts/install.ps1  build/ (icon, manifest, wails dev config)
 └── ui/src/
-    ├── core/                rpc.ts, stream.ts, wails.ts, types.ts, modules.ts, ui/ (Icon, Dialog)
-    └── modules/             connection, layout, profiles, projects, history, usage, tabs,
+    ├── core/                rpc.ts, stream.ts, wails.ts, types.ts, modules.ts, ui/ (Icon, Dialog, ProviderChip)
+    └── modules/             connection, layout, profiles, projects, history, usage, models, tabs,
                              terminal, chat, chatbar, prompts
 ```
 
@@ -155,19 +155,22 @@ moa/
 | New / Continue / Resume | `--session-id <uuid>` / `--continue` / `--resume <id>` | — / `--continue` / `--resume <id>` | `--port N` / `--continue` / `--session <id>` |
 | Skip permissions | `--dangerously-skip-permissions` | `--dangerously-skip-permissions` | `OPENCODE_CONFIG_CONTENT={"permission":"allow"}` (merged with the user's config) |
 | Central settings | `--settings state/sessions/<id>/claude-settings.json` = user's `config/claude/settings.json` + moa hooks + statusLine; `--mcp-config`, `--append-system-prompt-file` when present | `--settings config/agy/settings.json` when present | `OPENCODE_CONFIG` when `config/opencode/opencode.json` exists |
-| Agent session id | known up front; `SessionStart` hook gives `transcript_path` | ACP `session/list`, newest in the project folder | TUI API `GET /session`, newest in the project folder |
+| Agent session id | known up front; `SessionStart` hook gives `transcript_path` | one-shot ACP `session/list`, newest in the folder not bound to another tab and not existing at launch | TUI API `GET /session`, newest created in the folder, not bound elsewhere, no child sessions |
 | History | `~/.claude/projects/<encoded path>/*.jsonl`; title = custom title → AI title → first user message | ACP `session/list` (filtered by `cwd` in moa) | `opencode session list --format json` (filtered by folder) |
 | Chat transcript | incremental tail of the jsonl | **one-shot `agy acp` process per load** (`session/load`), at most every 3 s, after output settles | TUI API `GET /session/{id}/message` |
 | Usage | statusLine `rate_limits.five_hour/seven_day` | `agy -p /usage` every 5 min while a window is open | — |
-| Structured prompts | `PreToolUse`/`PostToolUse` hooks on `AskUserQuestion` (single question); answer = digit, custom text = "Type something" digit, pause, text, pause, Enter | — (key strip) | `/api/session/{id}/permission` and `/question` + reply endpoints |
+| Structured prompts | `PreToolUse`/`PostToolUse`/`PostToolUseFailure` hooks on `AskUserQuestion` (single question); answer = digit, custom text = "Type something" digit, pause, text (control characters removed), pause, Enter | — (menu card read from the screen) | `/api/session/{id}/permission` and `/question` + reply endpoints |
 
 Launcher: `device.json` override → `LookPath` with the user's fresh environment (`Token.Environ(false)`, so nothing leaks from the daemon's parent) → npm `.cmd` shims are followed to their real `.exe` (or `node <script>`).
 
 ## 7. Sessions & daemon
-- Each session runs in ConPTY inside a Job Object (kill-on-close); the daemon itself sits in a kill-on-close job, so agents never outlive it.
+- Each session runs in ConPTY inside a Job Object (kill-on-close); the daemon itself sits in a kill-on-close job, so agents never outlive it. Helper processes (`agy acp`, `agy models`, `agy -p /usage`, `opencode models`, a temporary `opencode serve`) run in their own kill-on-close jobs with a `WaitDelay`.
+- Closing a tab waits for its agent to exit before its state is deleted; a history delete stops if the open tab's agent didn't exit.
 - Output is read continuously into a 2 MB ring buffer and fanned out to subscribers; slow subscribers are dropped (they reconnect and replay).
 - On attach the buffer is replayed, and the first resize nudges the size so full-screen TUIs repaint.
-- `state/daemon.json` holds `{pid, port, token, protocolVersion, startedAt}` (written atomically). A second daemon for the same `MOA_HOME` exits immediately.
+- `state/daemon.json` holds `{pid, port, token, protocolVersion, startedAt}` (written atomically). A second daemon for the same `MOA_HOME` exits immediately: a named mutex per home, plus a ping of the running one. Leftover `state/sessions/*` are cleaned at start.
+- `resumeId` must match `^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`; model and effort `^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,119}$`.
+- A tab binds to its agent conversation once, and never to one another tab already has (agy: conversations that existed at launch are skipped too; opencode: newest created, child sessions skipped).
 - Idle shutdown: no sessions and no window for 60 s.
 - The app starts the daemon detached (breakaway from the launcher's job when allowed) and waits for `daemon.json`.
 
@@ -195,6 +198,7 @@ Ingest: `POST /ingest?kind=hook|statusline&session=<moa id>` with header `X-Moa-
 
 ## 9. UI notes
 - An xterm instance is created when a tab is first shown (the daemon replays the screen) and disposed when the tab closes. WebGL only for the visible terminal.
+- Agent output in the chat is sanitized with DOMPurify, with forms, inputs, buttons and `style` forbidden; a code block's Copy control is a `span`.
 - Menu detection reads only the **bottom 6 lines** of the screen after output goes quiet, looking for explicit markers (`↑/↓`, "Enter to confirm/select", "Esc to cancel", `(y/n)`, "Do you trust", `❯ 1.`). The agent's own answer text sits above the bottom lines, so it cannot trigger the "waiting for you" card.
 - Shortcuts: `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+Shift+B` (sidebar), `Ctrl+Shift+M` (Chat/Terminal), Enter / Shift+Enter in the chat bar, Esc on an empty chat bar = Stop. `Ctrl+W`, `Ctrl+F`, `Ctrl+B` are left to the TUIs.
 

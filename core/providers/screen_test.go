@@ -43,7 +43,7 @@ func TestTypingBlocked(t *testing.T) {
 		t.Fatal("busy not refused")
 	}
 	o.Busy = func() bool { return false }
-	o.Tail = func() []byte { return []byte("Esc to cancel") }
+	o.Tail = func() []byte { return []byte("Enter to confirm · Esc to cancel") }
 	if !errors.Is(o.TypingBlocked(), ErrDialogOpen) {
 		t.Fatal("dialog not refused")
 	}
@@ -61,5 +61,16 @@ func TestCleanTitle(t *testing.T) {
 	}
 	if got := Truncate("abcdef", 3); got != "abc\n… (truncated)" {
 		t.Fatalf("%q", got)
+	}
+}
+
+func TestAgyBusyFooterIsNotADialog(t *testing.T) {
+	raw := []byte("> \r\nesc to cancel auto · Gemini 3.8 Flash · low\r\n⣷ Generating...\r\n> \r\n? for shortcuts\r\n")
+	if DialogShown(raw) {
+		t.Fatal("agy's busy footer was read as a dialog")
+	}
+	trust := []byte("Do you trust the contents of this project?\r\n> Yes, I trust this folder\r\n No, exit\r\n ↑/↓ Navigate · enter Confirm\r\n")
+	if !DialogShown(trust) {
+		t.Fatal("agy's trust dialog was missed")
 	}
 }
