@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -50,8 +51,16 @@ func serve(args []string) int {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
-	if _, ok := client.Alive(paths.DaemonFile()); ok {
+	release, lockErr := daemon.AcquireInstance(paths.State())
+	if errors.Is(lockErr, daemon.ErrRunning) {
 		return 0 // another daemon already serves this MOA_HOME
+	}
+	if release != nil {
+		defer release()
+	}
+	// A daemon of an older build holds no lock: the ping still finds it.
+	if _, ok := client.Alive(paths.DaemonFile()); ok {
+		return 0
 	}
 	log, closer, err := logging.Open(paths.LogFile(), *debug)
 	if err != nil {
@@ -59,6 +68,9 @@ func serve(args []string) int {
 		return 1
 	}
 	defer closer.Close()
+	if lockErr != nil {
+		log.Warn("running without the single-instance lock", "err", lockErr)
+	}
 	daemon.JoinKillOnCloseJob()
 
 	exe, _ := os.Executable()
@@ -67,6 +79,11 @@ func serve(args []string) int {
 	for _, m := range w.modules {
 		m.Register(router)
 		log.Debug("module registered", "name", m.Name())
+	}
+	// Folders of tabs that were open when the last daemon exited. Only safe
+	// while holding the lock: otherwise another daemon's sessions own them.
+	if lockErr == nil {
+		w.sessions.CleanStaleState()
 	}
 
 	srv := daemon.New(daemon.Options{

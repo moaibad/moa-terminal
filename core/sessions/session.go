@@ -27,6 +27,7 @@ type Session struct {
 	nextSub    int
 	cols, rows int
 	redraw     bool // next resize after an attach should force a repaint
+	removed    bool // guarded by Manager.emitMu, not mu
 
 	lastOutput atomic.Int64 // unix nanos
 	turn       atomic.Int32 // from hooks: 0 unknown, 1 idle, 2 working

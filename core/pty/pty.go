@@ -10,12 +10,20 @@ import (
 	gopty "github.com/aymanbagabas/go-pty"
 )
 
-type Process struct {
-	pty  gopty.Pty
-	cmd  *gopty.Cmd
-	tree processTree
+// ErrClosed is returned by Write after the terminal was closed.
+var ErrClosed = errors.New("terminal is closed")
 
-	closeOnce sync.Once
+type Process struct {
+	pty     gopty.Pty
+	cmd     *gopty.Cmd
+	treeErr error
+
+	// mu guards closed and tree: after Close the pseudoconsole and job
+	// handles are freed (and may be reused by Windows), so nothing may touch
+	// them any more.
+	mu     sync.Mutex
+	closed bool
+	tree   processTree
 }
 
 // Start launches path+args in dir with env, sized cols x rows.
@@ -37,14 +45,40 @@ func Start(path string, args, env []string, dir string, cols, rows int) (*Proces
 	pr := &Process{pty: p, cmd: c}
 	// Put the tree in a job right away so children the agent spawns (shells,
 	// MCP servers, dev servers) die with the session instead of lingering.
-	pr.tree = newProcessTree(c.Process.Pid)
+	pr.tree, pr.treeErr = newProcessTree(c.Process.Pid)
 	return pr, nil
 }
 
-func (p *Process) Read(b []byte) (int, error)  { return p.pty.Read(b) }
-func (p *Process) Write(b []byte) (int, error) { return p.pty.Write(b) }
-func (p *Process) Resize(cols, rows int) error { return p.pty.Resize(cols, rows) }
-func (p *Process) Pid() int                    { return p.cmd.Process.Pid }
+// TreeError reports why the process could not be put in its own job (its
+// children may then outlive a kill). The session still runs.
+func (p *Process) TreeError() error { return p.treeErr }
+
+func (p *Process) Read(b []byte) (int, error) { return p.pty.Read(b) }
+
+func (p *Process) Write(b []byte) (int, error) {
+	if p.isClosed() {
+		return 0, ErrClosed
+	}
+	return p.pty.Write(b)
+}
+
+// Resize is a no-op after Close: the pseudoconsole handle is gone by then.
+func (p *Process) Resize(cols, rows int) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return nil
+	}
+	return p.pty.Resize(cols, rows)
+}
+
+func (p *Process) Pid() int { return p.cmd.Process.Pid }
+
+func (p *Process) isClosed() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.closed
+}
 
 // Wait blocks until the program exits and returns its exit code.
 func (p *Process) Wait() int {
@@ -64,7 +98,11 @@ func (p *Process) Wait() int {
 
 // Kill terminates the whole process tree and closes the terminal.
 func (p *Process) Kill() {
-	p.tree.kill()
+	p.mu.Lock()
+	if !p.closed {
+		p.tree.kill()
+	}
+	p.mu.Unlock()
 	if p.cmd.Process != nil {
 		_ = p.cmd.Process.Kill()
 	}
@@ -73,8 +111,12 @@ func (p *Process) Kill() {
 
 // Close releases the pseudo-terminal (reads then return EOF).
 func (p *Process) Close() {
-	p.closeOnce.Do(func() {
-		_ = p.pty.Close()
-		p.tree.close()
-	})
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return
+	}
+	p.closed = true
+	_ = p.pty.Close()
+	p.tree.close()
 }

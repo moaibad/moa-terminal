@@ -69,17 +69,41 @@ func (m *Module) subscribe(c *rpc.Conn, id string) error {
 	if !ok {
 		return fmt.Errorf("chat view is not supported for this provider yet")
 	}
-	m.mu.Lock()
-	w := m.watchers[id]
-	if w == nil {
-		w = &watcher{s: s, tp: tp, log: m.log, subs: map[*rpc.Conn]bool{}, hashes: map[string]uint64{}, stop: make(chan struct{})}
-		m.watchers[id] = w
-		go w.run()
+	// A watcher whose last subscriber just left may stop between lookup and
+	// add; then start a fresh one.
+	for !m.watcherFor(id, s, tp).add(c) {
 	}
-	m.mu.Unlock()
-	w.add(c)
+	// Runs at once if the connection already closed while we subscribed.
 	c.OnClose(func() { m.unsubscribe(c, id) })
 	return nil
+}
+
+func (m *Module) watcherFor(id string, s *sessions.Session, tp providers.TranscriptProvider) *watcher {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if w := m.watchers[id]; w != nil {
+		return w
+	}
+	w := &watcher{s: s, tp: tp, log: m.log, subs: map[*rpc.Conn]bool{}, hashes: map[string]uint64{}, stop: make(chan struct{})}
+	// The UI does not always unsubscribe a closed tab, so the watcher also
+	// ends when its session is gone.
+	w.alive = func() bool {
+		cur, ok := m.sessions.Get(id)
+		return ok && cur == s
+	}
+	w.gone = func() { m.drop(id, w) }
+	m.watchers[id] = w
+	go w.run()
+	return w
+}
+
+func (m *Module) drop(id string, w *watcher) {
+	m.mu.Lock()
+	if m.watchers[id] == w {
+		delete(m.watchers, id)
+	}
+	m.mu.Unlock()
+	w.close()
 }
 
 func (m *Module) unsubscribe(c *rpc.Conn, id string) {
@@ -90,19 +114,16 @@ func (m *Module) unsubscribe(c *rpc.Conn, id string) {
 		return
 	}
 	if w.remove(c) == 0 {
-		m.mu.Lock()
-		if m.watchers[id] == w {
-			delete(m.watchers, id)
-		}
-		m.mu.Unlock()
-		w.close()
+		m.drop(id, w)
 	}
 }
 
 type watcher struct {
-	s   *sessions.Session
-	tp  providers.TranscriptProvider
-	log *slog.Logger
+	s     *sessions.Session
+	tp    providers.TranscriptProvider
+	log   *slog.Logger
+	alive func() bool // false once the session was removed
+	gone  func()      // forgets this watcher
 
 	mu       sync.Mutex
 	subs     map[*rpc.Conn]bool // value: needs a full reset
@@ -111,20 +132,27 @@ type watcher struct {
 	last     []proto.Message
 	ready    bool
 	busy     bool
+	stopped  bool
 	stop     chan struct{}
 	stopOnce sync.Once
 }
 
-func (w *watcher) add(c *rpc.Conn) {
+// add sends the full reset under the lock (Event never blocks), so a
+// publish can't slip in between and then be overwritten by an older reset.
+// It reports false when the watcher already stopped.
+func (w *watcher) add(c *rpc.Conn) bool {
 	w.mu.Lock()
-	w.subs[c] = true
-	snap := proto.TranscriptUpdate{SessionID: w.s.Info().ID, Reset: true, Upserts: w.last, Ready: w.ready, Busy: w.busy}
+	defer w.mu.Unlock()
+	if w.stopped {
+		return false
+	}
 	w.subs[c] = false
-	w.mu.Unlock()
+	snap := proto.TranscriptUpdate{SessionID: w.s.Info().ID, Reset: true, Upserts: w.last, Ready: w.ready, Busy: w.busy}
 	if snap.Upserts == nil {
 		snap.Upserts = []proto.Message{}
 	}
 	c.Event("transcript.update", snap)
+	return true
 }
 
 func (w *watcher) remove(c *rpc.Conn) int {
@@ -134,7 +162,12 @@ func (w *watcher) remove(c *rpc.Conn) int {
 	return len(w.subs)
 }
 
-func (w *watcher) close() { w.stopOnce.Do(func() { close(w.stop) }) }
+func (w *watcher) close() {
+	w.mu.Lock()
+	w.stopped = true
+	w.mu.Unlock()
+	w.stopOnce.Do(func() { close(w.stop) })
+}
 
 func (w *watcher) run() {
 	t := time.NewTicker(tick)
@@ -151,6 +184,10 @@ func (w *watcher) run() {
 		case <-w.stop:
 			return
 		case <-t.C:
+		}
+		if w.alive != nil && !w.alive() {
+			w.gone()
+			return
 		}
 		out := w.s.LastOutput()
 		busy := time.Since(out) < busyWindow
@@ -185,37 +222,38 @@ func (w *watcher) run() {
 
 func (w *watcher) setBusy(busy bool) {
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	if w.busy == busy {
-		w.mu.Unlock()
 		return
 	}
 	w.busy = busy
-	upd := proto.TranscriptUpdate{SessionID: w.s.Info().ID, Upserts: []proto.Message{}, Ready: w.ready, Busy: busy}
-	conns := w.connsLocked()
-	w.mu.Unlock()
-	for _, c := range conns {
-		c.Event("transcript.update", upd)
-	}
+	w.sendLocked(proto.TranscriptUpdate{SessionID: w.s.Info().ID, Upserts: []proto.Message{}, Ready: w.ready, Busy: busy})
 }
 
-func (w *watcher) connsLocked() []*rpc.Conn {
-	out := make([]*rpc.Conn, 0, len(w.subs))
-	for c := range w.subs {
-		out = append(out, c)
+// sendLocked runs under w.mu so every subscriber sees updates in the order
+// the state changed; Send only queues, it never blocks.
+func (w *watcher) sendLocked(upd proto.TranscriptUpdate) {
+	b, err := json.Marshal(upd)
+	if err != nil {
+		return
 	}
-	return out
+	env := rpc.Envelope{Type: "transcript.update", Data: b}
+	for c := range w.subs {
+		c.Send(env)
+	}
 }
 
 // publish diffs against what clients already have and sends only changes.
 func (w *watcher) publish(msgs []proto.Message, ready, busy bool) {
 	w.mu.Lock()
+	defer w.mu.Unlock()
 	reset := len(msgs) < len(w.order)
 	for i := 0; !reset && i < len(w.order); i++ {
 		if msgs[i].ID != w.order[i] {
 			reset = true
 		}
 	}
-	var upserts []proto.Message
+	upserts := []proto.Message{}
 	hashes := make(map[string]uint64, len(msgs))
 	order := make([]string, len(msgs))
 	for i, m := range msgs {
@@ -228,18 +266,8 @@ func (w *watcher) publish(msgs []proto.Message, ready, busy bool) {
 	}
 	changed := reset || len(upserts) > 0 || ready != w.ready || busy != w.busy
 	w.order, w.hashes, w.last, w.ready, w.busy = order, hashes, msgs, ready, busy
-	conns := w.connsLocked()
-	id := w.s.Info().ID
-	w.mu.Unlock()
-	if !changed {
-		return
-	}
-	if upserts == nil {
-		upserts = []proto.Message{}
-	}
-	upd := proto.TranscriptUpdate{SessionID: id, Reset: reset, Upserts: upserts, Ready: ready, Busy: busy}
-	for _, c := range conns {
-		c.Event("transcript.update", upd)
+	if changed {
+		w.sendLocked(proto.TranscriptUpdate{SessionID: w.s.Info().ID, Reset: reset, Upserts: upserts, Ready: ready, Busy: busy})
 	}
 }
 

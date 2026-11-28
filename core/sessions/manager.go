@@ -23,8 +23,29 @@ import (
 var errNotRunning = errors.New("session is not running")
 
 // optionRe is what a model or effort may look like ("" = default), e.g.
-// "opus", "gemini-4-hydrogen-high", "9router/claude-opus-4.6".
-var optionRe = regexp.MustCompile(`^[A-Za-z0-9._:/\[\]-]{0,120}$`)
+// "opus", "gemini-4-hydrogen-high", "9router/claude-opus-4.6", "opus[1m]".
+// The first character is alphanumeric so a value can never pose as a flag.
+var optionRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/\[\]-]{0,119}$`)
+
+// resumeRe is what an agent conversation id may look like (claude and agy
+// UUIDs, opencode "ses_..."); it becomes a command-line argument too.
+var resumeRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$`)
+
+func validOption(v string) bool { return v == "" || optionRe.MatchString(v) }
+
+// validateCreate checks everything in a create request that ends up on the
+// agent's command line, which a .cmd shim re-parses through cmd.exe.
+func validateCreate(req *proto.SessionCreate) error {
+	if req.Mode != proto.ModeResume {
+		req.ResumeID = "" // only a resume passes it on
+	} else if req.ResumeID != "" && !resumeRe.MatchString(req.ResumeID) {
+		return fmt.Errorf("invalid conversation id")
+	}
+	if !validOption(req.Model) || !validOption(req.Effort) {
+		return fmt.Errorf("invalid model or effort")
+	}
+	return nil
+}
 
 // Manager owns all sessions.
 type Manager struct {
@@ -33,6 +54,8 @@ type Manager struct {
 	log  *slog.Logger
 	env  func() launcher.Env
 	emit func(typ string, data any)
+
+	emitMu sync.Mutex // orders session events; guards Session.removed
 
 	mu       sync.Mutex
 	sessions map[string]*Session
@@ -108,10 +131,8 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	if ms, ok := prov.(providers.ModelSticky); ok && ms.ResumeKeepsModel() && req.Mode == proto.ModeResume {
 		req.Model, req.Effort = "", ""
 	}
-	// They become command-line arguments, and a .cmd shim runs through
-	// cmd.exe: allow only plain model names.
-	if !optionRe.MatchString(req.Model) || !optionRe.MatchString(req.Effort) {
-		return proto.SessionCreateReply{}, fmt.Errorf("invalid model or effort")
+	if err := validateCreate(&req); err != nil {
+		return proto.SessionCreateReply{}, err
 	}
 
 	id := newID()
@@ -141,6 +162,9 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	if err != nil {
 		_ = os.RemoveAll(stateDir)
 		return proto.SessionCreateReply{}, fmt.Errorf("failed to start %s: %w", spec.Binary.Resolved, err)
+	}
+	if err := proc.TreeError(); err != nil {
+		m.log.Warn("session job", "id", id, "err", err) // its children may outlive a kill
 	}
 	now := time.Now()
 	s := &Session{
@@ -188,7 +212,7 @@ func (m *Manager) wait(s *Session) {
 	m.log.Info("session exit", "id", s.info.ID, "code", code)
 	// Announce the exit before Remove (waiting on done) announces the
 	// removal, or a client would re-add the closed tab as exited.
-	m.emit("session.updated", s.Info())
+	m.emitUpdated(s)
 	close(s.done)
 }
 
@@ -246,7 +270,7 @@ func (m *Manager) titleLoop(s *Session, tp providers.TitleProvider) {
 		s.info.Name = title
 		s.mu.Unlock()
 		if changed {
-			m.emit("session.updated", s.Info())
+			m.emitUpdated(s)
 		}
 	}
 }
@@ -284,7 +308,7 @@ func (m *Manager) modelLoop(s *Session, mp providers.ModelPoller) {
 		s.info.ModelName = name
 		s.mu.Unlock()
 		if changed {
-			m.emit("session.updated", s.Info())
+			m.emitUpdated(s)
 		}
 	}
 }
@@ -303,7 +327,7 @@ func (m *Manager) SetSessionInfo(id string, info providers.SessionInfo) {
 	}
 	s.mu.Unlock()
 	if changed {
-		m.emit("session.updated", s.Info())
+		m.emitUpdated(s)
 	}
 }
 
@@ -319,34 +343,6 @@ func (m *Manager) Kill(id string) error {
 	if proc != nil {
 		proc.Kill()
 	}
-	return nil
-}
-
-// Remove kills (if needed) and forgets a session.
-func (m *Manager) Remove(id string) error {
-	s, ok := m.Get(id)
-	if !ok {
-		return nil
-	}
-	if s.Running() {
-		_ = m.Kill(id)
-		select {
-		case <-s.done:
-		case <-time.After(3 * time.Second):
-		}
-	}
-	m.mu.Lock()
-	delete(m.sessions, id)
-	for i, x := range m.order {
-		if x == id {
-			m.order = append(m.order[:i], m.order[i+1:]...)
-			break
-		}
-	}
-	m.mu.Unlock()
-	m.reg.Forget(id)
-	_ = os.RemoveAll(m.cfg.Paths().SessionState(id))
-	m.emit("session.removed", proto.SessionRef{ID: id})
 	return nil
 }
 

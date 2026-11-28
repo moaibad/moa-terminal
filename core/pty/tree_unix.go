@@ -6,12 +6,12 @@ import "syscall"
 
 type processTree struct{ pid int }
 
-func newProcessTree(pid int) processTree { return processTree{pid: pid} }
+func newProcessTree(pid int) (processTree, error) { return processTree{pid: pid}, nil }
 
-func (t processTree) kill() {
+func (t *processTree) kill() {
 	if t.pid > 0 {
 		_ = syscall.Kill(-t.pid, syscall.SIGKILL)
 	}
 }
 
-func (t processTree) close() {}
+func (t *processTree) close() { t.pid = 0 }
