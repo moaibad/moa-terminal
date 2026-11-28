@@ -10,7 +10,6 @@
 <aside class="sidebar">
   <ProfilePicker />
   <UsageBadge />
-  <div class="section faint">Projects</div>
   <div class="projects"><ProjectList /></div>
   {#if config.snap?.errors.length}
     <div class="errors">
@@ -30,7 +29,6 @@
     width: 240px; flex: none; display: flex; flex-direction: column; gap: 10px;
     padding: 10px; background: var(--bg-1); border-right: 1px solid var(--border); min-height: 0;
   }
-  .section { margin-bottom: -6px; font-size: 12px; }
   .projects { flex: 1; overflow: auto; min-height: 0; }
   .errors { color: var(--warning); background: var(--warning-bg); border-radius: var(--radius); padding: 6px 8px; font-size: 12px; }
   .foot { display: flex; flex-direction: column; gap: 2px; }

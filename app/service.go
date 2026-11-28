@@ -13,7 +13,10 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/wailsapp/wails/v3/pkg/application"
+
 	"moa/client"
+	"moa/core/config"
 	"moa/core/home"
 	"moa/version"
 )
@@ -74,6 +77,20 @@ func (s *Service) EnsureDaemon() (DaemonConn, error) {
 		time.Sleep(150 * time.Millisecond)
 	}
 	return DaemonConn{}, errors.New("daemon did not respond; see " + s.paths.LogFile())
+}
+
+// AddProject asks for a folder and adds it to config.json. It returns the
+// project id, or "" when the user cancels the picker.
+func (s *Service) AddProject() (string, error) {
+	dir, err := application.Get().Dialog.OpenFile().
+		SetTitle("Add project").
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		PromptForSingleSelection()
+	if err != nil || dir == "" {
+		return "", err
+	}
+	return config.AddProject(s.paths, dir)
 }
 
 // OpenConfigFolder shows ~/.moa/config in Explorer.

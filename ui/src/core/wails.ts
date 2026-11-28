@@ -23,6 +23,12 @@ export async function ensureDaemon(): Promise<DaemonConn> {
   return (await Call.ByName(svc + "EnsureDaemon")) as DaemonConn;
 }
 
+/** Opens a folder picker and adds the folder as a project. Returns its id ("" if cancelled). */
+export async function addProject(): Promise<string> {
+  if (fromQuery()) return ""; // no native dialog in a plain browser
+  return (await Call.ByName(svc + "AddProject")) as string;
+}
+
 export function openConfigFolder(): Promise<void> {
   if (fromQuery()) return Promise.resolve();
   return Call.ByName(svc + "OpenConfigFolder") as Promise<void>;
