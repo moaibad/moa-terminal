@@ -1,0 +1,25 @@
+<script lang="ts">
+  import { config } from "../profiles/store.svelte";
+  import { toggleSidebar } from "./store.svelte";
+
+  // Collapsed sidebar: project initials; clicking one opens the sidebar on it.
+  function open(id: string) {
+    localStorage.setItem("moa.expandedProject", id);
+    toggleSidebar();
+  }
+</script>
+
+<nav class="rail">
+  {#each config.snap?.projects ?? [] as p (p.id)}
+    <button class="ghost dot" title={p.name} onclick={() => open(p.id)}>{p.name.slice(0, 1).toUpperCase()}</button>
+  {/each}
+</nav>
+
+<style>
+  .rail {
+    width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    padding: 10px 0; background: var(--bg-1); border-right: 1px solid var(--border); overflow: auto;
+  }
+  .dot { width: 28px; height: 28px; padding: 0; font-weight: 600; color: var(--text-2); }
+  .dot:hover { color: var(--text); }
+</style>

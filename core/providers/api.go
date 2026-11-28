@@ -115,6 +115,12 @@ type HookConsumer interface {
 	NeedsInputFromHook(payload []byte) (needsInput bool, known bool)
 }
 
+// HookPrompter turns hook payloads into the session's open prompts.
+// ok=false means the payload is unrelated; an empty slice clears them.
+type HookPrompter interface {
+	PromptsFromHook(moaID string, payload []byte) (prompts []proto.Prompt, ok bool)
+}
+
 type PromptProvider interface {
 	LoadPrompts(ctx context.Context, ref SessionRef) ([]proto.Prompt, error)
 	// AnswerPrompt returns bytes to write to the PTY (nil if answered via API).

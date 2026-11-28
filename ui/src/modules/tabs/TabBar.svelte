@@ -1,0 +1,56 @@
+<script lang="ts">
+  import Icon from "../../core/ui/Icon.svelte";
+  import Dialog from "../../core/ui/Dialog.svelte";
+  import type { Session } from "../../core/types";
+  import ViewToggle from "../layout/ViewToggle.svelte";
+  import { layout, toggleSidebar } from "../layout/store.svelte";
+  import { activate, closeSession, tabs } from "./store.svelte";
+
+  let confirming = $state<Session | null>(null);
+
+  function askClose(s: Session) {
+    if (s.state === "running") confirming = s;
+    else void closeSession(s.id);
+  }
+</script>
+
+<div class="bar">
+  <button class="ghost side" title={layout.sidebarCollapsed ? "Tampilkan sidebar (Ctrl+Shift+B)" : "Sembunyikan sidebar (Ctrl+Shift+B)"} onclick={toggleSidebar}>
+    <Icon name="sidebar" size={15} />
+  </button>
+  <div class="tabs">
+    {#each tabs.sessions as s (s.id)}
+      <div class="tab" class:active={s.id === tabs.activeId} class:exited={s.state === "exited"}>
+        <button class="ghost label" onclick={() => activate(s.id)} title={s.title}>
+          {#if s.state === "exited"}<Icon name="circle-check" size={13} />{/if}
+          {s.title}
+        </button>
+        <button class="ghost x" title="Tutup" onclick={() => askClose(s)}><Icon name="x" size={12} /></button>
+      </div>
+    {/each}
+  </div>
+  <ViewToggle />
+</div>
+
+{#if confirming}
+  {@const s = confirming}
+  <Dialog title={`Tutup ${s.title}?`} onclose={() => (confirming = null)}>
+    Prosesnya masih jalan dan akan dihentikan. Percakapannya tetap tersimpan dan bisa dilanjutkan dari riwayat.
+    {#snippet actions()}
+      <button onclick={() => (confirming = null)}>Batal</button>
+      <button class="danger" onclick={() => { const id = s.id; confirming = null; void closeSession(id); }}>Tutup</button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+<style>
+  .bar { display: flex; align-items: center; height: 36px; flex: none; background: var(--bg-1); border-bottom: 1px solid var(--border); }
+  .side { padding: 4px 8px; margin: 0 4px; color: var(--text-2); }
+  .tabs { flex: 1; display: flex; overflow-x: auto; height: 100%; min-width: 0; }
+  .tab { display: flex; align-items: center; border-right: 1px solid var(--border); max-width: 240px; }
+  .tab.active { background: var(--bg); box-shadow: inset 0 -2px 0 var(--accent); }
+  .label { border: 0; padding: 0 6px 0 12px; height: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); display: flex; gap: 5px; align-items: center; }
+  .active .label { color: var(--text); }
+  .exited .label { color: var(--text-3); }
+  .x { border: 0; padding: 2px 6px; margin-right: 4px; color: var(--text-3); }
+</style>

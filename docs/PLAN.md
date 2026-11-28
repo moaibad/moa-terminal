@@ -1,7 +1,37 @@
 # moa — Rencana Implementasi Versi 0 (Windows)
 
-> Status: **rencana final, belum diimplementasikan.** Implementasi dimulai hanya setelah user menyuruh.
-> Setelah implementasi dimulai, dokumen ini disalin ke `D:\Code\moa\docs\PLAN.md`.
+> Status: **Versi 0 sudah diimplementasikan (2026-11-28).** Lihat "Status implementasi" di bawah untuk hasil uji dan penyimpangan dari rencana.
+
+## Status implementasi (2026-11-28)
+
+**Selesai dan sudah diuji:**
+- **E2E lewat daemon dengan CLI sungguhan:** claude, agy, opencode (buat sesi, stream PTY, chat lewat input, transcript, riwayat, resume, usage).
+- **UI** diuji di browser terhadap daemon `--dev`, dan **app native** (Wails) diuji lewat koneksi daemon dan polling usage:
+  - chat view (markdown, blok kode, tool, diff);
+  - toggle Chat/Terminal dan terminal xterm;
+  - popup terstruktur (AskUserQuestion claude) dan popup generik;
+  - chat bar tertahan saat ada menu;
+  - sidebar disembunyikan, tutup tab dengan konfirmasi, resume dari riwayat.
+- **Ketahanan:**
+  - sesi tetap hidup saat jendela ditutup, dan app yang dibuka lagi memakai daemon yang sama;
+  - daemon keluar sendiri ±60 detik setelah tanpa sesi dan tanpa jendela;
+  - tidak ada proses agent yatim (Job Object).
+- **Data:** WebView2 disimpan di `~/.moa/state/webview`; dev dan stable terpisah (`~/.moa/dev`).
+- **Performa:**
+  - daemon siap dalam ~0,7 detik;
+  - `moa.exe` + WebView2 sekitar **230 MB private** (~390 MB working set) dengan 3 sesi;
+  - daemon sekitar 58 MB private;
+  - agent sendiri sekitar 1,3 GB untuk 3 sesi.
+
+  **Target ~200 MB tidak tercapai.** Baseline WebView2 sudah sekitar 200 MB. Langkah yang sudah diambil: xterm dibuat lazy per tab, fitur Edge yang tidak perlu dimatikan, dan WebGL hanya di tab aktif.
+
+**Penyimpangan dari rencana (berdasarkan temuan saat implementasi):**
+1. **Popup claude:** `tool_use` AskUserQuestion baru ditulis ke transcript **setelah** dijawab, jadi prompt terstruktur diambil dari hook `PreToolUse` / `PostToolUse` (matcher `AskUserQuestion`), bukan dari transcript.
+2. **Transcript agy:** setiap load memakai **proses `agy acp` sekali-pakai**, dan `session/close` dilarang (lihat S3).
+3. **Chat bar ditahan** selama ada menu/dialog di layar. Tanpa ini, Enter bisa memilih opsi default. Kejadian nyata saat tes: dialog trust agy untuk `D:\Code\moa` tersetujui oleh Enter.
+4. **Peringatan "Bypass Permissions" claude dan dialog trust agy tidak pernah dijawab otomatis.** User menjawabnya sendiri lewat popup generik atau terminal.
+5. **Tidak ada installer NSIS:** `wails3 task install` menyalin ke `~/.moa/bin` dan membuat shortcut Start Menu.
+6. **UI bisa dites di browser biasa:** `npm --prefix ui run dev`, lalu buka `http://localhost:9245/?daemon=ws://127.0.0.1:<port>&token=<token>` dengan daemon `--dev` (port dan token ada di `state/daemon.json`).
 
 ---
 

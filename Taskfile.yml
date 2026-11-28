@@ -1,0 +1,82 @@
+version: '3'
+
+# Run with `wails3 task <name>` (wails3 bundles the task runner).
+vars:
+  BIN: build/bin
+  VERSION: '{{.VERSION | default "0.1.0"}}'
+  LDVER: '-X moa/version.Version={{.VERSION}}'
+  DEV_HOME: '{{.USERPROFILE}}\.moa\dev'
+
+tasks:
+  ui:deps:
+    dir: ui
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds:
+      - npm install --no-audit --no-fund
+
+  ui:build:
+    deps: [ui:deps]
+    dir: ui
+    sources: ['src/**/*', index.html, vite.config.ts, package.json]
+    generates: ['dist/index.html']
+    cmds:
+      - npm run build
+
+  syso:
+    sources: [build/windows/*]
+    generates: [cmd/moa/wails_windows_amd64.syso]
+    cmds:
+      - wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out cmd/moa/wails_windows_amd64.syso
+
+  build:daemon:
+    cmds:
+      - go build -trimpath -ldflags "-s -w {{.LDVER}}" -o {{.BIN}}/moa_daemon.exe ./cmd/moa_daemon
+
+  build:app:
+    deps: [ui:build, syso]
+    cmds:
+      - go build -tags production -trimpath -ldflags "-s -w -H windowsgui {{.LDVER}}" -o {{.BIN}}/moa.exe ./cmd/moa
+
+  build:
+    desc: Build moa.exe + moa_daemon.exe
+    deps: [build:daemon, build:app]
+
+  test:
+    desc: Go tests + svelte-check (run after every change)
+    deps: [ui:deps]
+    cmds:
+      - go vet ./...
+      - go test ./...
+      - npm --prefix ui run check
+
+  install:
+    desc: Install the stable build to ~/.moa/bin (sessions keep running)
+    deps: [build]
+    cmds:
+      - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1 -Source {{.BIN}}
+
+  dev:
+    desc: Development mode (hot reload UI, data in ~/.moa/dev, separate daemon)
+    cmds:
+      - wails3 dev -config ./build/config.yml -port 9245
+
+  # --- used by wails3 dev (build/config.yml) ---
+  dev:build:
+    deps: [ui:deps, syso]
+    cmds:
+      - go build -o {{.BIN}}/moa_daemon-dev.exe ./cmd/moa_daemon
+      - go build -gcflags=all=-l -o {{.BIN}}/moa-dev.exe ./cmd/moa
+
+  dev:frontend:
+    dir: ui
+    cmds:
+      - npm run dev -- --port 9245 --strictPort
+
+  dev:run:
+    env:
+      MOA_DEV: '1'
+      MOA_HOME: '{{.DEV_HOME}}'
+      MOA_DAEMON_PATH: '{{.ROOT_DIR}}/{{.BIN}}/moa_daemon-dev.exe'
+    cmds:
+      - '{{.BIN}}/moa-dev.exe'

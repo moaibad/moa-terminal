@@ -1,0 +1,102 @@
+// Package app is the thin Wails layer: it makes sure the daemon is running
+// and hands the UI the address/token. Everything else happens in the daemon.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"moa/client"
+	"moa/core/home"
+	"moa/version"
+)
+
+type Service struct {
+	paths home.Paths
+	dev   bool
+	log   *slog.Logger
+}
+
+func NewService(paths home.Paths, dev bool, log *slog.Logger) *Service {
+	return &Service{paths: paths, dev: dev, log: log}
+}
+
+// DaemonConn is what the UI needs to open its WebSockets.
+type DaemonConn struct {
+	URL     string `json:"url"`
+	Token   string `json:"token"`
+	Version string `json:"version"`
+}
+
+type AppInfo struct {
+	Version string `json:"version"`
+	Dev     bool   `json:"dev"`
+	Home    string `json:"home"`
+}
+
+func (s *Service) Info() AppInfo {
+	return AppInfo{Version: version.Version, Dev: s.dev, Home: s.paths.Root}
+}
+
+// EnsureDaemon returns a live daemon, starting one if needed.
+func (s *Service) EnsureDaemon() (DaemonConn, error) {
+	if info, ok := client.Alive(s.paths.DaemonFile()); ok {
+		return conn(info.Port, info.Token, info.Version), nil
+	}
+	exe, err := s.daemonPath()
+	if err != nil {
+		return DaemonConn{}, err
+	}
+	args := []string{"serve"}
+	if s.dev {
+		args = append(args, "--dev")
+	}
+	cmd := exec.Command(exe, args...)
+	cmd.Env = append(os.Environ(), "MOA_HOME="+s.paths.Root)
+	if err := startDetached(cmd); err != nil {
+		return DaemonConn{}, fmt.Errorf("menjalankan daemon: %w", err)
+	}
+	_ = cmd.Process.Release()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	for ctx.Err() == nil {
+		if info, ok := client.Alive(s.paths.DaemonFile()); ok {
+			return conn(info.Port, info.Token, info.Version), nil
+		}
+		time.Sleep(150 * time.Millisecond)
+	}
+	return DaemonConn{}, errors.New("daemon tidak merespons; cek " + s.paths.LogFile())
+}
+
+// OpenConfigFolder shows ~/.moa/config in Explorer.
+func (s *Service) OpenConfigFolder() error {
+	_ = os.MkdirAll(s.paths.Config(), 0o755)
+	return exec.Command("explorer.exe", s.paths.Config()).Start()
+}
+
+func (s *Service) daemonPath() (string, error) {
+	if p := os.Getenv("MOA_DAEMON_PATH"); p != "" {
+		return p, nil
+	}
+	self, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	p := filepath.Join(filepath.Dir(self), "moa_daemon.exe")
+	if _, err := os.Stat(p); err != nil {
+		return "", fmt.Errorf("moa_daemon.exe tidak ditemukan di %s", filepath.Dir(self))
+	}
+	return p, nil
+}
+
+func conn(port int, token, ver string) DaemonConn {
+	return DaemonConn{URL: "ws://127.0.0.1:" + strconv.Itoa(port), Token: token, Version: ver}
+}

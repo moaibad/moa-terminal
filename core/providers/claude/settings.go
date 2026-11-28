@@ -9,8 +9,17 @@ import (
 
 // hookEvents are the claude hooks moa listens to. SessionStart tells us the
 // transcript path (also after /clear), Notification means "waiting for you",
-// UserPromptSubmit/Stop bracket a turn.
-var hookEvents = []string{"SessionStart", "Notification", "UserPromptSubmit", "Stop"}
+// UserPromptSubmit/Stop bracket a turn. Pre/PostToolUse on AskUserQuestion
+// carry the pending question: claude writes the tool call to its transcript
+// only after it is answered, so the hook is the only early source.
+var hookEvents = []struct{ event, matcher string }{
+	{"SessionStart", ""},
+	{"Notification", ""},
+	{"UserPromptSubmit", ""},
+	{"Stop", ""},
+	{"PreToolUse", "AskUserQuestion"},
+	{"PostToolUse", "AskUserQuestion"},
+}
 
 // writeSettings merges the user's central claude settings (optional) with the
 // hooks and statusLine moa needs, and writes it to the session's state dir.
@@ -29,11 +38,14 @@ func writeSettings(baseFile, stateDir, daemonExe string) (string, error) {
 		hooks = map[string]any{}
 	}
 	for _, ev := range hookEvents {
-		list, _ := hooks[ev].([]any)
-		list = append(list, map[string]any{
+		list, _ := hooks[ev.event].([]any)
+		entry := map[string]any{
 			"hooks": []any{map[string]any{"type": "command", "command": cmd + " hook", "timeout": 10}},
-		})
-		hooks[ev] = list
+		}
+		if ev.matcher != "" {
+			entry["matcher"] = ev.matcher
+		}
+		hooks[ev.event] = append(list, entry)
 	}
 	base["hooks"] = hooks
 

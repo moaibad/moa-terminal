@@ -1,0 +1,48 @@
+<script lang="ts">
+  // Small inline stroke icons (no icon font to load).
+  const paths: Record<string, string> = {
+    "sidebar": "M4 4h16v16H4z M9 4v16",
+    "chevron-right": "M9 6l6 6-6 6",
+    "chevron-down": "M6 9l6 6 6-6",
+    "x": "M18 6L6 18 M6 6l12 12",
+    "plus": "M12 5v14 M5 12h14",
+    "play": "M7 4v16l13-8z",
+    "history": "M12 8v4l3 2 M3.05 11a9 9 0 1 1 .5 4 M3 4v5h5",
+    "folder": "M4 6h5l2 2h9v10H4z",
+    "refresh": "M20 11a8 8 0 1 0-2.3 5.7 M20 4v7h-7",
+    "message": "M4 5h16v11H8l-4 4z",
+    "terminal": "M5 7l5 5-5 5 M12 17h7",
+    "send": "M4 12l16-8-6 16-2-7z",
+    "stop": "M7 7h10v10H7z",
+    "keyboard": "M3 6h18v12H3z M7 10h.01 M11 10h.01 M15 10h.01 M7 14h10",
+    "check": "M5 12l5 5L20 7",
+    "alert": "M12 9v4 M12 17h.01 M10.3 3.9L2 18a2 2 0 0 0 1.7 3h16.6a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+    "loader": "M12 3a9 9 0 1 0 9 9",
+    "copy": "M8 8h12v12H8z M16 8V4H4v12h4",
+    "arrow-down": "M12 5v14 M6 13l6 6 6-6",
+    "circle-check": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M8 12l3 3 5-6",
+    "search": "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M21 21l-5-5",
+  };
+  let { name, size = 16, spin = false }: { name: string; size?: number; spin?: boolean } = $props();
+</script>
+
+<svg
+  class:spin
+  width={size}
+  height={size}
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.8"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+>
+  <path d={paths[name] ?? ""} />
+</svg>
+
+<style>
+  svg { flex: none; vertical-align: -3px; }
+  .spin { animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>

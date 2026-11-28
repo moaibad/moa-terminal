@@ -1,0 +1,19 @@
+// UI modules to start. Adding a UI feature: one line here (plus its folder
+// under modules/). Removing one: delete its line.
+import { initConnection } from "../modules/connection/store.svelte";
+import { initConfig } from "../modules/profiles/store.svelte";
+import { initTabs } from "../modules/tabs/store.svelte";
+import { initUsage } from "../modules/usage/store.svelte";
+import { initChat } from "../modules/chat/store.svelte";
+import { initPrompts } from "../modules/prompts/store.svelte";
+import { initTerminals } from "../modules/terminal/terminal";
+
+export const modules: Array<() => void> = [
+  initConnection,
+  initConfig,
+  initTabs,
+  initTerminals,
+  initUsage,
+  initChat,
+  initPrompts,
+];

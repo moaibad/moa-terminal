@@ -74,6 +74,18 @@ func (m *Module) Register(r *rpc.Router) {
 		if !ok {
 			return
 		}
+		if hp, ok := s.Provider().(providers.HookPrompter); ok {
+			if ps, ok := hp.PromptsFromHook(moaID, payload); ok {
+				m.mu.Lock()
+				st := m.get(moaID)
+				changed := !reflect.DeepEqual(st.prompts, ps) && !(len(st.prompts) == 0 && len(ps) == 0)
+				st.prompts = ps
+				m.mu.Unlock()
+				if changed {
+					m.broadcast(moaID)
+				}
+			}
+		}
 		if hc, ok := s.Provider().(providers.HookConsumer); ok {
 			if needs, known := hc.NeedsInputFromHook(payload); known {
 				m.setNeedsInput(moaID, needs)

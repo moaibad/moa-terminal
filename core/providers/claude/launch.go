@@ -19,10 +19,11 @@ type Provider struct {
 	mu          sync.Mutex
 	transcripts map[string]*transcriptState // by moa session id
 	history     map[string]historyEntry     // by file path
+	pending     map[string][]proto.Prompt   // AskUserQuestion from hooks, by moa session id
 }
 
 func New(d providers.Deps) *Provider {
-	return &Provider{deps: d, transcripts: map[string]*transcriptState{}, history: map[string]historyEntry{}}
+	return &Provider{deps: d, transcripts: map[string]*transcriptState{}, history: map[string]historyEntry{}, pending: map[string][]proto.Prompt{}}
 }
 
 func (p *Provider) ID() string { return "claude" }

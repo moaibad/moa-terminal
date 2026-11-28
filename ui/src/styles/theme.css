@@ -1,0 +1,69 @@
+:root {
+  --bg: #18181b;
+  --bg-1: #1f1f23;
+  --bg-2: #26262b;
+  --bg-3: #2e2e34;
+  --term-bg: #141416;
+  --border: #34343b;
+  --border-strong: #46464f;
+  --text: #ececef;
+  --text-2: #a7a7b0;
+  --text-3: #74747e;
+  --accent: #7aa2f7;
+  --accent-bg: #23304d;
+  --danger: #f7768e;
+  --danger-bg: #3b1f27;
+  --warning: #e0af68;
+  --warning-bg: #3a2f1c;
+  --success: #9ece6a;
+  --radius: 7px;
+  --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+html, body, #app {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  overflow: hidden;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 4px 10px;
+  cursor: pointer;
+}
+button:hover { background: var(--bg-3); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.ghost { border-color: transparent; }
+button.primary { background: var(--accent-bg); border-color: var(--accent); }
+button.danger { color: var(--danger); border-color: var(--danger); }
+
+input, textarea, select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 5px 8px;
+  outline: none;
+}
+input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 6px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-track { background: transparent; }
+
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+.mono { font-family: var(--mono); }

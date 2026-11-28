@@ -88,6 +88,7 @@ func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef)
 func (p *Provider) Forget(moaID string) {
 	p.mu.Lock()
 	delete(p.transcripts, moaID)
+	delete(p.pending, moaID)
 	p.mu.Unlock()
 }
 

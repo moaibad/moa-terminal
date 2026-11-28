@@ -1,0 +1,82 @@
+// Control connection to moa_daemon (/ws/control). Requests get replies by id;
+// events fan out to listeners by type.
+
+type Listener = (data: any) => void;
+type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
+
+export class Rpc {
+  private ws: WebSocket | null = null;
+  private nextId = 0;
+  private pending = new Map<string, Pending>();
+  private listeners = new Map<string, Set<Listener>>();
+  private closeHandlers = new Set<() => void>();
+  base = "";
+  token = "";
+
+  connect(base: string, token: string): Promise<void> {
+    this.base = base;
+    this.token = token;
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(`${base}/ws/control?token=${encodeURIComponent(token)}`);
+      let opened = false;
+      ws.onopen = () => {
+        opened = true;
+        this.ws = ws;
+        resolve();
+      };
+      ws.onmessage = (e) => this.onMessage(String(e.data));
+      ws.onclose = () => {
+        if (!opened) reject(new Error("tidak bisa terhubung ke daemon"));
+        if (this.ws === ws) this.ws = null;
+        for (const p of this.pending.values()) p.reject(new Error("koneksi daemon terputus"));
+        this.pending.clear();
+        if (opened) for (const h of this.closeHandlers) h();
+      };
+    });
+  }
+
+  get connected(): boolean {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  onClose(h: () => void): () => void {
+    this.closeHandlers.add(h);
+    return () => this.closeHandlers.delete(h);
+  }
+
+  call<T = any>(type: string, data?: unknown): Promise<T> {
+    const ws = this.ws;
+    if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error("daemon tidak terhubung"));
+    const id = String(++this.nextId);
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      ws.send(JSON.stringify({ id, type, data }));
+    });
+  }
+
+  on(type: string, fn: Listener): () => void {
+    let set = this.listeners.get(type);
+    if (!set) this.listeners.set(type, (set = new Set()));
+    set.add(fn);
+    return () => set!.delete(fn);
+  }
+
+  private onMessage(raw: string) {
+    let m: { id?: string; type: string; data?: any; error?: string };
+    try {
+      m = JSON.parse(raw);
+    } catch {
+      return;
+    }
+    if (m.id && this.pending.has(m.id)) {
+      const p = this.pending.get(m.id)!;
+      this.pending.delete(m.id);
+      if (m.error) p.reject(new Error(m.error));
+      else p.resolve(m.data);
+      return;
+    }
+    for (const fn of this.listeners.get(m.type) ?? []) fn(m.data);
+  }
+}
+
+export const rpc = new Rpc();

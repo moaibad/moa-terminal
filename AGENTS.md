@@ -16,6 +16,8 @@ Rencana lengkap ada di [docs/PLAN.md](docs/PLAN.md). Ide yang belum dikerjakan d
 | `wails3 task test` | `go test ./...` + `svelte-check` — **wajib dijalankan setelah setiap edit** |
 | `wails3 task install` | pasang build stable ke `~/.moa/bin` + shortcut Start Menu |
 
+**Uji UI di browser:** jalankan daemon dev (`MOA_HOME=<folder tes>`, `build/bin/moa_daemon.exe serve --dev`) dan `npm --prefix ui run dev`. Lalu buka `http://localhost:9245/?daemon=ws://127.0.0.1:<port>&token=<token>` (port dan token ada di `<MOA_HOME>/state/daemon.json`). Pakai folder tes dengan `skipPermissions: false`, dan **jangan pernah** menjawab dialog keamanan agent (bypass/trust) atas nama user.
+
 ## Struktur
 ```
 cmd/moa            app Wails (tipis)          cmd/moa_daemon   daemon + subcommand hook/statusline
