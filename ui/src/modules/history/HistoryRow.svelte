@@ -3,6 +3,7 @@
   import Dialog from "../../core/ui/Dialog.svelte";
   import Icon from "../../core/ui/Icon.svelte";
   import ProviderChip from "../../core/ui/ProviderChip.svelte";
+  import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import type { HistoryEntry, Profile, Project } from "../../core/types";
   import { tabs } from "../tabs/store.svelte";
   import { deleteHistory, relTime, renameHistory } from "./api";
@@ -85,8 +86,8 @@
   {#if editing}
     <input bind:this={input} bind:value={title} {onkeydown} onblur={() => void saveRename()} aria-label="Conversation title" />
   {:else}
-    <button class="ghost pick" onclick={() => onpick(entry.id)} title={entry.title}>
-      <ProviderChip provider={profile.provider} name={profile.name} />
+    <button class="ghost pick" onclick={() => onpick(entry.id)} title={`${profile.name} · ${entry.title}`}>
+      {#if compact}<ProviderLogo provider={profile.provider} size={13} />{:else}<ProviderChip provider={profile.provider} name={profile.name} />{/if}
       <span class="t">{entry.title}</span><span class="faint when">{relTime(entry.updatedAt)}</span>
     </button>
     <span class="acts">

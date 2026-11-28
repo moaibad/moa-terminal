@@ -179,7 +179,7 @@
 
 <style>
   .bar { padding: 8px 14px 12px; flex: none; }
-  .box { position: relative; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border-strong); border-radius: 10px; padding: 8px 6px 6px 10px; background: var(--bg-1); max-width: 860px; margin: 0 auto; }
+  .box { position: relative; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 8px 6px 6px 10px; background: var(--input-bg); max-width: 860px; margin: 0 auto; }
   .row { display: flex; align-items: center; gap: 8px; margin-left: -6px; }
   .box.waiting { border-color: var(--warning); }
   /* field-sizing grows the box with its text and re-fits on resize (a

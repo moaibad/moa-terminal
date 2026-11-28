@@ -1,11 +1,14 @@
 <script lang="ts">
-  // A profile's name in its provider's color (tabs, history, menus).
+  // A profile: its provider's logo and its name (menus, the history dialog).
+  import ProviderLogo from "./ProviderLogo.svelte";
+
   let { provider, name, dim = false }: { provider: string; name: string; dim?: boolean } = $props();
 </script>
 
-<span class="chip" class:dim style="--c: var(--p-{provider}, var(--text-2))">{name}</span>
+<span class="chip" class:dim><ProviderLogo {provider} size={13} />{name}</span>
 
 <style>
-  .chip { flex: none; font-size: 10.5px; line-height: 1; padding: 3px 5px; border-radius: 4px; background: var(--bg-2); color: var(--c); white-space: nowrap; }
-  .dim { color: var(--text-3); }
+  .chip { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 1; color: var(--text-2); white-space: nowrap; }
+  .chip :global(.logo) { color: var(--text); }
+  .dim, .dim :global(.logo) { color: var(--text-3); }
 </style>

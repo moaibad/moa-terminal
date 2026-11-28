@@ -93,7 +93,7 @@
   .chip:hover { color: var(--text); background: var(--bg-2); }
   .pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40; width: 340px; display: flex; flex-direction: column; gap: 6px;
-    padding: 8px; background: var(--bg-1); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    padding: 8px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
   }
   .search { width: 100%; }
   .list { display: flex; flex-direction: column; gap: 1px; max-height: 280px; overflow: auto; }

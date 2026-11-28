@@ -15,7 +15,7 @@ export interface ConfigSnapshot {
   errors: string[];
   paths: { root: string; config: string };
 }
-export interface UIState { sidebarCollapsed: boolean; lastProfileId: string }
+export interface UIState { sidebarCollapsed: boolean; lastProfileId: string; theme?: string }
 
 export type SessionMode = "new" | "continue" | "resume";
 export interface Session {

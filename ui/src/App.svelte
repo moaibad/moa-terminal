@@ -66,7 +66,7 @@
   <ConnectionBanner />
   <div class="main">
     {#if layout.sidebarCollapsed}<SidebarRail />{:else}<Sidebar />{/if}
-    <section class="work">
+    <section class="work moa-panel">
       <TabBar />
       {#if tabs.error}
         <div class="error">{tabs.error} <button class="ghost x" onclick={() => (tabs.error = "")}><Icon name="x" size={12} /></button></div>
@@ -105,8 +105,9 @@
 
 <style>
   .app { display: flex; flex-direction: column; height: 100%; }
-  .main { flex: 1; display: flex; min-height: 0; }
-  .work { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .main { flex: 1; display: flex; min-height: 0; padding: var(--shell-pad); gap: var(--shell-gap); }
+  /* overflow: the terminal and tab bar must not paint past rounded corners */
+  .work { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--work-bg); border-width: var(--work-border-width); overflow: hidden; }
   .stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .dock { flex: none; width: 100%; max-width: 888px; margin: 0 auto; padding: 0 14px; max-height: 50vh; overflow: auto; }
   .dock:empty { display: none; }

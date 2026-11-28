@@ -10,7 +10,7 @@
   }
 </script>
 
-<nav class="rail">
+<nav class="rail moa-panel">
   {#each config.snap?.projects ?? [] as p (p.id)}
     <button class="ghost dot" title={p.name} onclick={() => open(p.id)}>{p.name.slice(0, 1).toUpperCase()}</button>
   {/each}
@@ -20,7 +20,7 @@
 <style>
   .rail {
     width: 44px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px;
-    padding: 10px 0; background: var(--bg-1); border-right: 1px solid var(--border); overflow: auto;
+    padding: 10px 0; background: var(--side-bg); border-width: var(--side-border-width); overflow: auto;
   }
   .dot { width: 28px; height: 28px; padding: 0; font-weight: 600; color: var(--text-2); }
   .dot:hover { color: var(--text); }

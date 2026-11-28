@@ -1,0 +1,50 @@
+/* Glass: frosted, translucent panels floating over a soft monochrome glow. */
+:root[data-theme="glass"] {
+  --app-bg:
+    radial-gradient(900px 700px at 0% 0%, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 60%),
+    radial-gradient(1100px 820px at 100% 100%, rgba(190, 200, 225, 0.10), rgba(190, 200, 225, 0) 60%),
+    radial-gradient(700px 600px at 55% 40%, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0) 65%),
+    #0a0c12;
+  --bg: #0f1118;
+  --bg-1: rgba(255, 255, 255, 0.05);
+  --bg-2: rgba(255, 255, 255, 0.08);
+  --bg-3: rgba(255, 255, 255, 0.12);
+  --term-bg: #0d0f15;
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #f1f3f8;
+  --text-2: #b9bfcc;
+  --text-3: #9097a7;
+  --accent: #e9ecf2;
+  --accent-bg: rgba(255, 255, 255, 0.12);
+
+  --shell-pad: 10px;
+  --shell-gap: 10px;
+  --panel-radius: 16px;
+  --panel-border: rgba(255, 255, 255, 0.10);
+  --side-border-width: 1px;
+  --work-border-width: 1px;
+  --side-bg: rgba(255, 255, 255, 0.045);
+  --work-bg: rgba(255, 255, 255, 0.03);
+  --panel-blur: blur(28px) saturate(150%);
+  --panel-shadow: 0 20px 60px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+
+  --tabbar-bg: transparent;
+  --tabbar-pad: 0 0 0 6px;
+  --tab-gap: 4px;
+  --tab-radius: 9px;
+  --tab-margin: 5px 0;
+  --tab-sep: 0;
+  --tab-active-bg: rgba(255, 255, 255, 0.09);
+  --tab-active-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+
+  --pop-bg: rgba(22, 24, 32, 0.88);
+  --pop-blur: blur(24px) saturate(150%);
+  --pop-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+
+  --primary-bg: #e9ecf2;
+  --primary-fg: #0b0d12;
+  --primary-border: #e9ecf2;
+  --input-bg: rgba(8, 10, 16, 0.45);
+  --usage-bar: rgba(255, 255, 255, 0.6);
+}

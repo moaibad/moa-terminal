@@ -30,7 +30,7 @@
    - A built-in **No project** entry always sits on top: sessions without a project run in one fixed folder, `scratchDir` (default `~/.moa/scratch`), so trust prompts are answered once and their history stays together. Its id `_scratch` is reserved.
 2. No global profile picker: the profile is chosen per session. **New ▾** on a project opens a menu of profiles (Claude / Antigravity / OpenCode).
 3. No **Continue** button: continuing is clicking the newest conversation in the history. (`--continue` is still used to re-run an exited tab whose conversation id is unknown.)
-4. **History per project, every provider together** (last 10 + an **All history** dialog with a filter), newest first, each row with its profile's chip in the provider's color. Clicking one **resumes** it with that profile. Resuming a conversation that is already open focuses its tab. A provider whose listing fails is left out instead of hiding the rest.
+4. **History per project, every provider together** (last 10 + an **All history** dialog with a filter), newest first, each row with its provider's logo (one color, following the theme). Clicking one **resumes** it with that profile. Resuming a conversation that is already open focuses its tab. A provider whose listing fails is left out instead of hiding the rest.
    - **Rename** and **Delete** on hover, also for a conversation open in a tab. Delete asks for confirmation, and an open tab on that conversation is closed (its agent stopped) first, so the agent can't write it back. A rename of an open conversation goes through its tab, so the agent sees the new title too.
      - claude: an open, idle tab gets `/rename <title>` typed into it (confirmed from its output); otherwise, or when it is busy or shows a dialog, moa appends the same `custom-title` record `/rename` writes. Delete removes the transcript and its side folder.
      - opencode: rename via its API (`PATCH /session/{id}`): the open tab's `--port`, or a temporary `opencode serve`. Delete via `opencode session delete`.
@@ -84,7 +84,7 @@
 11. Collapsible sidebar (`Ctrl+Shift+B`) that becomes a rail of project initials.
 12. Terminal: colors, resize, clickable links, Windows Terminal–style copy/paste.
 13. Closing a running tab asks for confirmation. Exited tabs are marked with **Run again** / **Close**.
-14. Dark theme.
+14. Dark themes, picked under **Theme** in the sidebar footer: **Glass** (default: frosted panels), **Graphite** (flat), **Floating** (two soft cards), **OLED** (pure black). Semi-monochrome: providers are told apart by their own logos (Claude, Antigravity, OpenCode) in one color, not by color; red stays for warnings. A theme is CSS tokens (`ui/src/styles/themes/<id>.css`) plus one entry in `ui/src/modules/themes/registry.ts` (which also holds its terminal colors); the pick is kept in `ui.json`.
 
 **Resilience**
 15. Sessions keep running when the window closes; tabs and output come back when it reopens.
@@ -207,7 +207,7 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 |---|---|---|
 | `hello` | `{protocolVersion, client}` | `{protocolVersion, daemonVersion, dev}` |
 | `config.get` | – | `{projects, profiles (+ `permissions[]`), ui, terminal, errors, paths}` |
-| `ui.get` / `ui.set` | – / `{sidebarCollapsed, lastProfileId}` | |
+| `ui.get` / `ui.set` | – / `{sidebarCollapsed, lastProfileId, theme}` | |
 | `session.list` / `create` / `kill` / `remove` | `{projectId, profileId, mode, resumeId?, model?, effort?, permission?}` / `{id}` | `Session` (+ `model?, effort?, modelName?, permission?`), `{session, alreadyOpen}` |
 | `input.text` / `input.keys` / `input.stop` | `{sessionId, text}` / `{sessionId, keys[]}` / `{id}` | |
 | `session.screen` | `{id, lines?}` (default 40, max 200) | `{lines[], ok}`: the last non-blank lines as drawn now |

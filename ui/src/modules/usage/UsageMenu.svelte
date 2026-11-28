@@ -2,6 +2,7 @@
   // A small button that opens every provider's usage. Hovering previews it;
   // a click keeps it open until a click elsewhere or Esc.
   import Icon from "../../core/ui/Icon.svelte";
+  import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import { config } from "../profiles/store.svelte";
   import { tightest } from "./format";
   import { usage } from "./store.svelte";
@@ -72,7 +73,7 @@
       <span class="sum">
         {#each summary as s, i (s.id)}
           {#if i > 0}<span class="sep">·</span>{/if}
-          <span title={s.name} style="color: var(--p-{s.provider}, var(--text-2))" class:low={s.pct !== null && s.pct < 20}>{s.pct === null ? "–" : `${s.pct}%`}</span>
+          <span class="one" title={s.name} class:low={s.pct !== null && s.pct < 20}><ProviderLogo provider={s.provider} size={11} />{s.pct === null ? "–" : `${s.pct}%`}</span>
         {/each}
       </span>
     {/if}
@@ -91,10 +92,11 @@
   .trigger.compact { width: 28px; height: 28px; padding: 0; justify-content: center; }
   .sum { margin-left: auto; display: flex; gap: 4px; font-size: 11.5px; }
   .sep { color: var(--text-3); }
+  .one { display: inline-flex; align-items: center; gap: 3px; color: var(--text-2); }
   .low { color: var(--danger) !important; }
   .pop {
     position: fixed; z-index: 50; width: 280px; max-height: calc(100vh - 16px); overflow: auto;
-    background: var(--bg-1); border: 1px solid var(--border-strong); border-radius: 10px; padding: 12px;
-    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; padding: 12px;
+    box-shadow: var(--pop-shadow);
   }
 </style>

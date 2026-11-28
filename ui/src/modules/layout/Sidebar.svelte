@@ -3,10 +3,11 @@
   import { openConfigFolder } from "../../core/wails";
   import { config, loadConfig } from "../profiles/store.svelte";
   import ProjectList from "../projects/ProjectList.svelte";
+  import ThemePicker from "../themes/ThemePicker.svelte";
   import UsageMenu from "../usage/UsageMenu.svelte";
 </script>
 
-<aside class="sidebar">
+<aside class="sidebar moa-panel">
   <div class="projects"><ProjectList /></div>
   {#if config.snap?.errors.length}
     <div class="errors">
@@ -15,6 +16,7 @@
   {/if}
   <div class="foot">
     <UsageMenu />
+    <ThemePicker />
     <button class="ghost" onclick={() => void openConfigFolder()}><Icon name="folder" size={14} /> Open config folder</button>
     <button class="ghost" onclick={() => void loadConfig()} disabled={config.loading}>
       <Icon name="refresh" size={14} spin={config.loading} /> Reload
@@ -25,7 +27,7 @@
 <style>
   .sidebar {
     width: 240px; flex: none; display: flex; flex-direction: column; gap: 10px;
-    padding: 10px; background: var(--bg-1); border-right: 1px solid var(--border); min-height: 0;
+    padding: 10px; background: var(--side-bg); border-width: var(--side-border-width); min-height: 0;
   }
   .projects { flex: 1; overflow: auto; min-height: 0; }
   .errors { color: var(--warning); background: var(--warning-bg); border-radius: var(--radius); padding: 6px 8px; font-size: 12px; }

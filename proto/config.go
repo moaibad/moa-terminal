@@ -61,8 +61,11 @@ type ConfigPaths struct {
 	Config string `json:"config"`
 }
 
-// UIState is small UI memory persisted by the daemon (sidebar, last profile).
+// UIState is small UI memory persisted by the daemon (sidebar, last profile,
+// theme).
 type UIState struct {
 	SidebarCollapsed bool   `json:"sidebarCollapsed"`
 	LastProfileID    string `json:"lastProfileId"`
+	// Theme is the id of the UI theme the user picked; empty means the default.
+	Theme string `json:"theme,omitempty"`
 }

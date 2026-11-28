@@ -1,25 +1,70 @@
+/* Base tokens and element styles. Colors and shell shape come from the
+   active theme (styles/themes/*.css, picked in modules/themes); these values
+   are only the fallback before a theme is applied. Components use tokens
+   only, never literal colors, so every theme reaches them. */
 :root {
-  --bg: #18181b;
-  --bg-1: #1f1f23;
-  --bg-2: #26262b;
-  --bg-3: #2e2e34;
-  --term-bg: #141416;
-  --border: #34343b;
-  --border-strong: #46464f;
-  --text: #ececef;
-  --text-2: #a7a7b0;
-  --text-3: #74747e;
-  --accent: #7aa2f7;
-  --accent-bg: #23304d;
+  --app-bg: #16161a;
+  --bg: #16161a;
+  --bg-1: #1b1b1f;
+  --bg-2: #232328;
+  --bg-3: #2c2c32;
+  --term-bg: #121215;
+  --border: #2a2a30;
+  --border-strong: #3a3a42;
+  --text: #ededf0;
+  --text-2: #a9a9b3;
+  --text-3: #8a8a94;
+  --accent: #e4e4e7;
+  --accent-bg: #2c2c32;
   --danger: #f7768e;
   --danger-bg: #3b1f27;
   --warning: #e0af68;
   --warning-bg: #3a2f1c;
   --success: #9ece6a;
-  /* one color per provider, shared by tabs, history and usage */
-  --p-claude: #d97757;
-  --p-agy: #6ea8fe;
-  --p-opencode: #8fd18f;
+
+  /* shell: the sidebar and the work area are two panels */
+  --shell-pad: 0px;
+  --shell-gap: 0px;
+  --panel-radius: 0px;
+  --panel-border: var(--border);
+  --side-border-width: 0 1px 0 0;
+  --work-border-width: 0;
+  --side-bg: var(--bg-1);
+  --work-bg: var(--bg);
+  --panel-blur: none;
+  --panel-shadow: none;
+
+  /* tab bar */
+  --tabbar-bg: var(--bg-1);
+  --tabbar-pad: 0;
+  --tab-gap: 0px;
+  --tab-radius: 0px;
+  --tab-margin: 0;
+  --tab-sep: 1px solid var(--border);
+  --tab-active-bg: var(--bg);
+  --tab-active-shadow: inset 0 -2px 0 var(--accent);
+
+  /* menus, popovers and dialogs */
+  --pop-bg: var(--bg-1);
+  --pop-blur: none;
+  --pop-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+
+  /* the one solid button style (Send, Stop, confirm) */
+  --primary-bg: var(--accent);
+  --primary-fg: #111113;
+  --primary-border: var(--accent);
+
+  --input-bg: var(--bg-1);
+  --usage-bar: var(--text-2);
+
+  /* code highlighting stays close to monochrome */
+  --hl-keyword: #e4e4e7;
+  --hl-string: #b9c4ae;
+  --hl-number: #d4c3a8;
+  --hl-comment: var(--text-3);
+  --hl-title: #ffffff;
+  --hl-attr: #b8c2d3;
+
   --radius: 7px;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
   --sans: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -31,12 +76,12 @@
 html, body, #app {
   margin: 0;
   height: 100%;
-  background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
   font-size: 13px;
   overflow: hidden;
 }
+html, body { background: var(--app-bg); }
 
 button {
   font: inherit;
@@ -50,7 +95,8 @@ button {
 button:hover { background: var(--bg-3); }
 button:disabled { opacity: 0.45; cursor: default; }
 button.ghost { border-color: transparent; }
-button.primary { background: var(--accent-bg); border-color: var(--accent); }
+button.primary { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-fg); }
+button.primary:hover:not(:disabled) { background: var(--primary-bg); filter: brightness(0.88); }
 button.danger { color: var(--danger); border-color: var(--danger); }
 
 input, textarea, select {
@@ -65,9 +111,38 @@ input, textarea, select {
 input:focus, textarea:focus, select:focus { border-color: var(--accent); }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--bg-3); border-radius: 6px; border: 2px solid var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--bg-3); background-clip: padding-box; border-radius: 6px; border: 2px solid transparent; }
 ::-webkit-scrollbar-track { background: transparent; }
 
 .muted { color: var(--text-2); }
 .faint { color: var(--text-3); }
 .mono { font-family: var(--mono); }
+
+/* A panel of the shell. Its blur sits on a pseudo-element: backdrop-filter
+   on the panel itself would make it the containing block of position:fixed
+   children (popovers, dialogs) and misplace them. The panel must not start
+   a stacking context either (no isolation, no z-index), or a popover in the
+   sidebar would sit under the work area and a dialog under the sidebar. */
+.moa-panel {
+  position: relative;
+  border-style: solid;
+  border-color: var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+.moa-panel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  backdrop-filter: var(--panel-blur);
+  pointer-events: none;
+}
+
+/* A floating surface: menus, popovers, dialogs. */
+.moa-pop {
+  background: var(--pop-bg);
+  backdrop-filter: var(--pop-blur);
+  box-shadow: var(--pop-shadow);
+}

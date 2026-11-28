@@ -190,7 +190,7 @@
   .menu {
     position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 20;
     max-height: 280px; overflow-y: auto; padding: 4px;
-    background: var(--bg-1); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
   }
   .item { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); text-align: left; font-size: 12.5px; }
   .item.on { background: var(--accent-bg); color: var(--text); }

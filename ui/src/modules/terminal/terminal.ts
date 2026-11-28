@@ -15,12 +15,23 @@ import { guessSize, loadFit, saveFit, type Fit } from "./size";
 
 export interface TerminalSettings { fontFamily: string; fontSize: number; scrollback: number }
 
-const theme = {
-  background: "#141416", foreground: "#e4e4e7", cursor: "#e4e4e7", selectionBackground: "#3b4261",
-  black: "#1f1f23", red: "#f7768e", green: "#9ece6a", yellow: "#e0af68", blue: "#7aa2f7", magenta: "#bb9af7",
-  cyan: "#7dcfff", white: "#c0caf5", brightBlack: "#565f89", brightRed: "#ff8fa3", brightGreen: "#b9f27c",
+// The ANSI colors stay the same in every UI theme: agents' TUIs pick them
+// and must stay legible. The theme only sets the ground colors.
+const ansi = {
+  red: "#f7768e", green: "#9ece6a", yellow: "#e0af68", blue: "#7aa2f7", magenta: "#bb9af7",
+  cyan: "#7dcfff", white: "#c0caf5", brightRed: "#ff8fa3", brightGreen: "#b9f27c",
   brightYellow: "#ffc777", brightBlue: "#8db4ff", brightMagenta: "#c9a8ff", brightCyan: "#a4e2ff", brightWhite: "#ffffff",
 };
+
+export interface TerminalColors { background: string; foreground: string; cursor: string; selectionBackground: string; black: string; brightBlack: string }
+
+let colors: TerminalColors = {
+  background: "#121215", foreground: "#e4e4e7", cursor: "#e4e4e7", selectionBackground: "#3a3a42", black: "#1f1f23", brightBlack: "#5c5c66",
+};
+
+function theme() {
+  return { ...ansi, ...colors };
+}
 
 function fontFamily(s: TerminalSettings): string {
   return `"${s.fontFamily}", "Cascadia Mono", Consolas, monospace`;
@@ -45,7 +56,7 @@ class Entry {
       scrollback: s.scrollback,
       cursorBlink: true,
       allowProposedApi: true,
-      theme,
+      theme: theme(),
       // ConPTY reflows on its own; telling xterm avoids double-wrapping.
       windowsPty: { backend: "conpty", buildNumber: 22621 },
     });
@@ -165,6 +176,11 @@ export const terminals = {
       if (e.id === visibleId) requestAnimationFrame(() => e.fitNow());
       else e.sizeHidden();
     }
+  },
+  /** Ground colors of the UI theme, also for terminals already open. */
+  setColors(c: TerminalColors) {
+    colors = { ...c };
+    for (const e of entries.values()) e.term.options.theme = theme();
   },
   /** The element a shown terminal fills, used to size hidden ones. */
   setFrame(el: HTMLElement | null) {

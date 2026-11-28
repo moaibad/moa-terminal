@@ -26,12 +26,12 @@
   .md :global(table) { border-collapse: collapse; margin: 6px 0; }
   .md :global(th), .md :global(td) { border: 1px solid var(--border); padding: 3px 8px; }
   .md :global(blockquote) { border-left: 3px solid var(--border-strong); margin: 4px 0; padding-left: 10px; color: var(--text-2); }
-  .md :global(.hljs-keyword), .md :global(.hljs-built_in) { color: #bb9af7; }
-  .md :global(.hljs-string) { color: #9ece6a; }
-  .md :global(.hljs-number), .md :global(.hljs-literal) { color: #ff9e64; }
-  .md :global(.hljs-comment) { color: #565f89; }
-  .md :global(.hljs-title), .md :global(.hljs-function) { color: #7aa2f7; }
-  .md :global(.hljs-attr), .md :global(.hljs-property) { color: #7dcfff; }
-  .md :global(.hljs-addition) { color: #9ece6a; }
-  .md :global(.hljs-deletion) { color: #f7768e; }
+  .md :global(.hljs-keyword), .md :global(.hljs-built_in) { color: var(--hl-keyword); font-weight: 600; }
+  .md :global(.hljs-string) { color: var(--hl-string); }
+  .md :global(.hljs-number), .md :global(.hljs-literal) { color: var(--hl-number); }
+  .md :global(.hljs-comment) { color: var(--hl-comment); font-style: italic; }
+  .md :global(.hljs-title), .md :global(.hljs-function) { color: var(--hl-title); }
+  .md :global(.hljs-attr), .md :global(.hljs-property) { color: var(--hl-attr); }
+  .md :global(.hljs-addition) { color: var(--success); }
+  .md :global(.hljs-deletion) { color: var(--danger); }
 </style>

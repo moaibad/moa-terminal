@@ -1,0 +1,46 @@
+/* Floating: the sidebar and the work area as two soft cards. */
+:root[data-theme="floating"] {
+  --app-bg: #0c0d10;
+  --bg: #17181c;
+  --bg-1: #1c1d22;
+  --bg-2: #222329;
+  --bg-3: #2a2b32;
+  --term-bg: #111216;
+  --border: #25262c;
+  --border-strong: #34353d;
+  --text: #ececf1;
+  --text-2: #acaeb8;
+  --text-3: #8d8f9a;
+  --accent: #dcdce3;
+  --accent-bg: #2a2b32;
+
+  --shell-pad: 8px;
+  --shell-gap: 8px;
+  --panel-radius: 14px;
+  --panel-border: #25262c;
+  --side-border-width: 1px;
+  --work-border-width: 1px;
+  --side-bg: #17181c;
+  --work-bg: #17181c;
+  --panel-blur: none;
+  --panel-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+
+  --tabbar-bg: transparent;
+  --tabbar-pad: 0 0 0 6px;
+  --tab-gap: 4px;
+  --tab-radius: 8px;
+  --tab-margin: 5px 0;
+  --tab-sep: 0;
+  --tab-active-bg: #25262c;
+  --tab-active-shadow: none;
+
+  --pop-bg: #1c1d22;
+  --pop-blur: none;
+  --pop-shadow: 0 12px 36px rgba(0, 0, 0, 0.55);
+
+  --primary-bg: #dcdce3;
+  --primary-fg: #111216;
+  --primary-border: #dcdce3;
+  --input-bg: #111216;
+  --usage-bar: #acaeb8;
+}

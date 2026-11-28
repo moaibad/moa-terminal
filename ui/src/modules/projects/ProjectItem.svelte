@@ -128,7 +128,7 @@
   .newbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 3px; }
   .menu {
     position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; display: flex; flex-direction: column; gap: 2px;
-    padding: 4px; background: var(--bg-1); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    padding: 4px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--pop-shadow);
   }
   .opt { display: flex; padding: 5px 6px; text-align: left; }
   .opt :global(.chip) { font-size: 12px; background: transparent; padding: 0; }

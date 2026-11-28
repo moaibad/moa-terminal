@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
   import Dialog from "../../core/ui/Dialog.svelte";
-  import ProviderChip from "../../core/ui/ProviderChip.svelte";
+  import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import type { Session } from "../../core/types";
   import ViewToggle from "../layout/ViewToggle.svelte";
   import { layout, toggleSidebar } from "../layout/store.svelte";
@@ -32,9 +32,9 @@
   <div class="tabs">
     {#each tabs.sessions as s (s.id)}
       <div class="tab" class:active={s.id === tabs.activeId} class:exited={s.state === "exited"}>
-        <button class="ghost label" onclick={() => activate(s.id)} title={s.name ? `${s.name}\n${s.title}` : s.title}>
+        <button class="ghost label" onclick={() => activate(s.id)} title={`${profileName(s)} · ${s.name ? `${s.name}\n${s.title}` : s.title}`}>
           {#if s.state === "exited"}<Icon name="circle-check" size={13} />{/if}
-          <ProviderChip provider={s.provider} name={profileName(s)} dim={s.state === "exited"} />
+          <ProviderLogo provider={s.provider} size={14} />
           <span class="name">{label(s)}</span>
         </button>
         <button class="ghost x" title="Close" onclick={() => askClose(s)}><Icon name="x" size={12} /></button>
@@ -56,12 +56,13 @@
 {/if}
 
 <style>
-  .bar { display: flex; align-items: center; height: 36px; flex: none; background: var(--bg-1); border-bottom: 1px solid var(--border); }
+  .bar { display: flex; align-items: center; height: 40px; flex: none; background: var(--tabbar-bg); border-bottom: 1px solid var(--border); }
   .side { padding: 4px 8px; margin: 0 4px; color: var(--text-2); }
-  .tabs { flex: 1; display: flex; overflow-x: auto; height: 100%; min-width: 0; }
-  .tab { display: flex; align-items: center; border-right: 1px solid var(--border); max-width: 240px; }
-  .tab.active { background: var(--bg); box-shadow: inset 0 -2px 0 var(--accent); }
-  .label { border: 0; padding: 0 6px 0 12px; height: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); display: flex; gap: 5px; align-items: center; }
+  .tabs { flex: 1; display: flex; gap: var(--tab-gap); overflow-x: auto; height: 100%; min-width: 0; padding: var(--tabbar-pad); }
+  .tab { display: flex; align-items: center; border-right: var(--tab-sep); border-radius: var(--tab-radius); margin: var(--tab-margin); max-width: 240px; }
+  .tab:hover:not(.active) { background: var(--bg-2); }
+  .tab.active { background: var(--tab-active-bg); box-shadow: var(--tab-active-shadow); }
+  .label { border: 0; padding: 0 6px 0 12px; height: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); display: flex; gap: 7px; align-items: center; }
   .active .label { color: var(--text); }
   .exited .label { color: var(--text-3); }
   .name { overflow: hidden; text-overflow: ellipsis; }

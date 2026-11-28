@@ -72,7 +72,7 @@ func main() {
 		Height:           800,
 		MinWidth:         900,
 		MinHeight:        560,
-		BackgroundColour: application.NewRGB(24, 24, 27),
+		BackgroundColour: application.NewRGB(10, 12, 18), // the default (Glass) theme's ground
 		URL:              "/",
 	})
 

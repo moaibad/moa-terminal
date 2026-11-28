@@ -1,0 +1,46 @@
+/* OLED: pure black, white text, the highest contrast. */
+:root[data-theme="oled"] {
+  --app-bg: #000000;
+  --bg: #000000;
+  --bg-1: #0a0a0a;
+  --bg-2: #141414;
+  --bg-3: #1f1f1f;
+  --term-bg: #000000;
+  --border: #1f1f1f;
+  --border-strong: #333333;
+  --text: #fafafa;
+  --text-2: #b5b5b5;
+  --text-3: #949494;
+  --accent: #fafafa;
+  --accent-bg: #1f1f1f;
+
+  --shell-pad: 0px;
+  --shell-gap: 0px;
+  --panel-radius: 0px;
+  --panel-border: #262626;
+  --side-border-width: 0 1px 0 0;
+  --work-border-width: 0;
+  --side-bg: #000000;
+  --work-bg: #000000;
+  --panel-blur: none;
+  --panel-shadow: none;
+
+  --tabbar-bg: #000000;
+  --tabbar-pad: 0;
+  --tab-gap: 0px;
+  --tab-radius: 0px;
+  --tab-margin: 0;
+  --tab-sep: 1px solid #1f1f1f;
+  --tab-active-bg: #0f0f0f;
+  --tab-active-shadow: inset 0 -1px 0 #fafafa;
+
+  --pop-bg: #0a0a0a;
+  --pop-blur: none;
+  --pop-shadow: 0 0 0 1px #262626, 0 12px 32px rgba(0, 0, 0, 0.8);
+
+  --primary-bg: #fafafa;
+  --primary-fg: #000000;
+  --primary-border: #fafafa;
+  --input-bg: #0a0a0a;
+  --usage-bar: #d4d4d4;
+}
