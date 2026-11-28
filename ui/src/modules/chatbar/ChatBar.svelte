@@ -1,13 +1,13 @@
 <script lang="ts">
-  // The one and only input. Normally it sends a message to the agent. While
-  // a structured question is open it sends a custom answer; while a TUI menu
-  // is waiting it types the text as-is followed by Enter.
+  // The chat view's message box. It sends to the agent; while a question
+  // card is open it sends a custom answer. When the agent waits on something
+  // only its terminal shows, typing here could pick a menu's default option,
+  // so it waits until that is answered in the terminal.
   import Icon from "../../core/ui/Icon.svelte";
   import { rpc } from "../../core/rpc";
   import type { Session } from "../../core/types";
-  import { answer, popupKind, prompts, toggleKeys } from "../prompts/store.svelte";
+  import { answer, askKind, prompts } from "../prompts/store.svelte";
   import { profileById } from "../profiles/store.svelte";
-  import { terminals } from "../terminal/terminal";
 
   let { session }: { session: Session } = $props();
 
@@ -19,34 +19,28 @@
 
   const running = $derived(session.state === "running");
   const name = $derived(profileById(session.profileId)?.name ?? session.provider);
-  const kind = $derived(popupKind(session.id));
-  const question = $derived(kind === "structured" ? prompts[session.id]?.structured[0] : undefined);
+  const kind = $derived(askKind(session.id));
+  const question = $derived(kind === "question" ? prompts[session.id]?.structured[0] : undefined);
+  const canType = $derived(running && kind !== "waiting" && !(question && !question.allowText));
   const placeholder = $derived(
     !running
       ? "Session has ended"
-      : question
-        ? question.allowText
-          ? "Pick an option above or type your own answer"
-          : "Pick an option above"
-        : kind === "keys"
-          ? "Type a reply (sent as typed, then Enter)"
+      : kind === "waiting"
+        ? "Answer in the terminal first"
+        : question
+          ? question.allowText
+            ? "Pick an option above or type your own answer"
+            : "Pick an option above"
           : `Message ${name}`,
   );
-  const canType = $derived(running && !(question && !question.allowText));
 
   async function send() {
     const t = text.trim();
     if (!t || !canType) return;
     error = "";
     try {
-      if (question) {
-        await answer(session.id, question, "", t);
-      } else if (kind === "keys") {
-        // A TUI menu or prompt: plain keystrokes, not a pasted message.
-        terminals.ensure(session.id).stream.write(t + "\r");
-      } else {
-        await rpc.call("input.text", { sessionId: session.id, text: t });
-      }
+      if (question) await answer(session.id, question, "", t);
+      else await rpc.call("input.text", { sessionId: session.id, text: t });
       sent.push(t);
       recall = -1;
       text = "";
@@ -86,9 +80,6 @@
   <div class="box" class:waiting={kind !== null}>
     <textarea bind:this={box} bind:value={text} rows="1" {onkeydown} disabled={!canType} {placeholder}></textarea>
     <div class="btns">
-      <button class="ghost" title="Keys (↑ ↓ Enter Esc numbers)" disabled={!running} class:on={kind === "keys"} onclick={() => toggleKeys(session.id)}>
-        <Icon name="keyboard" size={15} />
-      </button>
       <button title="Stop (Esc)" disabled={!running} onclick={stop}><Icon name="stop" size={13} /> Stop</button>
       <button class="primary" title="Send (Enter)" disabled={!canType || !text.trim()} onclick={() => void send()}>
         <Icon name="send" size={14} />
@@ -105,6 +96,5 @@
   textarea:focus { border: 0; }
   .btns { display: flex; gap: 4px; }
   .btns button { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
-  .on { background: var(--bg-3); }
   .err { color: var(--danger); font-size: 12px; max-width: 860px; margin: 0 auto 4px; }
 </style>

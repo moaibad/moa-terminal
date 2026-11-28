@@ -1,0 +1,60 @@
+<script lang="ts">
+  // The agent waiting on the user, shown in the conversation: a
+  // card with the question's options, or — for anything the chat can't read
+  // (TUI menus, trust dialogs) — a pointer to the terminal, where it shows.
+  import Icon from "../../core/ui/Icon.svelte";
+  import { answer, askKind, dismiss, prompts } from "./store.svelte";
+
+  let { sessionId, agentName, onterminal }: { sessionId: string; agentName: string; onterminal: () => void } = $props();
+
+  const kind = $derived(askKind(sessionId));
+  const p = $derived(prompts[sessionId]);
+  const q = $derived(p?.structured[0]);
+</script>
+
+{#if kind === "question" && q}
+  <div class="card">
+    <div class="head">
+      <span class="title">{q.title}</span>
+      <span class="faint">{agentName} {q.kind === "permission" ? "asks for permission" : "is asking"}</span>
+    </div>
+    {#if q.body}<pre class="body mono">{q.body}</pre>{/if}
+    <div class="options" class:row={q.kind === "permission"}>
+      {#each q.options as o, i (o.id)}
+        <button class="opt" onclick={() => void answer(sessionId, q, o.id)}>
+          {#if q.kind !== "permission"}<span class="num">{i + 1}</span>{/if}
+          <span class="label">{o.label}</span>
+          {#if o.hint && q.kind !== "permission"}<span class="faint hint">{o.hint}</span>{/if}
+        </button>
+      {/each}
+    </div>
+    {#if q.allowText}<div class="faint small">Or type your own answer below.</div>{/if}
+    {#if p?.error}<div class="err">{p.error}</div>{/if}
+  </div>
+{:else if kind === "waiting"}
+  <div class="card">
+    <div class="head">
+      <span class="title">{agentName} is waiting for you</span>
+      <button class="ghost x" title="Dismiss" onclick={() => dismiss(sessionId)}><Icon name="x" size={13} /></button>
+    </div>
+    <div class="faint">It asks something its terminal shows.</div>
+    <div><button onclick={onterminal}><Icon name="terminal" size={13} /> Answer in the terminal</button></div>
+  </div>
+{/if}
+
+<style>
+  .card { border: 1px solid var(--border-strong); background: var(--bg-2); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .title { font-weight: 600; }
+  .x { padding: 2px 4px; }
+  .body { margin: 0; background: var(--term-bg); border-radius: var(--radius); padding: 6px 8px; font-size: 12px; white-space: pre-wrap; max-height: 160px; overflow: auto; color: var(--text-2); }
+  .options { display: flex; flex-direction: column; gap: 4px; }
+  .options.row { flex-direction: row; flex-wrap: wrap; }
+  .opt { display: flex; gap: 8px; align-items: baseline; text-align: left; background: var(--bg-1); padding: 6px 10px; }
+  .num { color: var(--text-3); }
+  .label { font-weight: 500; }
+  .hint { margin-left: auto; font-size: 12px; }
+  .small { font-size: 12px; }
+  .err { color: var(--danger); font-size: 12px; }
+  button { display: inline-flex; align-items: center; gap: 6px; }
+</style>

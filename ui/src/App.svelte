@@ -10,7 +10,6 @@
   import SidebarRail from "./modules/layout/SidebarRail.svelte";
   import { layout, toggleSidebar } from "./modules/layout/store.svelte";
   import { config, profileById } from "./modules/profiles/store.svelte";
-  import PromptPopup from "./modules/prompts/PromptPopup.svelte";
   import { watchPrompts } from "./modules/prompts/store.svelte";
   import ExitedNotice from "./modules/tabs/ExitedNotice.svelte";
   import TabBar from "./modules/tabs/TabBar.svelte";
@@ -66,10 +65,11 @@
       {/if}
       {#if session}
         {#if session.state === "exited"}<ExitedNotice {session} />{/if}
-        <ChatView sessionId={session.id} visible={effectiveView === "chat"} />
+        <!-- Chat: conversation + the chat bar. Terminal: the terminal alone,
+             typed into directly. -->
+        <ChatView sessionId={session.id} visible={effectiveView === "chat"} agentName={profileById(session.profileId)?.name ?? session.provider} onterminal={() => setView(session.id, "terminal")} />
         <TerminalView sessionId={session.id} visible={effectiveView === "terminal"} />
-        <PromptPopup sessionId={session.id} agentName={profileById(session.profileId)?.name ?? session.provider} inChat={effectiveView === "chat"} onterminal={() => setView(session.id, "terminal")} />
-        <ChatBar {session} />
+        {#if effectiveView === "chat"}<ChatBar {session} />{/if}
       {:else}
         <div class="empty">
           {#if connection.status === "connecting"}

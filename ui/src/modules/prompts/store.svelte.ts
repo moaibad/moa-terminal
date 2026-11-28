@@ -5,11 +5,12 @@ import { onSessionRemoved, tabs } from "../tabs/store.svelte";
 import { terminals } from "../terminal/terminal";
 import { looksLikePrompt } from "./detect";
 
+// What the agent waits on the user for. The chat view shows it as a card in
+// the conversation; the terminal view needs nothing, the TUI shows it.
 export interface PromptState {
   structured: Prompt[];
   needsInput: boolean; // from hooks (claude Notification)
-  detected: boolean; // from screen detection
-  manual: boolean; // user opened the key strip
+  detected: boolean; // a TUI menu at the bottom of the screen
   dismissedAt: number; // ignore detection until new output after this
   error: string;
 }
@@ -18,16 +19,16 @@ export const prompts = $state<Record<string, PromptState>>({});
 const watched = new Set<string>();
 
 function state(id: string): PromptState {
-  if (!prompts[id]) prompts[id] = { structured: [], needsInput: false, detected: false, manual: false, dismissedAt: 0, error: "" };
+  if (!prompts[id]) prompts[id] = { structured: [], needsInput: false, detected: false, dismissedAt: 0, error: "" };
   return prompts[id];
 }
 
-/** What the strip above the chat bar shows, if anything. */
-export function popupKind(id: string): "structured" | "keys" | null {
+/** "question": a card with options; "waiting": answer in the terminal. */
+export function askKind(id: string): "question" | "waiting" | null {
   const p = prompts[id];
   if (!p) return null;
-  if (p.structured.length) return "structured";
-  if (p.needsInput || p.detected || p.manual) return "keys";
+  if (p.structured.length) return "question";
+  if (p.needsInput || p.detected) return "waiting";
   return null;
 }
 
@@ -43,27 +44,15 @@ function apply(u: PromptsUpdate) {
   p.needsInput = u.needsInput;
 }
 
-function fail(id: string, e: unknown) {
-  state(id).error = e instanceof Error ? e.message : String(e);
-}
-
 export async function answer(id: string, prompt: Prompt, optionId = "", text = "") {
   state(id).error = "";
-  await rpc.call("prompts.answer", { sessionId: id, promptId: prompt.id, optionId, text }).catch((e) => fail(id, e));
-}
-
-export async function sendKeys(id: string, keys: string[]) {
-  await rpc.call("input.keys", { sessionId: id, keys }).catch((e) => fail(id, e));
-}
-
-export function toggleKeys(id: string) {
-  const p = state(id);
-  p.manual = !p.manual;
+  await rpc.call("prompts.answer", { sessionId: id, promptId: prompt.id, optionId, text }).catch((e) => {
+    state(id).error = e instanceof Error ? e.message : String(e);
+  });
 }
 
 export function dismiss(id: string) {
   const p = state(id);
-  p.manual = false;
   p.detected = false;
   p.dismissedAt = Date.now();
   if (p.needsInput) void rpc.call("prompts.dismiss", { id }).catch(() => {});

@@ -36,11 +36,13 @@
 
 **Views & input**
 7. Many tabs, `Ctrl+Tab` / `Ctrl+Shift+Tab`.
-8. **Chat | Terminal per tab** (toggle top right, new tabs open in Chat). Chat shows markdown, code blocks, collapsible tool calls and thinking. Terminal shows only the agent's output.
-9. **One chat bar** in both views: Send, **Stop** (Esc), and a keys button.
-10. **Prompt strip above the chat bar** (never its own text field):
-    - structured — a question with options, a permission request (claude AskUserQuestion via hooks, opencode via its API); a typed answer goes through the chat bar;
-    - keys — `↑ ↓ Enter Esc 1–4` for TUI menus (agy, `/model`, trust dialogs); the menu itself is visible in the terminal.
+8. **Chat | Terminal per tab** (toggle top right, new tabs open in Chat):
+   - **Terminal** is the terminal alone, filling the tab and typed into directly. Menus, approvals and trust dialogs are answered there.
+   - **Chat** is the conversation (markdown, code blocks, collapsible tool calls and thinking) plus the **chat bar**: Send and **Stop** (Esc). The terminal keeps running behind it.
+9. **The agent waiting on the user shows as a card at the end of the conversation** (chat view only):
+   - a question or permission request (claude AskUserQuestion via hooks, opencode via its API): options as buttons; a typed answer goes through the chat bar;
+   - anything only the terminal shows (agy menus, `/model`, trust dialogs): "*Agent* is waiting for you" with **Answer in the terminal**. The chat bar waits until it is answered, so Enter can't pick a menu's default.
+10. Agents without a chat view open on the terminal and hide the toggle.
 11. Collapsible sidebar (`Ctrl+Shift+B`) that becomes a rail of project initials.
 12. Terminal: colors, resize, clickable links, Windows Terminal–style copy/paste.
 13. Closing a running tab asks for confirmation. Exited tabs are marked with **Run again** / **Close**.
@@ -178,7 +180,7 @@ Ingest: `POST /ingest?kind=hook|statusline&session=<moa id>` with header `X-Moa-
 
 ## 9. UI notes
 - An xterm instance is created when a tab is first shown (the daemon replays the screen) and disposed when the tab closes. WebGL only for the visible terminal.
-- Menu detection reads only the **bottom 6 lines** of the screen after output goes quiet, looking for explicit markers (`↑/↓`, "Enter to confirm/select", "Esc to cancel", `(y/n)`, "Do you trust", `❯ 1.`). The agent's own answer text sits above the bottom lines, so it cannot trigger the strip.
+- Menu detection reads only the **bottom 6 lines** of the screen after output goes quiet, looking for explicit markers (`↑/↓`, "Enter to confirm/select", "Esc to cancel", `(y/n)`, "Do you trust", `❯ 1.`). The agent's own answer text sits above the bottom lines, so it cannot trigger the "waiting for you" card.
 - Shortcuts: `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+Shift+B` (sidebar), `Ctrl+Shift+M` (Chat/Terminal), Enter / Shift+Enter in the chat bar, Esc on an empty chat bar = Stop. `Ctrl+W`, `Ctrl+F`, `Ctrl+B` are left to the TUIs.
 
 ## 10. Build & dev
