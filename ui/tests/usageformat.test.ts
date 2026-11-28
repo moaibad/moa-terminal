@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { grouped, left, tightest, untilReset } from "../src/modules/usage/format.ts";
+import { grouped, left, tightest, tightestWindow, untilReset } from "../src/modules/usage/format.ts";
 
 const w = (group: string, name: string, pct: number, kind: "used" | "remaining", disabled = false) =>
   ({ group, name, pct, kind, disabled, resetsAt: "" }) as never;
@@ -15,6 +15,13 @@ test("tightest skips disabled windows", () => {
   assert.equal(tightest([w("a", "Weekly", 25, "remaining"), w("a", "5 hours", 97, "remaining"), w("b", "5 hours", 0, "remaining", true)]), 25);
   assert.equal(tightest([w("b", "5 hours", 0, "remaining", true)]), null);
   assert.equal(tightest([]), null);
+});
+
+test("tightestWindow names the window with the least left", () => {
+  const ws = [w("a", "Weekly", 25, "remaining"), w("a", "5 hours", 90, "used"), w("b", "Off", 0, "remaining", true)];
+  assert.equal(tightestWindow(ws)?.name, "5 hours");
+  assert.equal(tightestWindow([w("b", "Off", 0, "remaining", true)]), null);
+  assert.equal(tightestWindow(null), null);
 });
 
 test("null windows (first poll failed) read as none", () => {

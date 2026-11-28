@@ -26,9 +26,12 @@
 </script>
 
 <div class="bar">
-  <button class="ghost side" title={layout.sidebarCollapsed ? "Show sidebar (Ctrl+Shift+B)" : "Hide sidebar (Ctrl+Shift+B)"} onclick={toggleSidebar}>
-    <Icon name="sidebar" size={15} />
-  </button>
+  <!-- An open sidebar has its own hide button next to the wordmark. -->
+  {#if layout.sidebarCollapsed}
+    <button class="ghost side" title="Show sidebar (Ctrl+Shift+B)" aria-label="Show sidebar" onclick={toggleSidebar}>
+      <Icon name="sidebar" size={15} />
+    </button>
+  {/if}
   <div class="tabs">
     {#each tabs.sessions as s (s.id)}
       <div class="tab" class:active={s.id === tabs.activeId} class:exited={s.state === "exited"}>

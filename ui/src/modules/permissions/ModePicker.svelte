@@ -93,8 +93,8 @@
 
 <style>
   .wrap { position: relative; }
-  .chip { display: flex; align-items: center; gap: 4px; padding: 3px 7px; font-size: 12px; color: var(--text-2); border-radius: 6px; white-space: nowrap; }
-  .chip:hover { color: var(--text); background: var(--bg-2); }
+  .chip { display: flex; align-items: center; gap: 5px; padding: 3px 9px; font-size: 12px; color: var(--text); background: var(--bg-1); border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; }
+  .chip:hover { background: var(--bg-2); border-color: var(--border-strong); }
   .pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40; width: 340px; display: flex; flex-direction: column; gap: 6px;
     padding: 8px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);

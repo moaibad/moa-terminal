@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
   import ProviderChip from "../../core/ui/ProviderChip.svelte";
+  import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import type { Profile, Project } from "../../core/types";
   import { listAllHistory, type ProfileEntry } from "../history/api";
   import HistoryDialog from "../history/HistoryDialog.svelte";
@@ -11,6 +12,9 @@
   let { project, expanded, ontoggle }: { project: Project; expanded: boolean; ontoggle: () => void } = $props();
 
   const profiles = $derived(config.snap?.profiles ?? []);
+  // One logo per provider on the New button, in profile order.
+  const providers = $derived([...new Set(profiles.map((p) => p.provider))]);
+  const openCount = $derived(tabs.sessions.filter((s) => s.projectId === project.id && s.state === "running").length);
   let recent = $state<ProfileEntry[]>([]);
   let loading = $state(false);
   let showAll = $state(false);
@@ -78,6 +82,7 @@
     <Icon name={expanded ? "chevron-down" : "chevron-right"} size={14} />
     <span class="label" class:missing={project.missing} class:scratch={project.scratch}>{project.name}</span>
     {#if project.missing}<span class="warn" title="Folder not found"><Icon name="alert" size={13} /></span>{/if}
+    {#if openCount}<span class="count">{openCount} open</span>{/if}
   </button>
   {#if expanded}
     <div class="body">
@@ -86,7 +91,9 @@
       {:else}
         <div class="new" bind:this={menuRoot}>
           <button class="newbtn" onclick={() => (picking = !picking)} disabled={!profiles.length || tabs.busyCreate} aria-expanded={picking}>
-            <Icon name="plus" size={13} /> New <Icon name="chevron-down" size={12} />
+            <Icon name="plus" size={13} /> New
+            <span class="logos">{#each providers as pv (pv)}<ProviderLogo provider={pv} size={12} />{/each}</span>
+            <Icon name="chevron-down" size={12} />
           </button>
           {#if picking}
             <div class="menu" role="menu">
@@ -123,9 +130,11 @@
   .missing { color: var(--text-3); }
   .scratch { font-style: italic; color: var(--text-2); }
   .warn { color: var(--warning); }
+  .count { flex: none; font-size: 11px; color: var(--text-3); }
   .body { padding: 0 8px 8px; display: flex; flex-direction: column; gap: 2px; }
   .new { position: relative; margin: 2px 0 6px; }
-  .newbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 3px; }
+  .newbtn { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px; background: var(--bg-2); }
+  .logos { display: inline-flex; gap: 4px; color: var(--text-2); }
   .menu {
     position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; display: flex; flex-direction: column; gap: 2px;
     padding: 4px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: var(--radius); box-shadow: var(--pop-shadow);

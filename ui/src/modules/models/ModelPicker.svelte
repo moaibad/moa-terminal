@@ -3,6 +3,7 @@
   // the tab with --model (see restart.ts). The effort has its own chip; a
   // new model keeps the tab's effort only if it takes it.
   import Icon from "../../core/ui/Icon.svelte";
+  import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import type { Session } from "../../core/types";
   import { canonical, effortForModel } from "./efforts";
   import { applyPick, restartNote, restartState } from "./restart";
@@ -53,7 +54,7 @@
 
 <div class="wrap" bind:this={root}>
   <button class="ghost chip" onclick={toggle} title="Model" aria-expanded={open}>
-    {label} <Icon name="chevron-down" size={11} />
+    <ProviderLogo provider={session.provider} size={12} />{label} <Icon name="chevron-down" size={11} />
   </button>
   {#if open}
     <div class="pop">
@@ -89,8 +90,8 @@
 
 <style>
   .wrap { position: relative; }
-  .chip { display: flex; align-items: center; gap: 4px; padding: 3px 7px; font-size: 12px; color: var(--text-2); border-radius: 6px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
-  .chip:hover { color: var(--text); background: var(--bg-2); }
+  .chip { display: flex; align-items: center; gap: 5px; padding: 3px 9px; font-size: 12px; color: var(--text); background: var(--bg-1); border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  .chip:hover { background: var(--bg-2); border-color: var(--border-strong); }
   .pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40; width: 340px; display: flex; flex-direction: column; gap: 6px;
     padding: 8px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);

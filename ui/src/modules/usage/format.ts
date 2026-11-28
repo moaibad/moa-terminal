@@ -31,6 +31,16 @@ export function grouped(ws: UsageWindow[] | null | undefined): [string, UsageWin
 
 /** The tightest limit: the smallest percent left of the enabled windows. */
 export function tightest(ws: UsageWindow[] | null | undefined): number | null {
-  const vals = (ws ?? []).filter((w) => !w.disabled).map(left);
-  return vals.length ? Math.min(...vals) : null;
+  const w = tightestWindow(ws);
+  return w ? left(w) : null;
+}
+
+/** The enabled window with the least left (the first one on a tie). */
+export function tightestWindow(ws: UsageWindow[] | null | undefined): UsageWindow | null {
+  let best: UsageWindow | null = null;
+  for (const w of ws ?? []) {
+    if (w.disabled) continue;
+    if (!best || left(w) < left(best)) best = w;
+  }
+  return best;
 }
