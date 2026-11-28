@@ -134,6 +134,9 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	if err := validateCreate(&req); err != nil {
 		return proto.SessionCreateReply{}, err
 	}
+	if err := providers.CheckPermission(prov, req.Permission, profile.SkipPermissions); err != nil {
+		return proto.SessionCreateReply{}, err
+	}
 
 	id := newID()
 	stateDir := m.cfg.Paths().SessionState(id)

@@ -44,7 +44,7 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 		},
 	}
 	reg := registry.New(deps)
-	cfg = config.NewService(paths, func() func(string) string { return launcher.UserEnv().Get }, reg.Capabilities)
+	cfg = config.NewService(paths, func() func(string) string { return launcher.UserEnv().Get }, reg.Capabilities).WithPermissions(reg.Permissions)
 	sess := sessions.NewManager(cfg, reg, launcher.UserEnv, log)
 
 	return wiring{

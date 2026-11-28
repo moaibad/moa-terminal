@@ -50,9 +50,11 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		agentID = newUUID()
 		args = append(args, "--session-id", agentID)
 	}
-	if req.Profile.SkipPermissions {
-		args = append(args, "--dangerously-skip-permissions")
+	perm, err := permissionArgs(req)
+	if err != nil {
+		return providers.LaunchSpec{}, err
 	}
+	args = append(args, perm...)
 
 	cfgDir := p.deps.Paths.ProviderConfig("claude")
 	settings, err := writeSettings(filepath.Join(cfgDir, "settings.json"), req.StateDir, p.deps.DaemonExe)

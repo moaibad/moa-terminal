@@ -46,6 +46,14 @@ func (r *Registry) Capabilities(id string) (proto.ProfileCapabilities, bool) {
 	return providers.Capabilities(p), true
 }
 
+// Permissions are the permission modes a provider offers (nil: none).
+func (r *Registry) Permissions(id string) []proto.PermissionOption {
+	if pl, ok := r.byID[id].(providers.PermissionLister); ok {
+		return pl.Permissions()
+	}
+	return nil
+}
+
 func (r *Registry) IDs() []string {
 	ids := make([]string, 0, len(r.byID))
 	for id := range r.byID {

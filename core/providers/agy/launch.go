@@ -88,9 +88,11 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 			p.mu.Unlock()
 		}
 	}
-	if req.Profile.SkipPermissions {
-		args = append(args, "--dangerously-skip-permissions")
+	perm, err := permissionArgs(req)
+	if err != nil {
+		return providers.LaunchSpec{}, err
 	}
+	args = append(args, perm...)
 	if f := filepath.Join(p.deps.Paths.ProviderConfig("agy"), "settings.json"); fileExists(f) {
 		args = append(args, "--settings", f)
 	}

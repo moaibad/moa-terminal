@@ -2,6 +2,7 @@ import { rpc } from "../../core/rpc";
 import type { Session, SessionCreateReply, SessionMode } from "../../core/types";
 import { onConnected } from "../connection/store.svelte";
 import { choiceFor, type Choice } from "../models/store.svelte";
+import { usable } from "../permissions/options";
 import { config, profileById } from "../profiles/store.svelte";
 
 export type View = "chat" | "terminal";
@@ -107,13 +108,17 @@ export function cycleTab(dir: 1 | -1) {
   tabs.activeId = tabs.sessions[(i + dir + n) % n].id;
 }
 
-/** Opens a tab with the model/effort last picked for the profile. */
+/** Opens a tab with the model/effort/permission mode last picked for the
+ *  profile. A mode the profile can no longer launch with falls back to its
+ *  default rather than failing. */
 export async function openSession(projectId: string, profileId: string, mode: SessionMode, resumeId = "", choice?: Choice) {
   tabs.error = "";
   tabs.busyCreate = true;
   try {
-    const { model, effort } = choice ?? choiceFor(profileId);
-    const r = await rpc.call<SessionCreateReply>("session.create", { projectId, profileId, mode, resumeId, model, effort });
+    const c = choice ?? choiceFor(profileId);
+    const { model, effort } = c;
+    const permission = usable(profileById(profileId), c.permission ?? "");
+    const r = await rpc.call<SessionCreateReply>("session.create", { projectId, profileId, mode, resumeId, model, effort, permission });
     upsert(r.session);
     tabs.activeId = r.session.id;
     return r.session;
@@ -132,16 +137,18 @@ function placeAt(id: string, at: number) {
   if (want >= 0 && i >= 0 && i !== want) tabs.sessions.splice(want, 0, ...tabs.sessions.splice(i, 1));
 }
 
-/** The model/effort a tab was launched with. */
+/** The model/effort/permission mode a tab was launched with. */
 function ownChoice(s: Session): Choice {
-  return { model: s.model ?? "", effort: s.effort ?? "" };
+  return { model: s.model ?? "", effort: s.effort ?? "", permission: s.permission ?? "" };
 }
 
-/** Restarts a tab with another model/effort, in the same place: a new
- *  session while there is no conversation yet, otherwise the same
- *  conversation resumed. */
-export async function relaunch(s: Session, choice: Choice, resume: boolean) {
+/** Restarts a tab with another model/effort/permission mode, in the same
+ *  place: a new session while there is no conversation yet, otherwise the
+ *  same conversation resumed. What `picked` leaves out (a model pick has no
+ *  permission) stays as the tab had it. */
+export async function relaunch(s: Session, picked: Choice, resume: boolean) {
   if (resume && !s.agentSessionId) return;
+  const choice: Choice = { ...picked, permission: picked.permission ?? s.permission ?? "" };
   const at = tabs.sessions.findIndex((x) => x.id === s.id);
   const view = viewOf(s.id);
   let next: Session | undefined;
@@ -156,7 +163,7 @@ export async function relaunch(s: Session, choice: Choice, resume: boolean) {
       const why = tabs.error;
       next = await openSession(s.projectId, s.profileId, "resume", s.agentSessionId, ownChoice(s));
       tabs.error = next
-        ? `Could not restart with the new model (${why}). The conversation was reopened as it was.`
+        ? `Could not restart with the new settings (${why}). The conversation was reopened as it was.`
         : `Could not restart the conversation (${why}). Resume it from the project's history.`;
     }
   } else {
@@ -180,7 +187,7 @@ export async function closeSession(id: string): Promise<boolean> {
   }
 }
 
-/** Restarts an exited tab in its place, with the model/effort it ran with:
+/** Restarts an exited tab in its place, with the options it ran with:
  *  resumes its conversation when we know it. */
 export async function rerun(s: Session) {
   const at = tabs.sessions.findIndex((x) => x.id === s.id);

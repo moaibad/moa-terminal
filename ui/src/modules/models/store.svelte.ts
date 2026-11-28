@@ -2,8 +2,9 @@ import { rpc } from "../../core/rpc";
 import type { ModelsReply } from "../../core/types";
 import { canonical, effortForModel } from "./efforts";
 
-/** The model/effort picked for a profile; "" means the agent's default. */
-export interface Choice { model: string; effort: string }
+/** The model/effort/permission mode picked for a profile; "" means the
+ *  default. `permission` is optional so a pick of only a model keeps it. */
+export interface Choice { model: string; effort: string; permission?: string }
 
 interface ListState {
   models: ModelsReply["models"]; efforts: string[]; resumeKeepsModel: boolean; perModelEfforts: boolean;
@@ -25,12 +26,14 @@ function load(): Record<string, Choice> {
   }
 }
 
-export function choiceFor(profileId: string): Choice {
-  return models.choices[profileId] ?? { model: "", effort: "" };
+export function choiceFor(profileId: string): Required<Choice> {
+  const c = models.choices[profileId];
+  return { model: c?.model ?? "", effort: c?.effort ?? "", permission: c?.permission ?? "" };
 }
 
-export function remember(profileId: string, c: Choice) {
-  models.choices[profileId] = c;
+/** Remembers a pick; what `c` leaves out keeps its remembered value. */
+export function remember(profileId: string, c: Partial<Choice>) {
+  models.choices[profileId] = { ...choiceFor(profileId), ...c };
   localStorage.setItem(KEY, JSON.stringify(models.choices));
 }
 

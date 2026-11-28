@@ -64,6 +64,11 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if req.Model != "" && req.Mode != proto.ModeContinue {
 		args = append(args, "--model", req.Model)
 	}
+	perm, allow, err := permissionArgs(req)
+	if err != nil {
+		return providers.LaunchSpec{}, err
+	}
+	args = append(args, perm...)
 	// The TUI has no effort flag (--variant exists only for `opencode run`).
 	args = append(args, req.Profile.Args...)
 
@@ -74,7 +79,7 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	for k, v := range req.Profile.Env {
 		env.Set(k, v)
 	}
-	if req.Profile.SkipPermissions {
+	if allow {
 		merged, err := withAllowAll(env.Get("OPENCODE_CONFIG_CONTENT"))
 		if err != nil {
 			return providers.LaunchSpec{}, err
