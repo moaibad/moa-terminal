@@ -44,12 +44,24 @@ export class Rpc {
     return () => this.closeHandlers.delete(h);
   }
 
-  call<T = any>(type: string, data?: unknown): Promise<T> {
+  /** Sends a request. With timeoutMs, gives up (rejects) if no reply came
+   *  by then, so a caller is never left waiting forever. */
+  call<T = any>(type: string, data?: unknown, timeoutMs = 0): Promise<T> {
     const ws = this.ws;
     if (!ws || ws.readyState !== WebSocket.OPEN) return Promise.reject(new Error("daemon is not connected"));
     const id = String(++this.nextId);
     return new Promise<T>((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const done = <V>(f: (v: V) => void) => (v: V) => {
+        if (timer) clearTimeout(timer);
+        f(v);
+      };
+      this.pending.set(id, { resolve: done(resolve), reject: done(reject) });
+      if (timeoutMs > 0) {
+        timer = setTimeout(() => {
+          if (this.pending.delete(id)) reject(new Error(`no answer from the daemon (${type})`));
+        }, timeoutMs);
+      }
       ws.send(JSON.stringify({ id, type, data }));
     });
   }

@@ -109,7 +109,9 @@
         giveBack(t, files);
         return;
       }
-      await rpc.call("input.text", { sessionId: session.id, text: attach ? attach.compose(t, files) : t });
+      // The daemon gives up after ~20 s at most (waiting for an earlier
+      // message, then typing); never wait longer than that here.
+      await rpc.call("input.text", { sessionId: session.id, text: attach ? attach.compose(t, files) : t }, 25_000);
     } catch (e) {
       dropPending(session.id, echo);
       error = e instanceof Error ? e.message : String(e);
