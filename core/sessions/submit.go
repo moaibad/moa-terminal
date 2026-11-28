@@ -25,6 +25,7 @@ var (
 	errInputBusy      = errors.New("the previous message is still being typed into the agent; try again in a moment")
 	errInputStuck     = errors.New("the agent isn't taking input right now; your message is back in the box")
 	errDialogOnScreen = errors.New("a menu or dialog is open in the agent's terminal: answer it there first (Enter would pick its default)")
+	errNoInputBox     = errors.New("the agent's input box isn't on its screen (a panel or menu is open, or it is still starting): close it in the terminal with Esc, then send again")
 )
 
 // writeThenSubmit types a message and presses Enter separately, once the

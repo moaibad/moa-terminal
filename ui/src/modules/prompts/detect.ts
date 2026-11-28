@@ -12,6 +12,11 @@ const markers: RegExp[] = [
   // Any "Enter to <verb>": claude's /model menu says "Enter to save".
   /\b(enter|return)\s+to\s+[a-z]+/i,
   /\benter\s+confirm/i, // agy: "↑/↓ Navigate · enter Confirm"
+  // Panels: claude's /usage, /status, /help ("←/→ to switch · Esc to close"),
+  // /config ("↓ to navigate · ↑ to switch tabs · Esc to go back").
+  /\besc\s+to\s+(close|go\s+back)\b/i,
+  /←\s*\/\s*→\s+to\s+[a-z]+/i,
+  /[↑↓]\s+to\s+(navigate|switch)\b/,
   /\(y\/n\)|\[y\/n\]/i,
   /trust this folder/i,
   /do you (trust|want to proceed|want to make this edit)/i,

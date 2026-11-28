@@ -130,3 +130,27 @@ func TestClaudeModelMenuIsADialog(t *testing.T) {
 		t.Fatal("claude's idle prompt read as a menu")
 	}
 }
+
+// Footers of claude 2.1.332's panels, as the daemon's screen read them.
+func TestClaudePanelsAreDialogs(t *testing.T) {
+	for _, footer := range []string{
+		"  ←/→ to switch · f to fix 1 of 4 · d to show day · w to show week · Esc to close", // /usage
+		"  ←/→ to switch · Esc to close",                                                    // /status, /help
+		"  ↓ to navigate · ↑ to switch tabs · Esc to go back",                               // /config
+		"  ↓ to navigate · ←/→ to switch · / to search · Esc to close",                      // /permissions
+		"  Ctrl+A to show all projects · Ctrl+B to only show current branch · Esc to close", // /resume
+		"  ←/→ to adjust · s to use this session only · Enter to save · Esc to cancel",      // /effort
+	} {
+		if !DialogOnScreen([]string{"  some panel text", footer}) {
+			t.Errorf("not seen as a panel: %q", footer)
+		}
+	}
+	idle := []string{"❯ ", "  Opus 5.5 · context 7% · 5h 61%", "  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents"}
+	if DialogOnScreen(idle) {
+		t.Error("claude's idle footer read as a panel")
+	}
+	busyAgy := []string{">", "esc to cancel                    auto · Gemini 4 Hydrogen · high"}
+	if DialogOnScreen(busyAgy) {
+		t.Error("agy's busy footer read as a panel")
+	}
+}

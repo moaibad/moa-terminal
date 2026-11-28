@@ -39,3 +39,14 @@ test("claude's /model menu (Enter to save) is a prompt", () => {
   assert.equal(looksLikePrompt(menu), true);
   assert.equal(looksLikePrompt(["❯ Try \"write a test\"", "  Opus 5.5 · 5h 48%", "  ⏵⏵ auto mode on (shift+tab to cycle)"]), false);
 });
+
+test("claude's panels (/usage, /status, /config) are prompts", () => {
+  for (const footer of [
+    "  ←/→ to switch · f to fix 1 of 4 · d to show day · w to show week · Esc to close",
+    "  ←/→ to switch · Esc to close",
+    "  ↓ to navigate · ↑ to switch tabs · Esc to go back",
+  ]) {
+    assert.equal(looksLikePrompt(["  Usage by model:", footer]), true, footer);
+  }
+  assert.equal(looksLikePrompt(["❯ ", "  Opus 5.5 · context 7%", "  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents"]), false);
+});

@@ -3,7 +3,7 @@
   // the question's options, or — for anything the chat can't read — a
   // pointer to the terminal, where it shows.
   import Icon from "../../core/ui/Icon.svelte";
-  import { answer, askKind, dismiss, pickMenu, prompts } from "./store.svelte";
+  import { answer, askKind, dismiss, pickMenu, pressEsc, prompts } from "./store.svelte";
 
   let { sessionId, agentName, onterminal }: { sessionId: string; agentName: string; onterminal: () => void } = $props();
 
@@ -47,7 +47,10 @@
     </div>
     <div class="foot">
       <span class="faint small">Read from {agentName}'s screen.</span>
-      <button class="ghost link" onclick={onterminal}><Icon name="terminal" size={12} /> Answer in the terminal</button>
+      <span class="acts">
+        <button class="ghost link" title="Press Esc in the terminal: cancels this menu" disabled={p.busy} onclick={() => void pressEsc(sessionId)}>Esc</button>
+        <button class="ghost link" onclick={onterminal}><Icon name="terminal" size={12} /> Answer in the terminal</button>
+      </span>
     </div>
     {#if p.error}<div class="err">{p.error}</div>{/if}
   </div>
@@ -57,8 +60,12 @@
       <span class="title">{agentName} is waiting for you</span>
       <button class="ghost x" title="Dismiss" onclick={() => dismiss(sessionId)}><Icon name="x" size={13} /></button>
     </div>
-    <div class="faint">It asks something its terminal shows.</div>
-    <div><button onclick={onterminal}><Icon name="terminal" size={13} /> Answer in the terminal</button></div>
+    <div class="faint">Its terminal shows a prompt or a panel (such as /usage) that the chat can't read.</div>
+    <div class="acts">
+      <button onclick={onterminal}><Icon name="terminal" size={13} /> Answer in the terminal</button>
+      <button title="Press Esc in the terminal: closes a panel or cancels a menu" onclick={() => void pressEsc(sessionId)}>Close with Esc</button>
+    </div>
+    {#if p?.error}<div class="err">{p.error}</div>{/if}
   </div>
 {/if}
 
@@ -76,6 +83,7 @@
   .hint { margin-left: auto; font-size: 12px; }
   .small { font-size: 12px; }
   .opt.current { border-color: var(--accent); }
+  .acts { display: flex; gap: 6px; align-items: center; }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .link { font-size: 12px; color: var(--text-2); padding: 2px 4px; }
   .err { color: var(--danger); font-size: 12px; }

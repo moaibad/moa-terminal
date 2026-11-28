@@ -106,6 +106,18 @@ export async function pickMenu(id: string, index: number) {
 /** Hides the card only. The menu is still on screen, so the chat bar keeps
  *  waiting (see inputBlock); the card comes back if a different prompt
  *  shows up. */
+/** Presses Esc in the tab's terminal, on the user's click only: it closes a
+ *  panel (claude's /usage, /status) or cancels a menu. */
+export async function pressEsc(id: string) {
+  const p = state(id);
+  p.error = "";
+  try {
+    await rpc.call("input.keys", { sessionId: id, keys: ["esc"] });
+  } catch (e) {
+    p.error = e instanceof Error ? e.message : String(e);
+  }
+}
+
 export function dismiss(id: string) {
   const p = state(id);
   if (p.detected) p.dismissed = p.sig;

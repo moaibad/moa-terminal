@@ -113,6 +113,9 @@ type OpenSession struct {
 	// output still holds dialogs that were answered and footers that were
 	// redrawn.
 	Screen func() ([]string, bool)
+	// InputBox reports whether those screen lines show the agent's input
+	// box (nil: the provider can't tell). See InputBoxReader.
+	InputBox func(lines []string) bool
 }
 
 // TypingBlocked says why typing a command into the tab now is unsafe, or nil.
@@ -126,7 +129,7 @@ func (o *OpenSession) TypingBlocked() error {
 	}
 	if o.Screen != nil {
 		if lines, ok := o.Screen(); ok {
-			if DialogOnScreen(lines) {
+			if DialogOnScreen(lines) || o.InputBox != nil && !o.InputBox(lines) {
 				return ErrDialogOpen
 			}
 			return nil
@@ -227,6 +230,23 @@ type TurnReporter interface {
 // PermissionLister offers the permission modes a session can start in.
 type PermissionLister interface {
 	Permissions() []proto.PermissionOption
+}
+
+// InputBoxReader knows what the agent's own input box looks like on its
+// screen. When the box isn't there, something else has the keyboard (a
+// panel such as claude's /usage, a menu) and typed text would go into it.
+// Footer markers miss a panel taller than the terminal: its footer is off
+// the screen, while the box is still missing.
+type InputBoxReader interface {
+	InputBoxShown(lines []string) bool
+}
+
+// InputBoxCheck returns p's input box check, or nil when it has none.
+func InputBoxCheck(p Provider) func([]string) bool {
+	if r, ok := p.(InputBoxReader); ok {
+		return r.InputBoxShown
+	}
+	return nil
 }
 
 // CommandLister lists the slash commands a session's agent offers.

@@ -13,7 +13,7 @@
   import EffortPicker from "../models/EffortPicker.svelte";
   import ModelPicker from "../models/ModelPicker.svelte";
   import ModePicker from "../permissions/ModePicker.svelte";
-  import { answer, askKind, inputBlock, prompts, screenBlocks } from "../prompts/store.svelte";
+  import { answer, askKind, inputBlock, pressEsc, prompts, screenBlocks } from "../prompts/store.svelte";
   import { profileById } from "../profiles/store.svelte";
   import { draftFor } from "./drafts";
   import { handedBack, takeHandedBack } from "./handback.svelte";
@@ -26,6 +26,16 @@
   const draft = draftFor(session.id);
   let text = $state(draft.text);
   let error = $state("");
+  // The daemon refused because something else has the terminal's keyboard
+  // (a panel like /usage, whose footer may be off the screen so no card
+  // shows): offer to close it from here.
+  const escHelps = $derived(/input box isn't on its screen|menu or dialog is open/.test(error));
+
+  async function closeWithEsc() {
+    await pressEsc(session.id);
+    error = "";
+    box?.focus();
+  }
   let recall = -1;
   let box = $state<HTMLTextAreaElement>();
   let menu = $state<ComposerMenu>();
@@ -163,7 +173,12 @@
 </script>
 
 <div class="bar">
-  {#if error}<div class="err">{error}</div>{/if}
+  {#if error}
+    <div class="err">
+      {error}
+      {#if escHelps}<button class="ghost esc" title="Press Esc in the terminal: closes a panel or cancels a menu" onclick={closeWithEsc}>Press Esc</button>{/if}
+    </div>
+  {/if}
   <div class="box" class:waiting={kind !== null || block !== null}>
     <ComposerMenu bind:this={menu} {session} bind:text {box} />
     <textarea
@@ -205,4 +220,5 @@
   .btns { display: flex; gap: 4px; margin-left: auto; }
   .btns button { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
   .err { color: var(--danger); font-size: 12px; max-width: 860px; margin: 0 auto 4px; }
+  .err .esc { font-size: 12px; padding: 1px 8px; margin-left: 6px; color: var(--text); }
 </style>

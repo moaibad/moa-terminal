@@ -57,8 +57,13 @@ func (m *Manager) Register(r *rpc.Router) {
 		// once was). The window checks too; this check reads the screen as
 		// the daemon's own emulator draws it, so a client that skipped or
 		// raced its check can't do it either.
-		if lines, ok := s.Screen(12); ok && providers.DialogOnScreen(lines) {
-			return nil, errDialogOnScreen
+		if lines, ok := s.Screen(12); ok {
+			if providers.DialogOnScreen(lines) {
+				return nil, errDialogOnScreen
+			}
+			if box := providers.InputBoxCheck(s.provider); box != nil && !box(lines) {
+				return nil, errNoInputBox
+			}
 		}
 		return nil, writeThenSubmit(ctx, s, s.provider.EncodeText(req.Text), m.log)
 	})

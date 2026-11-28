@@ -27,6 +27,12 @@ var dialogMarkers = []*regexp.Regexp{
 	// which a confirm/select/continue list missed (text got typed into it).
 	regexp.MustCompile(`(?i)\b(enter|return)\s+to\s+[a-z]+`),
 	regexp.MustCompile(`(?i)\benter\s+confirm`),
+	// Panels: claude's /usage, /status, /help ("←/→ to switch · Esc to
+	// close"), /config ("↓ to navigate · ↑ to switch tabs · Esc to go
+	// back"). A bare "esc to cancel" stays out (agy's busy footer).
+	regexp.MustCompile(`(?i)\besc\s+to\s+(close|go\s+back)\b`),
+	regexp.MustCompile(`←\s*/\s*→\s+to\s+[a-zA-Z]+`),
+	regexp.MustCompile(`[↑↓]\s+to\s+(navigate|switch)\b`),
 	regexp.MustCompile(`(?i)\(y/n\)|\[y/n\]`),
 	regexp.MustCompile(`(?i)do you (trust|want to proceed|want to make this edit)`),
 	regexp.MustCompile(`(?i)trust this folder`),
