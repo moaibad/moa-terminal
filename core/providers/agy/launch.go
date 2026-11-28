@@ -94,10 +94,15 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if f := filepath.Join(p.deps.Paths.ProviderConfig("agy"), "settings.json"); fileExists(f) {
 		args = append(args, "--settings", f)
 	}
-	if req.Model != "" {
-		args = append(args, "--model", req.Model)
+	model, passEffort, err := p.launchModel(ctx, req.Model, req.Effort)
+	if err != nil {
+		p.Forget(req.MoaSessionID)
+		return providers.LaunchSpec{}, err
 	}
-	if req.Effort != "" {
+	if model != "" {
+		args = append(args, "--model", model)
+	}
+	if passEffort {
 		args = append(args, "--effort", req.Effort)
 	}
 	args = append(args, req.Profile.Args...)

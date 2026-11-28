@@ -1,47 +1,27 @@
 <script lang="ts">
-  // The model chip in the chat bar. Picks are drafted, then Apply restarts
-  // the tab with --model/--effort: a fresh session while there is no
-  // conversation yet, otherwise the same conversation resumed. The pick is
-  // also remembered for the profile's next sessions.
+  // The model chip in the chat bar. A pick is drafted, then Apply restarts
+  // the tab with --model (see restart.ts). The effort has its own chip; a
+  // new model keeps the tab's effort only if it takes it.
   import Icon from "../../core/ui/Icon.svelte";
   import type { Session } from "../../core/types";
-  import { chats } from "../chat/store.svelte";
-  import { relaunch } from "../tabs/store.svelte";
-  import { loadModels, modelLabel, models, remember } from "./store.svelte";
+  import { canonical, effortForModel } from "./efforts";
+  import { applyPick, restartNote, restartState } from "./restart";
+  import { loadModels, modelLabel, models } from "./store.svelte";
 
   let { session }: { session: Session } = $props();
 
   let open = $state(false);
   let query = $state("");
-  let draft = $state({ model: "", effort: "" });
+  let draft = $state("");
   let root = $state<HTMLDivElement>();
   let search = $state<HTMLInputElement>();
 
   const list = $derived(models.lists[session.profileId]);
-  const chat = $derived(chats[session.id]);
-  // A resumed or continued tab has a conversation even before its
-  // transcript loads; treating it as empty would open a NEW session and
-  // close the resumed one. A failed transcript also counts as started.
-  const started = $derived(session.mode !== "new" || (chat?.messages.length ?? 0) > 0 || !!chat?.error);
-  // A new tab with a transcript not loaded yet may still have a conversation
-  // (e.g. after the window reopened), so wait rather than guess.
-  const unknown = $derived(!started && !chat?.ready);
-  const busy = $derived(chat?.busy ?? false);
-  const blocked = $derived(
-    session.state !== "running"
-      ? "The session has ended."
-      : unknown
-        ? "Loading the conversation. Try again in a moment."
-      : busy
-        ? "The agent is working. Pick again once it is done."
-        : started && list?.resumeKeepsModel
-          ? "This agent keeps a conversation's model on restart. Switch it with /models in the terminal."
-          : started && !session.agentSessionId
-            ? "This conversation can't be resumed yet. Try again in a moment."
-            : "",
-  );
-  const changed = $derived(draft.model !== (session.model ?? "") || draft.effort !== (session.effort ?? ""));
-  const label = $derived(modelLabel(session.profileId, session.model ?? "", session.effort ?? "", session.modelName));
+  const restart = $derived(restartState(session));
+  // An older pick may name a model's variant; the list names the model.
+  const current = $derived(canonical(list, session.model ?? "", session.effort ?? ""));
+  const changed = $derived(draft !== current.model);
+  const label = $derived(modelLabel(session.profileId, session.model ?? "", session.modelName));
   const shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
     const ms = list?.models ?? [];
@@ -52,18 +32,16 @@
     open = !open;
     if (open) {
       query = "";
-      draft = { model: session.model ?? "", effort: session.effort ?? "" };
+      draft = current.model;
       loadModels(session.profileId);
       queueMicrotask(() => search?.focus());
     }
   }
 
   function apply() {
-    if (!changed || blocked) return;
-    const c = { ...draft };
-    remember(session.profileId, c);
+    if (!changed || restart.blocked) return;
     open = false;
-    void relaunch(session, c, started);
+    applyPick(session, restart.started, draft, effortForModel(list, draft, current.effort));
   }
 
   function onwindowclick(e: MouseEvent) {
@@ -74,7 +52,7 @@
 <svelte:window onclick={onwindowclick} onkeydown={(e) => e.key === "Escape" && open && (open = false)} />
 
 <div class="wrap" bind:this={root}>
-  <button class="ghost chip" onclick={toggle} title="Model and effort" aria-expanded={open}>
+  <button class="ghost chip" onclick={toggle} title="Model" aria-expanded={open}>
     {label} <Icon name="chevron-down" size={11} />
   </button>
   {#if open}
@@ -84,12 +62,12 @@
       {/if}
       <div class="list">
         {#if !query}
-          <button class="ghost opt" class:on={draft.model === ""} onclick={() => (draft.model = "")}>
+          <button class="ghost opt" class:on={draft === ""} onclick={() => (draft = "")}>
             <span>Default</span><span class="faint">the agent's own setting</span>
           </button>
         {/if}
         {#each shown as m (m.id)}
-          <button class="ghost opt" class:on={draft.model === m.id} onclick={() => (draft.model = m.id)} title={m.id}>
+          <button class="ghost opt" class:on={draft === m.id} onclick={() => (draft = m.id)} title={m.id}>
             <span>{m.name}</span>{#if m.name !== m.id}<span class="faint id">{m.id}</span>{/if}
           </button>
         {/each}
@@ -101,20 +79,9 @@
           <div class="faint note">No model matches.</div>
         {/if}
       </div>
-      {#if list?.efforts.length}
-        <div class="efforts">
-          <span class="faint">Effort</span>
-          <button class="ghost eff" class:on={draft.effort === ""} onclick={() => (draft.effort = "")}>default</button>
-          {#each list.efforts as e (e)}
-            <button class="ghost eff" class:on={draft.effort === e} onclick={() => (draft.effort = e)}>{e}</button>
-          {/each}
-        </div>
-      {/if}
       <div class="foot">
-        <span class="faint">
-          {blocked || (started ? "Restarts this tab and resumes this conversation." : "Restarts this tab (no conversation yet).")}
-        </span>
-        <button class="primary" disabled={!changed || !!blocked} onclick={apply}>Apply</button>
+        <span class="faint">{restartNote(restart)}</span>
+        <button class="primary" disabled={!changed || !!restart.blocked} onclick={apply}>Apply</button>
       </div>
     </div>
   {/if}
@@ -133,10 +100,6 @@
   .opt { display: flex; justify-content: space-between; gap: 10px; text-align: left; padding: 5px 8px; font-size: 12.5px; }
   .opt.on { background: var(--accent-bg); color: var(--text); }
   .id { font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .efforts { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; border-top: 1px solid var(--border); padding-top: 6px; font-size: 12px; }
-  .efforts .faint { margin-right: 4px; }
-  .eff { padding: 2px 7px; font-size: 12px; }
-  .eff.on { background: var(--accent-bg); color: var(--text); }
   .note { padding: 6px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
   .err { color: var(--danger); }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 6px; }

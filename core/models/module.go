@@ -15,6 +15,12 @@ import (
 	"moa/proto"
 )
 
+// perModelEfforts is a ModelLister whose models each list their own efforts
+// (ModelOption.Efforts) instead of sharing Efforts().
+type perModelEfforts interface {
+	PerModelEfforts() bool
+}
+
 type Module struct {
 	cfg *config.Service
 	reg *registry.Registry
@@ -62,6 +68,9 @@ func (m *Module) List(ctx context.Context, profileID string) (proto.ModelsReply,
 	reply := proto.ModelsReply{ProfileID: profileID, Models: list, Efforts: efforts}
 	if ms, ok := prov.(providers.ModelSticky); ok {
 		reply.ResumeKeepsModel = ms.ResumeKeepsModel()
+	}
+	if pm, ok := prov.(perModelEfforts); ok {
+		reply.PerModelEfforts = pm.PerModelEfforts()
 	}
 	return reply, nil
 }
