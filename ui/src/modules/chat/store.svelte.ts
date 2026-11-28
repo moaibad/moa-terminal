@@ -68,13 +68,33 @@ export async function subscribeChat(id: string) {
   }
 }
 
+// A sent message still shown as pending after a while means this chat may
+// have missed updates (seen after a daemon restart: the daemon had the reply,
+// the window never got it). Subscribing again makes the daemon load afresh
+// and send a full snapshot.
+const PENDING_STALE_MS = 12_000;
+const lastHeal = new Map<string, number>();
+
+function heal() {
+  const now = Date.now();
+  for (const id of subscribed) {
+    const c = chats[id];
+    if (!c || !c.pending.some((p) => now - p.at > PENDING_STALE_MS)) continue;
+    if (now - (lastHeal.get(id) ?? 0) < PENDING_STALE_MS) continue;
+    lastHeal.set(id, now);
+    void rpc.call("transcript.subscribe", { sessionId: id }).catch(() => {});
+  }
+}
+
 export function initChat() {
   rpc.on("transcript.update", apply);
+  setInterval(heal, 4000);
   onSessionRemoved((id) => {
     // Otherwise the daemon keeps watching a closed tab's transcript until
     // the connection drops. The session is usually gone already; that's fine.
     if (subscribed.delete(id)) void rpc.call("transcript.unsubscribe", { sessionId: id }).catch(() => {});
     delete chats[id];
+    lastHeal.delete(id);
   });
   onConnected(() => {
     // The daemon forgets subscriptions when the connection drops.

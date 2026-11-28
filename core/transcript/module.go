@@ -10,6 +10,7 @@ import (
 	"hash/fnv"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"moa/core/providers"
@@ -129,14 +130,17 @@ type watcher struct {
 	alive func() bool // false once the session was removed
 	gone  func()      // forgets this watcher
 
-	mu       sync.Mutex
-	subs     map[*rpc.Conn]bool // value: needs a full reset
-	order    []string
-	hashes   map[string]uint64
-	last     []proto.Message
-	ready    bool
-	busy     bool
-	stopped  bool
+	mu      sync.Mutex
+	subs    map[*rpc.Conn]bool // value: needs a full reset
+	order   []string
+	hashes  map[string]uint64
+	last    []proto.Message
+	ready   bool
+	busy    bool
+	stopped bool
+	// reload asks the loop to load again at its next tick: a (re)subscribe
+	// means a client wants current data, not only the last snapshot.
+	reload   atomic.Bool
 	stop     chan struct{}
 	stopOnce sync.Once
 }
@@ -151,6 +155,7 @@ func (w *watcher) add(c *rpc.Conn) bool {
 		return false
 	}
 	w.subs[c] = false
+	w.reload.Store(true)
 	snap := proto.TranscriptUpdate{SessionID: w.s.Info().ID, Reset: true, Upserts: w.last, Ready: w.ready, Busy: w.busy}
 	if snap.Upserts == nil {
 		snap.Upserts = []proto.Message{}
@@ -182,6 +187,7 @@ func (w *watcher) run() {
 	}
 	var lastLoad time.Time
 	var seenOutput time.Time
+	var seenAgent string // conversation id at the last load
 	first := true
 	for {
 		select {
@@ -205,7 +211,12 @@ func (w *watcher) run() {
 		// it works, so its chat would only catch up when the turn is over:
 		// reload now and then anyway while new output keeps coming.
 		streaming := quiet > 0 && out.After(seenOutput) && time.Since(lastLoad) > busyRefresh
-		due := first || time.Since(lastLoad) > every || (changed && time.Since(lastLoad) > minGap) || streaming
+		// A new tab learns its conversation id after the agent answered (agy:
+		// from a listing). If the reload on quiet output came before that, it
+		// found no conversation, and an idle agent gives no later trigger:
+		// the chat stayed empty until the fallback. Load as soon as it's known.
+		found := w.s.Ref().AgentSessionID != seenAgent
+		due := first || found || w.reload.Swap(false) || time.Since(lastLoad) > every || (changed && time.Since(lastLoad) > minGap) || streaming
 		if !due {
 			w.setBusy(busy)
 			continue
@@ -214,6 +225,7 @@ func (w *watcher) run() {
 		seenOutput = out
 		lastLoad = time.Now()
 		ref := w.s.Ref()
+		seenAgent = ref.AgentSessionID
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		msgs, err := w.tp.LoadTranscript(ctx, ref)
 		cancel()
