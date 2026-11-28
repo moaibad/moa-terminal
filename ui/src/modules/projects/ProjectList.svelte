@@ -58,10 +58,10 @@
 {#if error}<div class="err">{error}</div>{/if}
 <div class="list">
   {#if scratch}
-    <ProjectItem project={scratch} expanded={expanded.includes(scratch.id)} ontoggle={() => toggle(scratch.id)} onopen={() => open(scratch.id)} />
+    <ProjectItem project={scratch} expanded={expanded.includes(scratch.id)} ontoggle={() => toggle(scratch.id)} />
   {/if}
   {#each projects as p (p.id)}
-    <ProjectItem project={p} expanded={expanded.includes(p.id)} ontoggle={() => toggle(p.id)} onopen={() => open(p.id)} />
+    <ProjectItem project={p} expanded={expanded.includes(p.id)} ontoggle={() => toggle(p.id)} />
   {:else}
     <div class="faint empty">No projects yet. Use <Icon name="folder-plus" size={12} /> to add a folder.</div>
   {/each}

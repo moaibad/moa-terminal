@@ -24,6 +24,8 @@
     "search": "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M21 21l-5-5",
     "pencil": "M4 20h4L19 9l-4-4L4 16z M14 6l4 4",
     "trash": "M4 7h16 M10 11v6 M14 11v6 M6 7l1 13h10l1-13 M9 7V4h6v3",
+    // Three small rings: dots drawn with "h.01" vanish at this stroke width.
+    "more": "M5 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2 M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2 M19 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2",
     "gauge": "m12 14 4-4M3.34 19a10 10 0 1 1 17.32 0",
     "paperclip": "M21.4 11.1l-9.2 9.2a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l8.5-8.5",
     "file": "M14 3H6v18h12V7z M14 3v4h4",

@@ -1,9 +1,10 @@
 <script lang="ts">
   // One past conversation: click to resume; rename and delete on hover.
   import Dialog from "../../core/ui/Dialog.svelte";
-  import Icon from "../../core/ui/Icon.svelte";
   import ProviderChip from "../../core/ui/ProviderChip.svelte";
   import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
+  import RowMenu from "../../core/ui/RowMenu.svelte";
+  import type { MenuItem } from "../../core/ui/menu";
   import type { HistoryEntry, Profile, Project } from "../../core/types";
   import { tabs } from "../tabs/store.svelte";
   import { deleteHistory, relTime, renameHistory } from "./api";
@@ -24,6 +25,21 @@
   let confirming = $state(false);
   let error = $state("");
   let input = $state<HTMLInputElement>();
+  let menu = $state<RowMenu>();
+  // Rename and delete, behind ⋯ and on right click.
+  const actions = $derived.by(() => {
+    const out: MenuItem[] = [];
+    if (profile.capabilities.historyRename) out.push({ label: "Rename", icon: "pencil", onselect: startRename });
+    if (profile.capabilities.historyDelete) out.push({ label: "Delete…", icon: "trash", danger: true, onselect: () => (confirming = true) });
+    return out;
+  });
+
+  function oncontextmenu(e: MouseEvent) {
+    if (editing || !actions.length) return;
+    e.preventDefault();
+    void menu?.openAt(e.clientX, e.clientY);
+  }
+
   // Deleting a conversation that is open closes its tab first.
   const open = $derived(tabs.sessions.some((s) => s.agentSessionId === entry.id));
 
@@ -84,7 +100,8 @@
   }
 </script>
 
-<div class="row" class:compact>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="row" class:compact {oncontextmenu}>
   {#if editing}
     <input bind:this={input} bind:value={title} {onkeydown} onblur={() => void saveRename()} aria-label="Conversation title" />
   {:else}
@@ -95,14 +112,7 @@
       {#if open}<span class="dot" title="Open in a tab"></span>{/if}
       <span class="faint when">{relTime(entry.updatedAt)}</span>
     </button>
-    <span class="acts">
-      {#if profile.capabilities.historyRename}
-        <button class="ghost act" title="Rename" onclick={startRename}><Icon name="pencil" size={12} /></button>
-      {/if}
-      {#if profile.capabilities.historyDelete}
-        <button class="ghost act" title="Delete" onclick={() => (confirming = true)}><Icon name="trash" size={12} /></button>
-      {/if}
-    </span>
+    <span class="acts"><RowMenu bind:this={menu} items={actions} label={`${entry.title}: actions`} /></span>
   {/if}
 </div>
 {#if error}<div class="err">{error}</div>{/if}
@@ -124,16 +134,15 @@
   /* One shape: the row is highlighted as a whole, never its parts (the
      global button hover drew a second, darker block inside it). */
   .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; padding: 8px 8px; text-align: left; }
-  .pick:hover, .act:hover { background: transparent; }
+  .pick:hover { background: transparent; }
   .compact .pick { padding: 7px 6px; font-size: 13px; }
   .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .sub { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
   .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .acts { display: none; flex: none; }
-  .row:hover .acts, .row:focus-within .acts { display: flex; }
+  /* ⋯ shows on hover, and stays while its menu is open. */
+  .row:hover .acts, .row:focus-within .acts, .acts:has(:global(.more.open)) { display: flex; }
   .row:hover .when { display: none; }
-  .act { border: 0; padding: 2px 4px; color: var(--text-2); }
-  .act:hover { color: var(--text); }
   input { flex: 1; min-width: 0; padding: 2px 6px; font-size: 12px; }
   .err { color: var(--danger); font-size: 11px; padding: 0 4px; }
 </style>
