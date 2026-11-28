@@ -81,6 +81,15 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		}
 		env.Set("OPENCODE_CONFIG_CONTENT", merged)
 	}
+
+	// Attachments folder: opencode asks before reading outside the project.
+	if len(req.AddDirs) > 0 {
+		merged, err := withExternalDirs(env.Get("OPENCODE_CONFIG_CONTENT"), req.AddDirs)
+		if err != nil {
+			return providers.LaunchSpec{}, err
+		}
+		env.Set("OPENCODE_CONFIG_CONTENT", merged)
+	}
 	return providers.LaunchSpec{Binary: bin, Args: args, Env: env, AgentSessionID: agentID, Meta: map[string]string{"port": strconv.Itoa(port)}}, nil
 }
 
