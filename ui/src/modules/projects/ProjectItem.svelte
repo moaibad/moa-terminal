@@ -130,9 +130,11 @@
 {/if}
 
 <style>
-  .row { display: flex; align-items: center; gap: 2px; border-radius: var(--radius); padding-right: 2px; }
+  .row { display: flex; align-items: center; gap: 2px; border-radius: var(--radius); padding-right: 4px; min-height: 32px; }
   .row:hover, .row.open { background: var(--bg-2); }
-  .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 5px 4px; border: 0; text-align: left; color: var(--text-2); }
+  .name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 8px 6px; border: 0; text-align: left; color: var(--text-2); }
+  /* The row is highlighted as a whole; the name button adds no block of its own. */
+  .name:hover { background: transparent; }
   .open .name { color: var(--text); }
   .label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .open .label { font-weight: 600; }
@@ -143,7 +145,7 @@
   /* + shows on hover, on the open project, and while its menu is open */
   .plus { display: none; padding: 3px; border: 0; color: var(--text-2); }
   .row:hover .plus, .row.open .plus, .plus.on { display: flex; }
-  .plus:hover, .plus.on { color: var(--text); background: var(--bg-3); }
+  .plus:hover, .plus.on { color: var(--text); background: transparent; }
   .body { margin: 2px 0 6px 10px; padding-left: 8px; border-left: 1px solid var(--border-strong); display: flex; flex-direction: column; gap: 1px; }
   .menu { display: flex; flex-direction: column; gap: 2px; padding: 4px; margin: 2px 0 4px; border: 1px solid var(--border-strong); border-radius: 10px; }
   .opt { display: flex; padding: 6px; text-align: left; }

@@ -119,10 +119,13 @@
 {/if}
 
 <style>
-  .row { display: flex; align-items: center; gap: 2px; border-radius: var(--radius); }
+  .row { display: flex; align-items: center; gap: 2px; border-radius: var(--radius); padding-right: 4px; min-height: 32px; }
   .row:hover { background: var(--bg-2); }
-  .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; border: 0; padding: 5px 8px; text-align: left; }
-  .compact .pick { padding: 3px 4px; font-size: 12px; }
+  /* One shape: the row is highlighted as a whole, never its parts (the
+     global button hover drew a second, darker block inside it). */
+  .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; border: 0; padding: 8px 8px; text-align: left; }
+  .pick:hover, .act:hover { background: transparent; }
+  .compact .pick { padding: 7px 6px; font-size: 13px; }
   .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
   .sub { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
   .dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }

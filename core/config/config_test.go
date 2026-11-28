@@ -87,3 +87,19 @@ func TestSyntaxErrorHasLine(t *testing.T) {
 }
 
 func quote(s string) string { return `"` + strings.ReplaceAll(s, `\`, `\\`) + `"` }
+
+// A plain terminal without a project starts in the home folder, with the
+// built-in terminal profile; neither is listed with the user's own.
+func TestHomeProjectAndTerminalProfile(t *testing.T) {
+	var c Config
+	if p, ok := c.Project(HomeID); !ok || p.Dir == "" || p.Scratch {
+		t.Fatalf("home project: %+v %v", p, ok)
+	}
+	if p, ok := c.Profile(TerminalProfileID); !ok || p.Provider != "shell" {
+		t.Fatalf("terminal profile: %+v %v", p, ok)
+	}
+	c.Profiles = []Profile{{ID: TerminalProfileID, Name: "Mine", Provider: "shell"}}
+	if p, _ := c.Profile(TerminalProfileID); p.Name != "Mine" {
+		t.Fatal("a configured terminal profile must win")
+	}
+}

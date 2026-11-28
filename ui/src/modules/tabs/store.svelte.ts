@@ -4,6 +4,7 @@ import { onConnected } from "../connection/store.svelte";
 import { choiceFor, type Choice } from "../models/store.svelte";
 import { usable } from "../permissions/options";
 import { config, profileById } from "../profiles/store.svelte";
+import { dropIndex, sortByOrder } from "./order";
 
 export type View = "chat" | "terminal";
 
@@ -34,6 +35,29 @@ function saveViews() {
   localStorage.setItem("moa.views", JSON.stringify(tabs.views));
 }
 
+function loadOrder(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem("moa.tabOrder") ?? "[]");
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveOrder() {
+  localStorage.setItem("moa.tabOrder", JSON.stringify(tabs.sessions.map((s) => s.id)));
+}
+
+/** Moves a dragged tab before or after another one. */
+export function moveTab(dragged: string, target: string, before: boolean) {
+  const at = dropIndex(tabs.sessions.map((s) => s.id), dragged, target, before);
+  if (at < 0) return;
+  const i = tabs.sessions.findIndex((s) => s.id === dragged);
+  const [s] = tabs.sessions.splice(i, 1);
+  tabs.sessions.splice(at, 0, s);
+  saveOrder();
+}
+
 // Ids of closed tabs: a late update for one must not bring it back.
 const gone = new Set<string>();
 
@@ -41,7 +65,10 @@ function upsert(s: Session) {
   if (gone.has(s.id)) return;
   const i = tabs.sessions.findIndex((x) => x.id === s.id);
   if (i >= 0) tabs.sessions[i] = s;
-  else tabs.sessions.push(s);
+  else {
+    tabs.sessions.push(s);
+    saveOrder();
+  }
 }
 
 function drop(id: string) {
@@ -49,6 +76,7 @@ function drop(id: string) {
   const i = tabs.sessions.findIndex((x) => x.id === id);
   if (i < 0) return;
   tabs.sessions.splice(i, 1);
+  saveOrder();
   delete tabs.views[id];
   saveViews();
   if (tabs.activeId === id) tabs.activeId = tabs.sessions[Math.min(i, tabs.sessions.length - 1)]?.id ?? "";
@@ -60,10 +88,15 @@ export function initTabs() {
   rpc.on("session.updated", upsert);
   rpc.on("session.removed", (r: { id: string }) => drop(r.id));
   onConnected(async () => {
+    // Read before upserting: each new tab saves the order it sees.
+    const saved = loadOrder();
     const list = await rpc.call<Session[]>("session.list");
     const known = new Set(list.map((s) => s.id));
     for (const s of [...tabs.sessions]) if (!known.has(s.id)) drop(s.id);
     for (const s of list) upsert(s);
+    // The bar keeps the order the user dragged it into.
+    tabs.sessions = sortByOrder(tabs.sessions, saved);
+    saveOrder();
     if (!tabs.activeId || !known.has(tabs.activeId)) tabs.activeId = list[list.length - 1]?.id ?? "";
   });
 }
@@ -140,12 +173,23 @@ export async function openSession(projectId: string, profileId: string, mode: Se
   }
 }
 
+/** The built-in plain terminal (provider "shell"), and the project id of
+ *  the user's home folder, where one without a project starts. */
+export const TERMINAL_PROFILE = "terminal";
+export const HOME_PROJECT = "_home";
+
+/** Opens a plain terminal in a project's folder, or the home folder. */
+export function openTerminal(projectId = "") {
+  return openSession(projectId || HOME_PROJECT, TERMINAL_PROFILE, "new", "", { model: "", effort: "", permission: "" });
+}
+
 /** Moves tab `id` to position `at` (clamped), e.g. where the tab it
  *  replaces used to be. */
 function placeAt(id: string, at: number) {
   const i = tabs.sessions.findIndex((x) => x.id === id);
   const want = Math.min(at, tabs.sessions.length - 1);
   if (want >= 0 && i >= 0 && i !== want) tabs.sessions.splice(want, 0, ...tabs.sessions.splice(i, 1));
+  saveOrder();
 }
 
 /** The model/effort/permission mode a tab was launched with. */

@@ -9,6 +9,7 @@ import (
 	"moa/core/providers/agy"
 	"moa/core/providers/claude"
 	"moa/core/providers/opencode"
+	"moa/core/providers/shell"
 	"moa/proto"
 )
 
@@ -18,6 +19,7 @@ func All(d providers.Deps) []providers.Provider {
 		claude.New(d),
 		agy.New(d),
 		opencode.New(d),
+		shell.New(d),
 	}
 }
 

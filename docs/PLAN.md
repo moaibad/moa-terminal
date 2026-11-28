@@ -41,7 +41,7 @@
 6. Permission bypass per profile (default on); a tab's permission mode is picked in the chat bar (see 8).
 
 **Views & input**
-7. Many tabs, `Ctrl+Tab` / `Ctrl+Shift+Tab`.
+7. Many tabs, `Ctrl+Tab` / `Ctrl+Shift+Tab`. **Drag a tab** to reorder; the window keeps the order by session id across restarts (`moa.tabOrder`). A tab, like a sidebar row, is highlighted as one shape: its label and × draw no block of their own. The bar's **+** opens either a **new session** (a project, then a provider) or a **Terminal**: a plain shell (provider `shell`, built-in profile `terminal`: PowerShell 7 when installed, else Windows PowerShell, else cmd; Ctrl+C is its Stop) in a project's folder or, without one, the user's home folder (built-in project `_home`). Neither built-in is listed with the projects or the agent profiles. A terminal tab has a console icon, is named by its folder, is the terminal alone, and closing it while it runs asks first (a dev server in it stops).
 8. **Chat | Terminal per tab** (toggle top right). New claude tabs open in Chat. New agy and opencode tabs open in Terminal, and their Chat is labelled **beta** (`ProfileCapabilities.transcriptBeta`). Their chat is rebuilt from sources that lag or miss turns (agy: an ACP load; opencode: its TUI API), while claude's reads its own transcript file.
    - **Terminal** is the terminal alone, filling the tab and typed into directly. Menus, approvals and trust dialogs are answered there.
    - **Chat** is the conversation (markdown, code blocks, collapsible tool calls and thinking) plus the **chat bar**. The terminal keeps running behind it.

@@ -3,6 +3,8 @@
 // edits take effect without a file watcher.
 package config
 
+import "os"
+
 // File is config.json as written by the user.
 type File struct {
 	Projects        []ProjectFile `json:"projects"`
@@ -17,6 +19,16 @@ type File struct {
 // ScratchID is the reserved id of the built-in "No project" entry. Real
 // project ids are slugs and never start with "_".
 const ScratchID = "_scratch"
+
+// HomeID is the reserved id of the user's home folder, where a plain
+// terminal opened without a project starts. It is not listed with the
+// projects (agents get "No project" instead).
+const HomeID = "_home"
+
+// TerminalProfileID is the built-in profile of a plain terminal (provider
+// "shell"). Not listed with the agent profiles; a configured profile of the
+// same id replaces it.
+const TerminalProfileID = "terminal"
 
 type ProjectFile struct {
 	ID   string `json:"id"`
@@ -80,6 +92,14 @@ func (c Config) Project(id string) (Project, bool) {
 			return p, true
 		}
 	}
+	if id == HomeID {
+		home, err := os.UserHomeDir()
+		if err != nil || home == "" {
+			return Project{}, false
+		}
+		_, statErr := os.Stat(home)
+		return Project{ID: HomeID, Name: "Home", Path: home, Dir: home, Missing: statErr != nil}, true
+	}
 	return Project{}, false
 }
 
@@ -88,6 +108,9 @@ func (c Config) Profile(id string) (Profile, bool) {
 		if p.ID == id {
 			return p, true
 		}
+	}
+	if id == TerminalProfileID {
+		return Profile{ID: TerminalProfileID, Name: "Terminal", Provider: "shell"}, true
 	}
 	return Profile{}, false
 }

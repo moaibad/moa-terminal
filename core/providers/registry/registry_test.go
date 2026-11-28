@@ -12,6 +12,9 @@ func TestOnlyClaudeHasAStableChat(t *testing.T) {
 	want := map[string]bool{"claude": false, "agy": true, "opencode": true}
 	for _, p := range All(providers.Deps{}) {
 		c := providers.Capabilities(p)
+		if p.ID() == "shell" {
+			continue // a plain terminal: no chat at all
+		}
 		if !c.Transcript {
 			t.Fatalf("%s: no chat view", p.ID())
 		}

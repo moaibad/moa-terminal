@@ -20,7 +20,13 @@
   const mark = $derived(marks[provider]);
 </script>
 
-{#if mark}
+{#if provider === "shell"}
+  <!-- A plain terminal tab: a console, drawn with strokes like moa's icons. -->
+  <svg class="logo" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role={title ? "img" : undefined} aria-label={title || undefined} aria-hidden={title ? undefined : "true"}>
+    {#if title}<title>{title}</title>{/if}
+    <rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M7.5 9.5l3 2.5-3 2.5M13 15h3.5" />
+  </svg>
+{:else if mark}
   <svg class="logo" width={size} height={size} viewBox={mark.viewBox} role={title ? "img" : undefined} aria-label={title || undefined} aria-hidden={title ? undefined : "true"}>
     {#if title}<title>{title}</title>{/if}
     <path fill="currentColor" fill-rule={mark.evenodd ? "evenodd" : undefined} d={mark.d} />
