@@ -13,6 +13,13 @@ import (
 	"moa/proto"
 )
 
+// How old a one-shot session/list may be. Titles and history can wait for a
+// rename to show; resolving a new tab's conversation should not.
+const (
+	titleListAge   = 20 * time.Second
+	resolveListAge = 3 * time.Second
+)
+
 // normDir makes agy's "/C:/Users/x" and Windows "C:\Users\x" comparable.
 func normDir(s string) string {
 	s = strings.TrimSpace(s)
@@ -32,11 +39,60 @@ func parseTime(s string) time.Time {
 	return t
 }
 
-func (p *Provider) projectSessions(ctx context.Context, projectDir string) ([]acp.SessionInfo, error) {
-	all, err := p.acp.ListSessions(ctx, projectDir)
+// allSessions is session/list from a one-shot ACP process, reused while it is
+// younger than maxAge. A one-shot process sees titles renamed in the TUI
+// (a long-lived one misses them) and does not linger holding a few hundred
+// MB. Only one listing runs at a time: callers arriving meanwhile wait for it
+// instead of starting their own, without holding the lock during the call.
+func (p *Provider) allSessions(ctx context.Context, cwd string, maxAge time.Duration) ([]acp.SessionInfo, error) {
+	for {
+		p.freshMu.Lock()
+		if p.fresh != nil && time.Since(p.freshAt) <= maxAge {
+			list := p.fresh
+			p.freshMu.Unlock()
+			return list, nil
+		}
+		if wait := p.freshWait; wait != nil {
+			p.freshMu.Unlock()
+			select {
+			case <-wait:
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		done := make(chan struct{})
+		p.freshWait = done
+		gen := p.freshGen
+		p.freshMu.Unlock()
+
+		list, err := acp.OneShotList(ctx, p.startACP, p.deps.Log, cwd)
+
+		p.freshMu.Lock()
+		p.freshWait = nil
+		close(done)
+		// A listing that started before a rename may carry the old title.
+		if err == nil && gen == p.freshGen {
+			p.fresh, p.freshAt = list, time.Now()
+		}
+		p.freshMu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+		return list, nil
+	}
+}
+
+// freshSessions is allSessions for one folder, newest first.
+func (p *Provider) freshSessions(ctx context.Context, projectDir string, maxAge time.Duration) ([]acp.SessionInfo, error) {
+	all, err := p.allSessions(ctx, projectDir, maxAge)
 	if err != nil {
 		return nil, err
 	}
+	return inFolder(all, projectDir), nil
+}
+
+func inFolder(all []acp.SessionInfo, projectDir string) []acp.SessionInfo {
 	want := normDir(projectDir)
 	var out []acp.SessionInfo
 	for _, s := range all {
@@ -44,41 +100,27 @@ func (p *Provider) projectSessions(ctx context.Context, projectDir string) ([]ac
 			out = append(out, s)
 		}
 	}
-	sort.Slice(out, func(i, j int) bool { return parseTime(out[i].UpdatedAt).After(parseTime(out[j].UpdatedAt)) })
-	return out, nil
-}
-
-// freshSessions is a session/list from a one-shot ACP process, reused for
-// 20s: it sees titles renamed in the TUI, which the long-lived client misses.
-func (p *Provider) freshSessions(ctx context.Context, projectDir string) ([]acp.SessionInfo, error) {
-	p.freshMu.Lock()
-	defer p.freshMu.Unlock()
-	if p.fresh == nil || time.Since(p.freshAt) > 20*time.Second {
-		all, err := acp.OneShotList(ctx, p.startACP, p.deps.Log, projectDir)
-		if err != nil {
-			return nil, err
-		}
-		p.fresh, p.freshAt = all, time.Now()
-	}
-	want := normDir(projectDir)
-	var out []acp.SessionInfo
-	for _, s := range p.fresh {
-		if normDir(s.Cwd) == want {
-			out = append(out, s)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return parseTime(out[i].UpdatedAt).After(parseTime(out[j].UpdatedAt)) })
-	return out, nil
+	sort.SliceStable(out, func(i, j int) bool { return parseTime(out[i].UpdatedAt).After(parseTime(out[j].UpdatedAt)) })
+	return out
 }
 
 func (p *Provider) dropTitleCache() {
 	p.freshMu.Lock()
 	p.fresh = nil
+	p.freshGen++
 	p.freshMu.Unlock()
 }
 
+// dropTitleCacheSoon drops the cache now and again shortly: agy may persist
+// a /rename a moment after it is typed, and a listing in between would keep
+// the old title for the whole cache lifetime.
+func (p *Provider) dropTitleCacheSoon() {
+	p.dropTitleCache()
+	time.AfterFunc(3*time.Second, p.dropTitleCache)
+}
+
 func (p *Provider) ListHistory(ctx context.Context, projectDir string) ([]proto.HistoryEntry, error) {
-	ss, err := p.freshSessions(ctx, projectDir)
+	ss, err := p.freshSessions(ctx, projectDir, titleListAge)
 	if err != nil {
 		return nil, err
 	}
@@ -98,7 +140,7 @@ func (p *Provider) SessionTitle(ctx context.Context, ref providers.SessionRef) (
 	if ref.AgentSessionID == "" {
 		return "", nil
 	}
-	ss, err := p.freshSessions(ctx, ref.ProjectDir)
+	ss, err := p.freshSessions(ctx, ref.ProjectDir, titleListAge)
 	if err != nil {
 		return "", err
 	}
@@ -110,19 +152,57 @@ func (p *Provider) SessionTitle(ctx context.Context, ref providers.SessionRef) (
 	return "", nil
 }
 
-// ResolveSession finds the conversation a new/continued TUI is writing to:
-// the newest one in this folder that changed after the session started.
+// ResolveSession finds the conversation a new/continued TUI is writing to.
 func (p *Provider) ResolveSession(ctx context.Context, ref providers.SessionRef) (providers.SessionInfo, bool, error) {
 	if ref.AgentSessionID != "" {
 		return providers.SessionInfo{AgentSessionID: ref.AgentSessionID}, true, nil
 	}
-	ss, err := p.projectSessions(ctx, ref.ProjectDir)
+	ss, err := p.freshSessions(ctx, ref.ProjectDir, resolveListAge)
 	if err != nil || len(ss) == 0 {
 		return providers.SessionInfo{}, false, err
 	}
-	newest := ss[0]
-	if ref.Mode == proto.ModeNew && parseTime(newest.UpdatedAt).Before(ref.StartedAt.Add(-5*time.Second)) {
-		return providers.SessionInfo{}, false, nil // nothing typed yet
+	p.mu.Lock()
+	existed := p.existed[ref.MoaID]
+	skip := map[string]bool{}
+	for id := range p.renaming {
+		skip[id] = true
 	}
-	return providers.SessionInfo{AgentSessionID: newest.SessionID}, true, nil
+	p.mu.Unlock()
+	for id := range ref.Taken {
+		skip[id] = true
+	}
+	id, ok := pickConversation(ss, ref.Mode, ref.StartedAt, existed, skip)
+	if !ok {
+		return providers.SessionInfo{}, false, nil
+	}
+	return providers.SessionInfo{AgentSessionID: id}, true, nil
+}
+
+// pickConversation chooses from a folder's conversations (newest first).
+//   - continue: agy reopened the newest one; if another tab (or a rename) has
+//     it, binding this tab elsewhere would show the wrong conversation, so
+//     wait instead.
+//   - new: the newest one changed since launch that was not on disk before
+//     launch (existed; nil when unknown) and is not skipped (other tabs'
+//     conversations, ones being renamed).
+func pickConversation(ss []acp.SessionInfo, mode proto.SessionMode, startedAt time.Time, existed, skip map[string]bool) (string, bool) {
+	if len(ss) == 0 {
+		return "", false
+	}
+	if mode == proto.ModeContinue {
+		if skip[ss[0].SessionID] {
+			return "", false
+		}
+		return ss[0].SessionID, true
+	}
+	for _, s := range ss {
+		if parseTime(s.UpdatedAt).Before(startedAt.Add(-5 * time.Second)) {
+			return "", false // sorted: everything after is older still
+		}
+		if skip[s.SessionID] || existed[s.SessionID] {
+			continue
+		}
+		return s.SessionID, true
+	}
+	return "", false
 }

@@ -218,29 +218,49 @@ func (m *Manager) wait(s *Session) {
 
 // resolveLoop learns the agent's own session id for providers that cannot
 // tell us up front, and keeps checking (the user may start /new in the TUI).
+// While unresolved it asks only after new output (a conversation appears once
+// the user sends something, which prints) or every 30 s: an ask may start an
+// agent process (agy lists through a one-shot `agy acp`).
 func (m *Manager) resolveLoop(s *Session) {
 	r := s.provider.(providers.SessionResolver)
 	t := time.NewTicker(2 * time.Second)
 	defer t.Stop()
+	var seenOutput, lastAsk time.Time
 	for {
 		select {
 		case <-s.done:
 			return
 		case <-t.C:
 		}
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		info, ok, err := r.ResolveSession(ctx, s.Ref())
+		ref := s.Ref()
+		out := s.LastOutput()
+		if ref.AgentSessionID == "" && !lastAsk.IsZero() && !out.After(seenOutput) && time.Since(lastAsk) < 30*time.Second {
+			continue
+		}
+		seenOutput, lastAsk = out, time.Now()
+		ref.Taken = m.takenAgentIDs(s)
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		info, ok, err := r.ResolveSession(ctx, ref)
 		cancel()
 		if err != nil {
-			m.log.Debug("resolve session", "id", s.info.ID, "err", err)
+			m.log.Debug("resolve session", "id", ref.MoaID, "err", err)
 		}
-		if ok {
-			m.SetSessionInfo(s.Info().ID, info)
-			if s.Info().Mode == proto.ModeResume {
-				return
-			}
-			t.Reset(5 * time.Second)
+		if !ok {
+			continue
 		}
+		resolveMu.Lock()
+		free := info.AgentSessionID == ref.AgentSessionID || !m.takenAgentIDs(s)[info.AgentSessionID]
+		if free {
+			m.SetSessionInfo(ref.MoaID, info)
+		}
+		resolveMu.Unlock()
+		if !free {
+			continue
+		}
+		if ref.Mode == proto.ModeResume {
+			return
+		}
+		t.Reset(5 * time.Second)
 	}
 }
 

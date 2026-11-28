@@ -61,7 +61,7 @@ func newTranscriptState(path string) *transcriptState {
 func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef) ([]proto.Message, error) {
 	path := ref.TranscriptPath
 	if path == "" && ref.AgentSessionID != "" {
-		path = transcriptPathFor(ref.ProjectDir, ref.AgentSessionID)
+		path = p.transcriptPathFor(ref.ProjectDir, ref.AgentSessionID)
 	}
 	if path == "" {
 		return nil, nil
@@ -152,7 +152,7 @@ func (st *transcriptState) apply(line []byte) {
 		return
 	}
 	var e rawEntry
-	if json.Unmarshal(line, &e) != nil || e.IsSidechain {
+	if !decodeTolerant(line, &e) || e.IsSidechain {
 		return
 	}
 	switch e.Type {
@@ -167,8 +167,8 @@ func (st *transcriptState) apply(line []byte) {
 }
 
 func (st *transcriptState) applyUser(e rawEntry) {
-	var blocks []rawBlock
-	if json.Unmarshal(e.Message.Content, &blocks) != nil {
+	blocks, ok := decodeBlocks(e.Message.Content)
+	if !ok {
 		if t := userText(e.Message.Content); t != "" {
 			st.add(&proto.Message{ID: e.UUID, Role: "user", Time: e.Timestamp, Blocks: []proto.Block{{Kind: "text", Text: t}}})
 		}
@@ -200,8 +200,8 @@ func (st *transcriptState) applyUser(e rawEntry) {
 }
 
 func (st *transcriptState) applyAssistant(e rawEntry) {
-	var blocks []rawBlock
-	if json.Unmarshal(e.Message.Content, &blocks) != nil {
+	blocks, ok := decodeBlocks(e.Message.Content)
+	if !ok {
 		return
 	}
 	id := e.Message.ID
@@ -232,6 +232,24 @@ func (st *transcriptState) applyAssistant(e rawEntry) {
 	st.dirty = true
 }
 
+// decodeBlocks reads a content array one block at a time, so a block of an
+// unknown shape (or with an odd field) is skipped alone. ok=false means the
+// content is not an array (e.g. a plain string).
+func decodeBlocks(raw json.RawMessage) ([]rawBlock, bool) {
+	var elems []json.RawMessage
+	if json.Unmarshal(raw, &elems) != nil {
+		return nil, false
+	}
+	blocks := make([]rawBlock, 0, len(elems))
+	for _, el := range elems {
+		var b rawBlock
+		if decodeTolerant(el, &b) && b.Type != "" {
+			blocks = append(blocks, b)
+		}
+	}
+	return blocks, true
+}
+
 func (st *transcriptState) add(m *proto.Message) {
 	if m.ID == "" {
 		return
@@ -258,8 +276,8 @@ func userText(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &s) == nil {
 		return cleanUserText(s)
 	}
-	var blocks []rawBlock
-	if json.Unmarshal(raw, &blocks) != nil {
+	blocks, ok := decodeBlocks(raw)
+	if !ok {
 		return ""
 	}
 	var parts []string
@@ -292,8 +310,8 @@ func contentText(raw json.RawMessage) string {
 	if json.Unmarshal(raw, &s) == nil {
 		return s
 	}
-	var blocks []rawBlock
-	if json.Unmarshal(raw, &blocks) != nil {
+	blocks, ok := decodeBlocks(raw)
+	if !ok {
 		return ""
 	}
 	var parts []string

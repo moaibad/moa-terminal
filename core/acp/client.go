@@ -84,19 +84,15 @@ func (c *Client) ensure(ctx context.Context) error {
 	c.pending = map[int]chan rpcMsg{}
 	c.collectors = map[string]func(json.RawMessage){}
 	c.exited = make(chan struct{})
-	go c.readLoop(stdout, c.exited)
-	go func(cmd *exec.Cmd, done chan struct{}) {
+	go c.readLoop(cmd, stdout, c.exited)
+	go func(cmd *exec.Cmd) {
 		_ = cmd.Wait()
 		c.mu.Lock()
 		if c.cmd == cmd {
-			c.cmd = nil
-			for _, ch := range c.pending {
-				close(ch)
-			}
-			c.pending = nil
+			c.killLocked()
 		}
 		c.mu.Unlock()
-	}(cmd, c.exited)
+	}(cmd)
 	c.scheduleStopLocked()
 
 	c.mu.Unlock()
@@ -130,12 +126,20 @@ func (c *Client) scheduleStopLocked() {
 	})
 }
 
+// killLocked stops the process and fails every call still waiting on it
+// right away: once c.cmd is cleared the Wait goroutine no longer sees this
+// process as current, so nothing else would close them.
 func (c *Client) killLocked() {
-	if c.cmd != nil && c.cmd.Process != nil {
+	if c.stdin != nil {
 		_ = c.stdin.Close()
+	}
+	if c.cmd != nil && c.cmd.Process != nil {
 		_ = c.cmd.Process.Kill()
 	}
-	c.cmd = nil
+	for _, ch := range c.pending {
+		close(ch)
+	}
+	c.cmd, c.stdin, c.pending, c.collectors = nil, nil, nil, nil
 }
 
 // Close stops the ACP process.
@@ -145,8 +149,18 @@ func (c *Client) Close() {
 	c.killLocked()
 }
 
-func (c *Client) readLoop(r io.Reader, done chan struct{}) {
+// readLoop dispatches the agent's messages. Once it stops (pipe closed, or a
+// line over the size limit) nothing can answer calls any more, so the client
+// is marked dead and the next call starts a fresh process.
+func (c *Client) readLoop(cmd *exec.Cmd, r io.Reader, done chan struct{}) {
 	defer close(done)
+	defer func() {
+		c.mu.Lock()
+		if c.cmd == cmd {
+			c.killLocked()
+		}
+		c.mu.Unlock()
+	}()
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 1<<20), 64<<20)
 	for sc.Scan() {
@@ -212,6 +226,9 @@ func (c *Client) call(ctx context.Context, method string, params any) (json.RawM
 	c.pending[id] = ch
 	c.mu.Unlock()
 	if err := c.write(map[string]any{"jsonrpc": "2.0", "id": id, "method": method, "params": params}); err != nil {
+		c.mu.Lock()
+		delete(c.pending, id)
+		c.mu.Unlock()
 		return nil, err
 	}
 	select {
@@ -292,6 +309,10 @@ func (c *Client) LoadSession(ctx context.Context, sessionID, cwd string) ([]json
 		last    = time.Now()
 	)
 	c.mu.Lock()
+	if c.collectors == nil { // the process died right after starting
+		c.mu.Unlock()
+		return nil, errors.New("acp process exited")
+	}
 	c.collectors[sessionID] = func(u json.RawMessage) {
 		mu.Lock()
 		updates = append(updates, append(json.RawMessage(nil), u...))

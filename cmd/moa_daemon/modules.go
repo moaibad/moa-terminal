@@ -2,6 +2,7 @@ package main
 
 import (
 	"log/slog"
+	"time"
 
 	"moa/core/config"
 	"moa/core/history"
@@ -59,7 +60,7 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 				func(id string) *providers.OpenSession {
 					for _, s := range sess.List() {
 						if s.Running() && s.Info().AgentSessionID == id {
-							return &providers.OpenSession{Ref: s.Ref(), Write: s.Write}
+							return openSession(s)
 						}
 					}
 					return nil
@@ -69,5 +70,22 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 			transcript.New(sess, log),
 			prompts.New(sess, log),
 		},
+	}
+}
+
+// openSession is a running tab as a rename sees it. Busy is output in the
+// last 1.5 s (the agy/opencode "working" signal), or a turn the hooks report
+// as running with output in the last 15 s (an interrupted claude turn may
+// never send Stop).
+func openSession(s *sessions.Session) *providers.OpenSession {
+	return &providers.OpenSession{
+		Ref:   s.Ref(),
+		Write: s.Write,
+		Busy: func() bool {
+			quiet := time.Since(s.LastOutput())
+			busy, known := s.Turn()
+			return quiet < 1500*time.Millisecond || (known && busy && quiet < 15*time.Second)
+		},
+		Tail: func() []byte { return s.Tail(16 << 10) },
 	}
 }

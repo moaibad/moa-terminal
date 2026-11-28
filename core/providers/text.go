@@ -3,6 +3,7 @@ package providers
 import (
 	"encoding/json"
 	"strings"
+	"unicode"
 )
 
 // Limits keep chat payloads small: the full output is always in the terminal.
@@ -17,7 +18,7 @@ func Truncate(s string, max int) string {
 	if len(r) <= max {
 		return s
 	}
-	return string(r[:max]) + "\n… (dipotong)"
+	return string(r[:max]) + "\n… (truncated)"
 }
 
 // PrettyJSON renders tool input compactly for display.
@@ -48,4 +49,30 @@ func FirstLine(s string, max int) string {
 		}
 	}
 	return ""
+}
+
+// MaxTitle bounds a conversation title typed into an agent or stored by moa.
+const MaxTitle = 200
+
+// CleanTitle makes a title safe to type into a TUI or store as one line:
+// control characters (newlines, ESC, ...) become spaces, runs of spaces
+// collapse, and the result is cut to MaxTitle runes.
+func CleanTitle(s string) string {
+	s = strings.Join(strings.Fields(CleanTypedText(s)), " ")
+	if r := []rune(s); len(r) > MaxTitle {
+		s = strings.TrimSpace(string(r[:MaxTitle]))
+	}
+	return s
+}
+
+// CleanTypedText turns text that will be typed into a terminal into a single
+// line: newlines and other control characters (ESC would start a key
+// sequence, CR would submit early) become spaces.
+func CleanTypedText(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == ' ' || r == ' ' {
+			return ' '
+		}
+		return r
+	}, s)
 }

@@ -8,7 +8,6 @@ import (
 	"net/http"
 	"os"
 	"strconv"
-	"strings"
 	"time"
 
 	"moa/core/launcher"
@@ -18,7 +17,7 @@ import (
 // RenameHistory sets the session title through opencode's own API: the open
 // tab's TUI server when there is one, otherwise a short-lived `opencode serve`.
 func (p *Provider) RenameHistory(ctx context.Context, projectDir, id, title string, open *providers.OpenSession) error {
-	title = strings.TrimSpace(strings.ReplaceAll(title, "\n", " "))
+	title = providers.CleanTitle(title)
 	if title == "" {
 		return fmt.Errorf("title is empty")
 	}

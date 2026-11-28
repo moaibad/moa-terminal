@@ -17,7 +17,7 @@ func (p *Provider) DeleteHistory(ctx context.Context, projectDir, id string) err
 	if !sessionIDRe.MatchString(id) {
 		return fmt.Errorf("invalid conversation id")
 	}
-	dir := filepath.Join(projectsRoot(), encodeProjectDir(projectDir))
+	dir := filepath.Join(p.projectsRoot(), encodeProjectDir(projectDir))
 	file := filepath.Join(dir, id+".jsonl")
 	if err := os.Remove(file); err != nil {
 		if os.IsNotExist(err) {

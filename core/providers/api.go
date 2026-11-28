@@ -67,6 +67,10 @@ type SessionRef struct {
 	TranscriptPath string
 	Meta           map[string]string
 	StartedAt      time.Time
+	// Taken holds the agent session ids other running tabs are bound to, so
+	// a resolver never binds two tabs to one conversation. Filled by the
+	// session manager's resolve loop on every attempt; nil elsewhere.
+	Taken map[string]bool
 }
 
 // SessionInfo is learned after start (from hooks or by polling the agent).
@@ -96,6 +100,27 @@ type TitleProvider interface {
 type OpenSession struct {
 	Ref   SessionRef
 	Write func([]byte) error
+	// Busy reports whether the agent is working or printed output in the
+	// last moments: typed text would join its turn or a half-drawn screen.
+	Busy func() bool
+	// Tail returns the most recent terminal output, to see whether a menu or
+	// dialog is open (Enter there would pick its default).
+	Tail func() []byte
+}
+
+// TypingBlocked says why typing a command into the tab now is unsafe, or nil.
+// Without Busy/Tail the tab's state is unknown, which also counts as unsafe.
+func (o *OpenSession) TypingBlocked() error {
+	if o == nil || o.Write == nil || o.Busy == nil || o.Tail == nil {
+		return ErrStateUnknown
+	}
+	if o.Busy() {
+		return ErrAgentBusy
+	}
+	if DialogShown(o.Tail()) {
+		return ErrDialogOpen
+	}
+	return nil
 }
 
 // HistoryRenamer gives a conversation a new title. open is nil when no tab

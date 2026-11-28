@@ -67,6 +67,7 @@ func (p *Provider) ListHistory(ctx context.Context, projectDir string) ([]proto.
 type apiSession struct {
 	ID        string `json:"id"`
 	Directory string `json:"directory"`
+	ParentID  string `json:"parentID"` // set on a subagent's child session
 	Time      struct {
 		Created int64 `json:"created"`
 		Updated int64 `json:"updated"`
@@ -87,31 +88,58 @@ func (p *Provider) SessionTitle(ctx context.Context, ref providers.SessionRef) (
 	return providers.FirstLine(s.Title, 80), nil
 }
 
-// ResolveSession asks the TUI's own server which session it is showing:
-// the newest session for this folder updated since the TUI started.
+// ResolveSession asks the TUI's own server which session it is showing.
 func (p *Provider) ResolveSession(ctx context.Context, ref providers.SessionRef) (providers.SessionInfo, bool, error) {
 	if ref.AgentSessionID != "" {
 		return providers.SessionInfo{AgentSessionID: ref.AgentSessionID}, true, nil
 	}
-	var ss []apiSession
-	if err := p.get(ctx, ref, "/session", &ss); err != nil {
+	var raw []json.RawMessage
+	if err := p.get(ctx, ref, "/session", &raw); err != nil {
 		return providers.SessionInfo{}, false, nil // server not up yet
 	}
+	ss := make([]apiSession, 0, len(raw))
+	for _, r := range raw {
+		var s apiSession
+		if json.Unmarshal(r, &s) == nil {
+			ss = append(ss, s)
+		}
+	}
+	id, ok := pickSession(ss, ref)
+	if !ok {
+		return providers.SessionInfo{}, false, nil
+	}
+	return providers.SessionInfo{AgentSessionID: id}, true, nil
+}
+
+// pickSession chooses among the server's sessions. Child sessions (a
+// subagent's, parentID set) are never what the TUI shows.
+//   - new: the newest session for this folder *created* since the TUI
+//     started (another tab's older conversation can be updated meanwhile)
+//     that no other tab has.
+//   - continue: opencode reopened the folder's most recently updated session;
+//     when another tab has it, binding elsewhere would be wrong, so wait.
+func pickSession(ss []apiSession, ref providers.SessionRef) (string, bool) {
 	var best *apiSession
 	for i := range ss {
 		s := &ss[i]
-		if !sameDir(s.Directory, ref.ProjectDir) {
+		if s.ID == "" || s.ParentID != "" || !sameDir(s.Directory, ref.ProjectDir) {
 			continue
 		}
-		if best == nil || s.Time.Updated > best.Time.Updated {
+		if ref.Mode == proto.ModeContinue {
+			if best == nil || s.Time.Updated > best.Time.Updated {
+				best = s
+			}
+			continue
+		}
+		if ref.Taken[s.ID] || time.UnixMilli(s.Time.Created).Before(ref.StartedAt.Add(-2*time.Second)) {
+			continue
+		}
+		if best == nil || s.Time.Created > best.Time.Created {
 			best = s
 		}
 	}
-	if best == nil {
-		return providers.SessionInfo{}, false, nil
+	if best == nil || ref.Taken[best.ID] {
+		return "", false
 	}
-	if ref.Mode == proto.ModeNew && time.UnixMilli(best.Time.Created).Before(ref.StartedAt.Add(-5*time.Second)) {
-		return providers.SessionInfo{}, false, nil
-	}
-	return providers.SessionInfo{AgentSessionID: best.ID}, true, nil
+	return best.ID, true
 }

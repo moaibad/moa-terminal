@@ -57,7 +57,7 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	cfgDir := p.deps.Paths.ProviderConfig("claude")
 	settings, err := writeSettings(filepath.Join(cfgDir, "settings.json"), req.StateDir, p.deps.DaemonExe)
 	if err != nil {
-		return providers.LaunchSpec{}, fmt.Errorf("settings claude: %w", err)
+		return providers.LaunchSpec{}, fmt.Errorf("claude settings: %w", err)
 	}
 	args = append(args, "--settings", settings)
 	if f := filepath.Join(cfgDir, "mcp.json"); fileExists(f) {

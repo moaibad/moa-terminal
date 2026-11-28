@@ -5,11 +5,13 @@ package opencode
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"moa/core/providers"
@@ -17,13 +19,16 @@ import (
 )
 
 type Provider struct {
-	deps   providers.Deps
-	http   *http.Client
-	models providers.ModelCache
+	deps providers.Deps
+	http *http.Client
+	// httpLong loads whole conversations (GET /session/{id}/message), which
+	// take longer than 5 s on long ones.
+	httpLong *http.Client
+	models   providers.ModelCache
 }
 
 func New(d providers.Deps) *Provider {
-	return &Provider{deps: d, http: &http.Client{Timeout: 5 * time.Second}}
+	return &Provider{deps: d, http: &http.Client{Timeout: 5 * time.Second}, httpLong: &http.Client{Timeout: 60 * time.Second}}
 }
 
 func (p *Provider) ID() string { return "opencode" }
@@ -54,23 +59,49 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		args = append(args, "--session", req.ResumeID)
 	}
 	args = append(args, "--port", strconv.Itoa(port), "--hostname", "127.0.0.1")
-	if req.Model != "" {
+	// A continued conversation keeps its own model just like a resumed one
+	// (see ResumeKeepsModel), so --model would only be ignored there.
+	if req.Model != "" && req.Mode != proto.ModeContinue {
 		args = append(args, "--model", req.Model)
 	}
 	// The TUI has no effort flag (--variant exists only for `opencode run`).
 	args = append(args, req.Profile.Args...)
 
 	env := req.Env.Clone()
-	if req.Profile.SkipPermissions && env.Get("OPENCODE_CONFIG_CONTENT") == "" {
-		env.Set("OPENCODE_CONFIG_CONTENT", allowAll)
-	}
 	if f := filepath.Join(p.deps.Paths.ProviderConfig("opencode"), "opencode.json"); fileExists(f) {
 		env.Set("OPENCODE_CONFIG", f)
 	}
 	for k, v := range req.Profile.Env {
 		env.Set(k, v)
 	}
+	if req.Profile.SkipPermissions {
+		merged, err := withAllowAll(env.Get("OPENCODE_CONFIG_CONTENT"))
+		if err != nil {
+			return providers.LaunchSpec{}, err
+		}
+		env.Set("OPENCODE_CONFIG_CONTENT", merged)
+	}
 	return providers.LaunchSpec{Binary: bin, Args: args, Env: env, AgentSessionID: agentID, Meta: map[string]string{"port": strconv.Itoa(port)}}, nil
+}
+
+// withAllowAll adds "permission":"allow" to inline config the user (or the
+// profile) already passes in OPENCODE_CONFIG_CONTENT, keeping the rest:
+// replacing it would drop their settings, skipping it would silently ignore
+// skipPermissions.
+func withAllowAll(content string) (string, error) {
+	if strings.TrimSpace(content) == "" {
+		return allowAll, nil
+	}
+	cfg := map[string]any{}
+	if err := json.Unmarshal([]byte(content), &cfg); err != nil || cfg == nil {
+		return "", fmt.Errorf("OPENCODE_CONFIG_CONTENT is not a JSON object, so skipPermissions can't be added to it")
+	}
+	cfg["permission"] = "allow"
+	b, err := json.Marshal(cfg)
+	if err != nil {
+		return "", err
+	}
+	return string(b), nil
 }
 
 func (p *Provider) EncodeText(text string) []byte { return providers.BracketedPaste(text) }
