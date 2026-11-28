@@ -2,6 +2,8 @@
   import Icon from "../../core/ui/Icon.svelte";
   import { openURL } from "../../core/wails";
   import { askKind } from "../prompts/store.svelte";
+  import { tabs } from "../tabs/store.svelte";
+  import { activityLine, DEBOUNCE_MS, track, type BusyTrack } from "./activity";
   import Message from "./Message.svelte";
   import { chats, subscribeChat } from "./store.svelte";
 
@@ -22,6 +24,35 @@
 
   $effect(() => {
     if (visible) void subscribeChat(sessionId);
+  });
+
+  // Busy history per tab, for the activity line's timer. Every tab is
+  // tracked, so switching to a busy one doesn't restart its clock.
+  const tracks: Record<string, BusyTrack> = {};
+  let now = $state(Date.now());
+  $effect(() => {
+    const t = Date.now();
+    for (const [id, c] of Object.entries(chats)) {
+      const opened = Date.parse(tabs.sessions.find((s) => s.id === id)?.createdAt ?? "");
+      tracks[id] = track(tracks[id], c.busy, t, Number.isFinite(opened) ? opened : 0);
+    }
+    for (const id of Object.keys(tracks)) if (!chats[id]) delete tracks[id];
+    now = t;
+  });
+  // Shown only once the transcript is loaded, never next to "Preparing".
+  const showActivity = $derived(!!chat?.ready && !chat.error && chat.busy && !askKind(sessionId));
+  const activity = $derived(showActivity && chat ? activityLine(chat.messages, tracks[sessionId], now) : null);
+  // The clock ticks only while someone can see it; the first tick lands
+  // just after the debounce so a real turn shows without waiting a second.
+  $effect(() => {
+    if (!visible || !showActivity) return;
+    const tick = () => (now = Date.now());
+    const first = setTimeout(tick, DEBOUNCE_MS + 20);
+    const every = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(every);
+    };
   });
 
   // Keep the view at the bottom while pinned, whenever messages change, the
@@ -95,8 +126,10 @@
       {#each chat?.messages ?? [] as m (m.id)}
         <Message message={m} openLastEdit={m.id === lastAssistant} />
       {/each}
-      {#if chat?.busy && !askKind(sessionId)}
-        <div class="faint busy"><Icon name="loader" size={13} spin /> Working…</div>
+      {#if activity}
+        <div class="faint busy" title={activity.label}>
+          <Icon name="loader" size={13} spin /><span class="what">{activity.label}</span><span class="time">· {activity.elapsed}</span>
+        </div>
       {/if}
     </div>
   </div>
@@ -111,6 +144,8 @@
   .scroll { flex: 1; overflow: auto; }
   .col { max-width: 860px; margin: 0 auto; padding: 16px 18px 24px; display: flex; flex-direction: column; gap: 12px; }
   .center { text-align: center; margin-top: 40px; }
-  .busy { font-size: 12px; }
+  .busy { font-size: 12px; display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .time { flex: none; font-variant-numeric: tabular-nums; }
   .bottom { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); background: var(--bg-2); font-size: 12px; }
 </style>

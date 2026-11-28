@@ -1,10 +1,14 @@
 import { rpc } from "../../core/rpc";
 import type { ModelsReply } from "../../core/types";
+import { canonical, effortForModel } from "./efforts";
 
 /** The model/effort picked for a profile; "" means the agent's default. */
 export interface Choice { model: string; effort: string }
 
-interface ListState { models: ModelsReply["models"]; efforts: string[]; resumeKeepsModel: boolean; loading: boolean; error: string }
+interface ListState {
+  models: ModelsReply["models"]; efforts: string[]; resumeKeepsModel: boolean; perModelEfforts: boolean;
+  loading: boolean; error: string;
+}
 
 // Choices are remembered per profile, so New starts with the last pick.
 const KEY = "moa.modelChoice";
@@ -34,17 +38,43 @@ export function remember(profileId: string, c: Choice) {
 export function loadModels(profileId: string, force = false) {
   const cur = models.lists[profileId];
   if (cur && !force && (cur.loading || !cur.error)) return;
-  models.lists[profileId] = { models: cur?.models ?? [], efforts: cur?.efforts ?? [], resumeKeepsModel: cur?.resumeKeepsModel ?? false, loading: true, error: "" };
+  models.lists[profileId] = {
+    models: cur?.models ?? [], efforts: cur?.efforts ?? [], resumeKeepsModel: cur?.resumeKeepsModel ?? false,
+    perModelEfforts: cur?.perModelEfforts ?? false, loading: true, error: "",
+  };
   rpc
     .call<ModelsReply>("models.list", { profileId })
-    .then((r) => (models.lists[profileId] = { models: r.models ?? [], efforts: r.efforts ?? [], resumeKeepsModel: !!r.resumeKeepsModel, loading: false, error: "" }))
+    .then((r) => {
+      models.lists[profileId] = {
+        models: r.models ?? [], efforts: r.efforts ?? [], resumeKeepsModel: !!r.resumeKeepsModel,
+        perModelEfforts: !!r.perModelEfforts, loading: false, error: "",
+      };
+      fixRemembered(profileId);
+    })
     .catch((e) => {
-      models.lists[profileId] = { models: [], efforts: [], resumeKeepsModel: false, loading: false, error: e instanceof Error ? e.message : String(e) };
+      models.lists[profileId] = {
+        models: [], efforts: [], resumeKeepsModel: false, perModelEfforts: false, loading: false,
+        error: e instanceof Error ? e.message : String(e),
+      };
     });
 }
 
-/** "Opus · high", the agent's own name for its model when it reported one. */
-export function modelLabel(profileId: string, model: string, effort: string, reported = ""): string {
-  const name = reported || models.lists[profileId]?.models.find((m) => m.id === model)?.name || model || "Default model";
-  return effort ? `${name} · ${effort}` : name;
+// A pick remembered before efforts were per model may pair a model with an
+// effort it doesn't take, which the daemon refuses: New would then fail with
+// no tab left to change the pick from.
+function fixRemembered(profileId: string) {
+  const c = models.choices[profileId];
+  const list = models.lists[profileId];
+  if (!c || !list) return;
+  const cur = canonical(list, c.model, c.effort);
+  const effort = effortForModel(list, cur.model, cur.effort);
+  if (cur.model !== c.model || effort !== c.effort) remember(profileId, { ...c, model: cur.model, effort });
+}
+
+/** The model's name ("Opus"), the agent's own name for it when it reported
+ *  one. The effort has a chip of its own. */
+export function modelLabel(profileId: string, model: string, reported = ""): string {
+  const list = models.lists[profileId];
+  const id = canonical(list, model, "").model;
+  return reported || list?.models.find((m) => m.id === id)?.name || model || "Default model";
 }
