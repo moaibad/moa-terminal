@@ -40,13 +40,21 @@ const md = new Marked({
   renderer: {
     code({ text, lang }) {
       const l = (lang ?? "").split(/\s/)[0];
-      return `<div class="code"><div class="code-head"><span>${escapeHtml(l)}</span><button class="copy" data-copy>Copy</button></div><pre><code class="hljs">${highlight(text, l)}</code></pre></div>`;
+      return `<div class="code"><div class="code-head"><span>${escapeHtml(l)}</span><span class="copy" data-copy role="button" tabindex="0">Copy</span></div><pre><code class="hljs">${highlight(text, l)}</code></pre></div>`;
     },
   },
 });
 
+// Agent output is untrusted and lands in the window that holds the chat bar
+// and the session controls, so nothing interactive or styled may get
+// through: a form or button could post or trigger page actions, and style
+// could overlay a fake dialog. (The code block's Copy is a span for this
+// reason; ChatView handles its clicks.)
+const forbidTags = ["form", "button", "input", "textarea", "select", "option", "optgroup", "fieldset", "label", "dialog", "style", "iframe", "object", "embed"];
+const forbidAttr = ["style", "action", "formaction", "method", "enctype", "form", "popover", "popovertarget", "popovertargetaction", "command", "commandfor", "autofocus"];
+
 /** Markdown → sanitized HTML (agent output is untrusted text). */
 export function renderMarkdown(src: string): string {
   const html = md.parse(src, { async: false }) as string;
-  return DOMPurify.sanitize(html, { ADD_ATTR: ["data-copy"] });
+  return DOMPurify.sanitize(html, { FORBID_TAGS: forbidTags, FORBID_ATTR: forbidAttr });
 }

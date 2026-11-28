@@ -46,7 +46,8 @@
   .md :global(code) { font-family: var(--mono); font-size: 12px; background: var(--bg-2); padding: 1px 4px; border-radius: 4px; }
   .md :global(.code) { border: 1px solid var(--border); border-radius: var(--radius); margin: 6px 0; overflow: hidden; }
   .md :global(.code-head) { display: flex; justify-content: space-between; align-items: center; padding: 2px 8px; background: var(--bg-2); color: var(--text-3); font-size: 11px; }
-  .md :global(.code-head .copy) { border: 0; padding: 1px 6px; font-size: 11px; color: var(--text-2); }
+  .md :global(.code-head .copy) { padding: 1px 6px; font-size: 11px; color: var(--text-2); cursor: pointer; border-radius: 4px; user-select: none; }
+  .md :global(.code-head .copy:hover) { color: var(--text); background: var(--bg-3); }
   .md :global(pre) { margin: 0; padding: 8px 10px; overflow: auto; background: var(--term-bg); }
   .md :global(pre code) { background: none; padding: 0; }
   .md :global(table) { border-collapse: collapse; margin: 6px 0; }

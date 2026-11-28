@@ -24,14 +24,26 @@
   // Deleting a conversation that is open closes its tab first.
   const open = $derived(tabs.sessions.some((s) => s.agentSessionId === entry.id));
 
+  // Set once Enter, Escape or blur decided the edit, so the blur that follows
+  // Enter (the input disappears) or Escape doesn't save again, or at all.
+  let settled = false;
+
   function startRename() {
     title = entry.title;
     error = "";
+    settled = false;
     editing = true;
     queueMicrotask(() => input?.select());
   }
 
+  function cancelRename() {
+    settled = true;
+    editing = false;
+  }
+
   async function saveRename() {
+    if (settled) return;
+    settled = true;
     const t = title.trim();
     if (!t || t === entry.title) {
       editing = false;
@@ -43,6 +55,7 @@
       onchanged();
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+      settled = false; // still editing: let the user retry or cancel
     }
   }
 
@@ -57,10 +70,13 @@
   }
 
   function onkeydown(e: KeyboardEvent) {
-    if (e.key === "Enter") void saveRename();
-    else if (e.key === "Escape") {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void saveRename();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
       e.stopPropagation();
-      editing = false;
+      cancelRename();
     }
   }
 </script>

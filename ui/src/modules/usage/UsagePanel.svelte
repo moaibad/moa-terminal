@@ -19,7 +19,7 @@
           <Icon name="refresh" size={13} spin={usage.refreshing} />
         </button>
       </div>
-      {#if !data || data.windows.length === 0}
+      {#if !data || !data.windows?.length}
         <div class="faint small">{data?.error ? data.error : p.provider === "claude" ? "Shows up after the first reply." : "No data yet."}</div>
       {:else}
         {@const groups = grouped(data.windows)}

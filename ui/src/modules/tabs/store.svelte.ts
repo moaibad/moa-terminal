@@ -2,7 +2,7 @@ import { rpc } from "../../core/rpc";
 import type { Session, SessionCreateReply, SessionMode } from "../../core/types";
 import { onConnected } from "../connection/store.svelte";
 import { choiceFor, type Choice } from "../models/store.svelte";
-import { config } from "../profiles/store.svelte";
+import { config, profileById } from "../profiles/store.svelte";
 
 export type View = "chat" | "terminal";
 
@@ -75,6 +75,18 @@ export function viewOf(id: string): View {
   return tabs.views[id] ?? config.snap?.ui.defaultView ?? "chat";
 }
 
+/** Whether the tab's agent has a chat view. Unknown (config not loaded
+ *  yet) counts as no, so nothing offers a view that may not exist. */
+export function chatSupported(s: Session): boolean {
+  return profileById(s.profileId)?.capabilities.transcript ?? false;
+}
+
+/** The view the tab actually shows: agents without a chat view always
+ *  show their terminal, whatever was stored. */
+export function effectiveView(s: Session): View {
+  return chatSupported(s) ? viewOf(s.id) : "terminal";
+}
+
 export function setView(id: string, v: View) {
   tabs.views[id] = v;
   saveViews();
@@ -112,40 +124,71 @@ export async function openSession(projectId: string, profileId: string, mode: Se
   }
 }
 
+/** Moves tab `id` to position `at` (clamped), e.g. where the tab it
+ *  replaces used to be. */
+function placeAt(id: string, at: number) {
+  const i = tabs.sessions.findIndex((x) => x.id === id);
+  const want = Math.min(at, tabs.sessions.length - 1);
+  if (want >= 0 && i >= 0 && i !== want) tabs.sessions.splice(want, 0, ...tabs.sessions.splice(i, 1));
+}
+
+/** The model/effort a tab was launched with. */
+function ownChoice(s: Session): Choice {
+  return { model: s.model ?? "", effort: s.effort ?? "" };
+}
+
 /** Restarts a tab with another model/effort, in the same place: a new
  *  session while there is no conversation yet, otherwise the same
- *  conversation resumed. The old tab closes first, since a conversation that
- *  is still open would just be focused instead of resumed. */
+ *  conversation resumed. */
 export async function relaunch(s: Session, choice: Choice, resume: boolean) {
   if (resume && !s.agentSessionId) return;
   const at = tabs.sessions.findIndex((x) => x.id === s.id);
   const view = viewOf(s.id);
   let next: Session | undefined;
   if (resume) {
-    await closeSession(s.id);
+    // The old tab must close first: the daemon focuses a conversation that
+    // is still open instead of resuming it. If the resume then fails, the
+    // conversation is reopened with the options it ran with, so a bad pick
+    // doesn't cost the tab; the conversation stays in history either way.
+    if (!(await closeSession(s.id))) return;
     next = await openSession(s.projectId, s.profileId, "resume", s.agentSessionId, choice);
+    if (!next) {
+      const why = tabs.error;
+      next = await openSession(s.projectId, s.profileId, "resume", s.agentSessionId, ownChoice(s));
+      tabs.error = next
+        ? `Could not restart with the new model (${why}). The conversation was reopened as it was.`
+        : `Could not restart the conversation (${why}). Resume it from the project's history.`;
+    }
   } else {
+    // No conversation to lose: the old tab stays until the new one exists.
     next = await openSession(s.projectId, s.profileId, "new", "", choice);
-    if (next) await closeSession(s.id);
+    if (next && next.id !== s.id) await closeSession(s.id);
   }
   if (!next) return;
-  const i = tabs.sessions.findIndex((x) => x.id === next.id);
-  const want = Math.min(at, tabs.sessions.length - 1);
-  if (want >= 0 && i >= 0 && i !== want) tabs.sessions.splice(want, 0, ...tabs.sessions.splice(i, 1));
+  placeAt(next.id, at);
   setView(next.id, view);
 }
 
-export async function closeSession(id: string) {
+/** Closes a tab (stopping its agent). Returns false if the daemon refused. */
+export async function closeSession(id: string): Promise<boolean> {
   try {
     await rpc.call("session.remove", { id });
+    return true;
   } catch (e) {
     tabs.error = e instanceof Error ? e.message : String(e);
+    return false;
   }
 }
 
-/** Restart an exited tab: resume its conversation when we know it. */
+/** Restarts an exited tab in its place, with the model/effort it ran with:
+ *  resumes its conversation when we know it. */
 export async function rerun(s: Session) {
+  const at = tabs.sessions.findIndex((x) => x.id === s.id);
+  const view = viewOf(s.id);
   const mode: SessionMode = s.agentSessionId ? "resume" : "continue";
-  await openSession(s.projectId, s.profileId, mode, s.agentSessionId);
-  if (!tabs.error) await closeSession(s.id);
+  const next = await openSession(s.projectId, s.profileId, mode, s.agentSessionId, ownChoice(s));
+  if (!next || next.id === s.id) return;
+  await closeSession(s.id);
+  placeAt(next.id, at);
+  setView(next.id, view);
 }

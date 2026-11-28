@@ -14,7 +14,7 @@
   import { watchPrompts } from "./modules/prompts/store.svelte";
   import ExitedNotice from "./modules/tabs/ExitedNotice.svelte";
   import TabBar from "./modules/tabs/TabBar.svelte";
-  import { activeSession, cycleTab, setView, tabs, toggleView, viewOf } from "./modules/tabs/store.svelte";
+  import { activeSession, chatSupported, cycleTab, effectiveView as viewShown, setView, tabs, toggleView } from "./modules/tabs/store.svelte";
   import TerminalView from "./modules/terminal/TerminalView.svelte";
   import { terminals } from "./modules/terminal/terminal";
 
@@ -22,16 +22,23 @@
   onMount(() => void connect());
 
   const session = $derived(activeSession());
-  const view = $derived(session ? viewOf(session.id) : "chat");
-  const chatOk = $derived(session ? (profileById(session.profileId)?.capabilities.transcript ?? false) : false);
-  const effectiveView = $derived(chatOk ? view : "terminal");
+  const chatOk = $derived(session ? chatSupported(session) : false);
+  const effectiveView = $derived(session ? viewShown(session) : "chat");
+  let stage = $state<HTMLDivElement>();
 
   // A terminal is created when its tab is first shown (the daemon replays the
   // screen), so background sessions cost no renderer memory. Structured
   // prompts are watched for every session.
   $effect(() => {
     if (config.snap) terminals.configure(config.snap.terminal);
+  });
+  $effect(() => {
     for (const s of tabs.sessions) watchPrompts(s.id);
+  });
+  // Hidden terminals are sized to the area a shown one fills (the stage),
+  // so a tab only ever seen in Chat still gets the right PTY size.
+  $effect(() => {
+    terminals.setFrame(stage ?? null);
   });
   $effect(() => {
     if (session) terminals.ensure(session.id);
@@ -46,7 +53,7 @@
     } else if (e.ctrlKey && e.shiftKey && k === "b") {
       e.preventDefault();
       toggleSidebar();
-    } else if (e.ctrlKey && e.shiftKey && k === "m" && session) {
+    } else if (e.ctrlKey && e.shiftKey && k === "m" && session && chatOk) {
       e.preventDefault();
       toggleView(session.id);
     }
@@ -68,16 +75,20 @@
         {#if session.state === "exited"}<ExitedNotice {session} />{/if}
         <!-- Chat: conversation + the chat bar. Terminal: the terminal alone,
              typed into directly. -->
-        <ChatView sessionId={session.id} visible={effectiveView === "chat"} />
-        <TerminalView sessionId={session.id} visible={effectiveView === "terminal"} />
-        {#if effectiveView === "chat"}
-          <!-- What the agent waits on sits right above the chat bar, so it
-               can't scroll out of sight. -->
-          <div class="dock">
-            <AskCard sessionId={session.id} agentName={profileById(session.profileId)?.name ?? session.provider} onterminal={() => setView(session.id, "terminal")} />
-          </div>
-          <ChatBar {session} />
-        {/if}
+        <div class="stage" bind:this={stage}>
+          <ChatView sessionId={session.id} visible={effectiveView === "chat"} />
+          <TerminalView sessionId={session.id} visible={effectiveView === "terminal"} />
+          {#if effectiveView === "chat"}
+            <!-- What the agent waits on sits right above the chat bar, so it
+                 can't scroll out of sight. -->
+            <div class="dock">
+              <AskCard sessionId={session.id} agentName={profileById(session.profileId)?.name ?? session.provider} onterminal={() => setView(session.id, "terminal")} />
+            </div>
+            <!-- Keyed: a half-typed message must never carry over to (and be
+                 sent in) another tab. Drafts are kept per tab instead. -->
+            {#key session.id}<ChatBar {session} />{/key}
+          {/if}
+        </div>
       {:else}
         <div class="empty">
           {#if connection.status === "connecting"}
@@ -96,6 +107,7 @@
   .app { display: flex; flex-direction: column; height: 100%; }
   .main { flex: 1; display: flex; min-height: 0; }
   .work { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .dock { flex: none; width: 100%; max-width: 888px; margin: 0 auto; padding: 0 14px; max-height: 50vh; overflow: auto; }
   .dock:empty { display: none; }
   .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--text-2); }

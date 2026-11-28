@@ -1,16 +1,17 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
-  import { profileById } from "../profiles/store.svelte";
-  import { activeSession, setView, viewOf } from "../tabs/store.svelte";
+  import { activeSession, chatSupported, effectiveView, setView } from "../tabs/store.svelte";
 
   const s = $derived(activeSession());
-  const view = $derived(s ? viewOf(s.id) : "chat");
-  const chatOk = $derived(s ? (profileById(s.profileId)?.capabilities.transcript ?? true) : false);
+  // Agents without a chat view only have their terminal: no toggle at all.
+  const chatOk = $derived(s ? chatSupported(s) : false);
+  // What the tab shows, not what was stored for it.
+  const view = $derived(s ? effectiveView(s) : "chat");
 </script>
 
-{#if s}
+{#if s && chatOk}
   <div class="toggle" role="group" aria-label="View">
-    <button class:on={view === "chat"} disabled={!chatOk} title={chatOk ? "Chat (Ctrl+Shift+M)" : "Chat view is not supported for this agent yet"} onclick={() => setView(s.id, "chat")}>
+    <button class:on={view === "chat"} title="Chat (Ctrl+Shift+M)" onclick={() => setView(s.id, "chat")}>
       <Icon name="message" size={14} /> Chat
     </button>
     <button class:on={view === "terminal"} title="Terminal (Ctrl+Shift+M)" onclick={() => setView(s.id, "terminal")}>

@@ -7,7 +7,11 @@
 
   let { sessionId, visible }: { sessionId: string; visible: boolean } = $props();
   let scroller = $state<HTMLDivElement>();
-  let pinned = $state(true); // follow new output unless the user scrolled up
+  // One view serves every tab, so following new output ("pinned", unless
+  // the user scrolled up) and the scroll position are kept per session.
+  const pins = $state<Record<string, boolean>>({});
+  const offsets = new Map<string, number>();
+  const pinned = $derived(pins[sessionId] ?? true);
 
   const chat = $derived(chats[sessionId]);
   const lastAssistant = $derived.by(() => {
@@ -20,24 +24,42 @@
     if (visible) void subscribeChat(sessionId);
   });
 
-  // Keep the view at the bottom while pinned, whenever messages change.
+  // Keep the view at the bottom while pinned, whenever messages change, the
+  // tab changes or the view is shown again. Not while hidden: a
+  // display:none element can't scroll and loses its position, so coming
+  // back from Terminal must scroll again.
   $effect(() => {
     void chat?.messages.length;
     void chat?.messages[chat.messages.length - 1];
-    if (pinned && scroller) queueMicrotask(() => scroller && (scroller.scrollTop = scroller.scrollHeight));
+    const id = sessionId;
+    if (!visible || !scroller) return;
+    const follow = pinned;
+    queueMicrotask(() => {
+      if (!scroller || id !== sessionId) return;
+      scroller.scrollTop = follow ? scroller.scrollHeight : (offsets.get(id) ?? scroller.scrollHeight);
+    });
   });
 
   function onscroll() {
-    if (!scroller) return;
-    pinned = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
+    if (!scroller || !visible) return;
+    pins[sessionId] = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
+    offsets.set(sessionId, scroller.scrollTop);
   }
 
   function toBottom() {
-    pinned = true;
+    pins[sessionId] = true;
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }
 
-  // Links open in the browser; code blocks get a copy button.
+  function copyCode(t: HTMLElement) {
+    const code = t.closest(".code")?.querySelector("code")?.textContent ?? "";
+    void navigator.clipboard.writeText(code);
+    t.textContent = "Copied";
+    setTimeout(() => (t.textContent = "Copy"), 1200);
+  }
+
+  // Links open in the browser; code blocks get a copy control (a span: the
+  // sanitizer allows no buttons in agent output).
   function onclick(e: MouseEvent) {
     const t = e.target as HTMLElement;
     const a = t.closest("a");
@@ -46,18 +68,22 @@
       openURL(a.href);
       return;
     }
-    if (t.matches("button[data-copy]")) {
-      const code = t.closest(".code")?.querySelector("code")?.textContent ?? "";
-      void navigator.clipboard.writeText(code);
-      t.textContent = "Copied";
-      setTimeout(() => (t.textContent = "Copy"), 1200);
+    const copy = t.closest<HTMLElement>("[data-copy]");
+    if (copy) copyCode(copy);
+  }
+
+  function onkeydown(e: KeyboardEvent) {
+    const t = e.target as HTMLElement;
+    if ((e.key === "Enter" || e.key === " ") && t.matches("[data-copy]")) {
+      e.preventDefault();
+      copyCode(t);
     }
   }
 </script>
 
 <div class="wrap" class:hidden={!visible}>
-  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-  <div class="scroll" bind:this={scroller} {onscroll} {onclick}>
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="scroll" bind:this={scroller} {onscroll} {onclick} {onkeydown}>
     <div class="col">
       {#if chat?.error}
         <div class="faint center">{chat.error}</div>

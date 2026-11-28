@@ -18,9 +18,11 @@ export function left(w: UsageWindow): number {
 }
 
 /** Windows grouped by their group name (agy: per model family), in order. */
-export function grouped(ws: UsageWindow[]): [string, UsageWindow[]][] {
+// Window lists may be null: the daemon sends that when a provider's first
+// poll failed.
+export function grouped(ws: UsageWindow[] | null | undefined): [string, UsageWindow[]][] {
   const out = new Map<string, UsageWindow[]>();
-  for (const w of ws) {
+  for (const w of ws ?? []) {
     if (!out.has(w.group)) out.set(w.group, []);
     out.get(w.group)!.push(w);
   }
@@ -28,7 +30,7 @@ export function grouped(ws: UsageWindow[]): [string, UsageWindow[]][] {
 }
 
 /** The tightest limit: the smallest percent left of the enabled windows. */
-export function tightest(ws: UsageWindow[]): number | null {
-  const vals = ws.filter((w) => !w.disabled).map(left);
+export function tightest(ws: UsageWindow[] | null | undefined): number | null {
+  const vals = (ws ?? []).filter((w) => !w.disabled).map(left);
   return vals.length ? Math.min(...vals) : null;
 }
