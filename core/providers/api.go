@@ -1,0 +1,131 @@
+// Package providers defines what an agent CLI integration must (and may)
+// implement. Concrete providers live in sub-folders; the registry package
+// lists them.
+package providers
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"moa/core/config"
+	"moa/core/home"
+	"moa/core/launcher"
+	"moa/proto"
+)
+
+// Deps is what every provider gets at construction.
+type Deps struct {
+	Paths home.Paths
+	Log   *slog.Logger
+	// Env returns a fresh clean user environment.
+	Env func() launcher.Env
+	// Resolve finds a binary by name, honouring device.json overrides.
+	Resolve func(name string) (launcher.Command, error)
+	// DaemonExe is the moa_daemon.exe path used in hook/statusline commands.
+	DaemonExe string
+}
+
+// LaunchRequest describes the session to start.
+type LaunchRequest struct {
+	Project      config.Project
+	Profile      config.Profile
+	Mode         proto.SessionMode
+	ResumeID     string
+	MoaSessionID string
+	Env          launcher.Env // clean env + MOA_* vars; provider may add more
+	StateDir     string       // ~/.moa/state/sessions/<id>, already created
+}
+
+// LaunchSpec is what the session manager runs: Binary + Args in Project.Dir.
+type LaunchSpec struct {
+	Binary         launcher.Command
+	Args           []string
+	Env            launcher.Env
+	AgentSessionID string            // known up front (e.g. claude --session-id)
+	Meta           map[string]string // provider-private (e.g. opencode port)
+}
+
+// Provider is the required part of an integration.
+type Provider interface {
+	ID() string
+	Launch(ctx context.Context, req LaunchRequest) (LaunchSpec, error)
+	// EncodeText turns chat-bar text into bytes for the PTY.
+	EncodeText(text string) []byte
+	// InterruptKeys is what the Stop button sends.
+	InterruptKeys() []byte
+}
+
+// SessionRef is a running session as capabilities see it.
+type SessionRef struct {
+	MoaID          string
+	ProjectDir     string
+	Mode           proto.SessionMode
+	AgentSessionID string
+	TranscriptPath string
+	Meta           map[string]string
+	StartedAt      time.Time
+}
+
+// SessionInfo is learned after start (from hooks or by polling the agent).
+type SessionInfo struct {
+	AgentSessionID string
+	TranscriptPath string
+}
+
+// ---- optional capabilities (checked with type assertions) ----
+
+type HistoryProvider interface {
+	ListHistory(ctx context.Context, projectDir string) ([]proto.HistoryEntry, error)
+}
+
+// UsagePoller is polled on an interval (agy /usage).
+type UsagePoller interface {
+	PollUsage(ctx context.Context) ([]proto.UsageWindow, error)
+	PollInterval() time.Duration
+}
+
+// UsageIngester extracts usage from statusline payloads (claude).
+type UsageIngester interface {
+	UsageFromStatusline(payload []byte) ([]proto.UsageWindow, bool)
+}
+
+type TranscriptProvider interface {
+	LoadTranscript(ctx context.Context, ref SessionRef) ([]proto.Message, error)
+}
+
+// SessionResolver finds the agent's own session id after start when it
+// could not be known up front (agy new/continue, opencode).
+type SessionResolver interface {
+	ResolveSession(ctx context.Context, ref SessionRef) (SessionInfo, bool, error)
+}
+
+// HookConsumer learns session info and "needs input" from hook payloads.
+type HookConsumer interface {
+	SessionFromHook(payload []byte) (SessionInfo, bool)
+	// NeedsInputFromHook returns (needsInput, known). known=false means the
+	// payload says nothing about input state.
+	NeedsInputFromHook(payload []byte) (needsInput bool, known bool)
+}
+
+type PromptProvider interface {
+	LoadPrompts(ctx context.Context, ref SessionRef) ([]proto.Prompt, error)
+	// AnswerPrompt returns bytes to write to the PTY (nil if answered via API).
+	AnswerPrompt(ctx context.Context, ref SessionRef, p proto.Prompt, a proto.PromptAnswer) ([]byte, error)
+}
+
+// Capabilities reports which optional parts a provider implements.
+func Capabilities(p Provider) proto.ProfileCapabilities {
+	_, h := p.(HistoryProvider)
+	_, u1 := p.(UsagePoller)
+	_, u2 := p.(UsageIngester)
+	_, t := p.(TranscriptProvider)
+	_, pr := p.(PromptProvider)
+	return proto.ProfileCapabilities{History: h, Usage: u1 || u2, Transcript: t, Prompts: pr}
+}
+
+// BracketedPaste wraps text so multi-line input arrives as one paste and is
+// submitted with a single Enter (verified with claude in spike S1/S4).
+func BracketedPaste(text string) []byte {
+	return []byte("\x1b[200~" + text + "\x1b[201~\r")
+}

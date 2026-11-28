@@ -1,0 +1,174 @@
+package agy
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+
+	"moa/core/providers"
+	"moa/proto"
+)
+
+// acpUpdate covers the session/update variants moa renders; others are ignored.
+type acpUpdate struct {
+	SessionUpdate string          `json:"sessionUpdate"`
+	Content       json.RawMessage `json:"content"`
+	ToolCallID    string          `json:"toolCallId"`
+	Title         string          `json:"title"`
+	Kind          string          `json:"kind"`
+	Status        string          `json:"status"`
+	RawInput      json.RawMessage `json:"rawInput"`
+	RawOutput     json.RawMessage `json:"rawOutput"`
+	Entries       []struct {
+		Content string `json:"content"`
+		Status  string `json:"status"`
+	} `json:"entries"`
+}
+
+type contentBlock struct {
+	Type    string `json:"type"`
+	Text    string `json:"text"`
+	Path    string `json:"path"`
+	OldText string `json:"oldText"`
+	NewText string `json:"newText"`
+	Content *struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	} `json:"content"`
+}
+
+func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef) ([]proto.Message, error) {
+	if ref.AgentSessionID == "" {
+		return nil, nil
+	}
+	ups, err := p.acp.LoadSession(ctx, ref.AgentSessionID, ref.ProjectDir)
+	if err != nil {
+		return nil, err
+	}
+	msgs := buildMessages(ups)
+	p.mu.Lock()
+	p.loaded[ref.MoaID] = loadedTranscript{agentID: ref.AgentSessionID, msgs: msgs}
+	p.mu.Unlock()
+	return msgs, nil
+}
+
+// buildMessages folds the replayed update stream into chat messages:
+// consecutive chunks of the same kind are merged.
+func buildMessages(ups []json.RawMessage) []proto.Message {
+	var (
+		msgs  []proto.Message
+		tools = map[string][2]int{} // toolCallId -> (msg, block)
+	)
+	cur := func(role string) *proto.Message {
+		if len(msgs) == 0 || msgs[len(msgs)-1].Role != role {
+			msgs = append(msgs, proto.Message{ID: fmt.Sprintf("m%d", len(msgs)), Role: role})
+		}
+		return &msgs[len(msgs)-1]
+	}
+	appendText := func(role, kind, text string) {
+		if text == "" {
+			return
+		}
+		m := cur(role)
+		if n := len(m.Blocks); n > 0 && m.Blocks[n-1].Kind == kind {
+			m.Blocks[n-1].Text += text
+			return
+		}
+		m.Blocks = append(m.Blocks, proto.Block{Kind: kind, Text: text})
+	}
+	for _, raw := range ups {
+		var u acpUpdate
+		if json.Unmarshal(raw, &u) != nil {
+			continue
+		}
+		switch u.SessionUpdate {
+		case "user_message_chunk":
+			appendText("user", "text", chunkText(u.Content))
+		case "agent_message_chunk":
+			appendText("assistant", "text", chunkText(u.Content))
+		case "agent_thought_chunk":
+			appendText("assistant", "thinking", chunkText(u.Content))
+		case "plan":
+			var b strings.Builder
+			b.WriteString("Rencana:\n")
+			for _, e := range u.Entries {
+				mark := "[ ]"
+				if e.Status == "completed" {
+					mark = "[x]"
+				}
+				b.WriteString("- " + mark + " " + e.Content + "\n")
+			}
+			appendText("assistant", "text", b.String())
+		case "tool_call":
+			m := cur("assistant")
+			t := &proto.ToolBlock{ID: u.ToolCallID, Name: u.Kind, Title: u.Title, Status: toolStatus(u.Status)}
+			if t.Title == "" {
+				t.Title = u.Kind
+			}
+			t.Input = providers.Truncate(providers.PrettyJSON(u.RawInput), providers.MaxToolInput)
+			applyToolContent(t, u.Content)
+			m.Blocks = append(m.Blocks, proto.Block{Kind: "tool", Tool: t})
+			tools[u.ToolCallID] = [2]int{len(msgs) - 1, len(m.Blocks) - 1}
+		case "tool_call_update":
+			pos, ok := tools[u.ToolCallID]
+			if !ok {
+				continue
+			}
+			t := msgs[pos[0]].Blocks[pos[1]].Tool
+			if u.Status != "" {
+				t.Status = toolStatus(u.Status)
+			}
+			if u.Title != "" {
+				t.Title = u.Title
+			}
+			applyToolContent(t, u.Content)
+			if t.Output == "" && len(u.RawOutput) > 0 {
+				t.Output = providers.Truncate(providers.PrettyJSON(u.RawOutput), providers.MaxToolOutput)
+			}
+		}
+	}
+	return msgs
+}
+
+func chunkText(raw json.RawMessage) string {
+	var c contentBlock
+	if json.Unmarshal(raw, &c) != nil {
+		return ""
+	}
+	if c.Type == "text" {
+		return c.Text
+	}
+	return ""
+}
+
+func applyToolContent(t *proto.ToolBlock, raw json.RawMessage) {
+	var blocks []contentBlock
+	if json.Unmarshal(raw, &blocks) != nil {
+		return
+	}
+	var texts []string
+	for _, b := range blocks {
+		switch b.Type {
+		case "diff":
+			t.Diff = &proto.Diff{File: b.Path, Old: providers.Truncate(b.OldText, providers.MaxToolOutput), New: providers.Truncate(b.NewText, providers.MaxToolOutput)}
+		case "content":
+			if b.Content != nil && b.Content.Type == "text" {
+				texts = append(texts, b.Content.Text)
+			}
+		}
+	}
+	if len(texts) > 0 {
+		t.Output = providers.Truncate(strings.Join(texts, "\n"), providers.MaxToolOutput)
+	}
+}
+
+func toolStatus(s string) string {
+	switch s {
+	case "completed":
+		return "done"
+	case "failed":
+		return "error"
+	}
+	return "running"
+}

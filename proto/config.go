@@ -1,0 +1,55 @@
+package proto
+
+type Project struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Path    string `json:"path"`    // as written in config
+	Dir     string `json:"dir"`     // resolved absolute folder
+	Missing bool   `json:"missing"` // folder does not exist
+}
+
+type Profile struct {
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Provider        string `json:"provider"`
+	SkipPermissions bool   `json:"skipPermissions"`
+	// Capabilities the provider implements, so the UI can hide what's missing.
+	Capabilities ProfileCapabilities `json:"capabilities"`
+}
+
+type ProfileCapabilities struct {
+	History    bool `json:"history"`
+	Usage      bool `json:"usage"`
+	Transcript bool `json:"transcript"`
+	Prompts    bool `json:"prompts"`
+}
+
+type UISettings struct {
+	DefaultView string `json:"defaultView"` // "chat" | "terminal"
+}
+
+type TerminalSettings struct {
+	FontFamily string `json:"fontFamily"`
+	FontSize   int    `json:"fontSize"`
+	Scrollback int    `json:"scrollback"`
+}
+
+type ConfigSnapshot struct {
+	Projects []Project       `json:"projects"`
+	Profiles []Profile       `json:"profiles"`
+	UI       UISettings      `json:"ui"`
+	Terminal TerminalSettings `json:"terminal"`
+	Errors   []string        `json:"errors"`
+	Paths    ConfigPaths     `json:"paths"`
+}
+
+type ConfigPaths struct {
+	Root   string `json:"root"`
+	Config string `json:"config"`
+}
+
+// UIState is small UI memory persisted by the daemon (sidebar, last profile).
+type UIState struct {
+	SidebarCollapsed bool   `json:"sidebarCollapsed"`
+	LastProfileID    string `json:"lastProfileId"`
+}

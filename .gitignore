@@ -1,0 +1,12 @@
+.task/
+.wails/
+build/bin/
+ui/dist/*
+!ui/dist/.gitkeep
+ui/node_modules/
+ui/bindings/
+*.syso
+*.exe
+.env*
+.claude/settings.local.json
+scratch/
