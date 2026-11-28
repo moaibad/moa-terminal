@@ -6,6 +6,7 @@ import (
 	"io"
 	"io/fs"
 	"os"
+	pathpkg "path"
 	"path/filepath"
 	"strings"
 
@@ -77,7 +78,8 @@ func withSource(in []proto.CommandOption, source string) []proto.CommandOption {
 	return out
 }
 
-// customCommands lists dir/**/*.md; a file in a subfolder is "ns:name".
+// customCommands lists dir/**/*.md, named by file; a subfolder goes into
+// Source ("project:frontend").
 func customCommands(dir, source string) []proto.CommandOption {
 	var out []proto.CommandOption
 	n := 0
@@ -101,17 +103,23 @@ func customCommands(dir, source string) []proto.CommandOption {
 		if n++; n > maxCommandFiles {
 			return fs.SkipAll
 		}
-		name := strings.TrimSuffix(filepath.ToSlash(rel), filepath.Ext(rel))
-		name = strings.ReplaceAll(name, "/", ":")
+		// Claude Code names a command by its file only: a subfolder shows
+		// in the description ("(project:frontend)"), not in the name.
+		rel = filepath.ToSlash(rel)
+		name := strings.TrimSuffix(pathpkg.Base(rel), pathpkg.Ext(rel))
 		if name == "" {
 			return nil
+		}
+		src := source
+		if sub := pathpkg.Dir(rel); sub != "." {
+			src = source + ":" + strings.ReplaceAll(sub, "/", ":")
 		}
 		fm, body := readFrontmatter(path)
 		desc := fm["description"]
 		if desc == "" {
 			desc = firstLine(body)
 		}
-		out = append(out, proto.CommandOption{Name: name, Description: clip(desc), Source: source})
+		out = append(out, proto.CommandOption{Name: name, Description: clip(desc), Source: src})
 		return nil
 	})
 	return out

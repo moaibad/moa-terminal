@@ -58,7 +58,9 @@
             ? question.allowText
               ? "Pick an option above or type your own answer"
               : "Pick an option above"
-            : `Message ${name}`,
+            : profile?.capabilities.commands
+              ? `Message ${name}, / for commands, @ for files`
+              : `Message ${name}, @ for files`,
   );
 
   async function send() {

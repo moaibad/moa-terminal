@@ -45,11 +45,11 @@ func TestListCommandsReadsCustomCommandsAndSkills(t *testing.T) {
 		}
 	}
 	want := map[string]proto.CommandOption{
-		"deploy":     {Name: "deploy", Description: "Ship it", Source: "user"},
-		"git:squash": {Name: "git:squash", Description: "Squash the branch", Source: "user"},
-		"pdf-tools":  {Name: "pdf-tools", Description: "Read and fill PDFs", Source: "skill"},
-		"test":       {Name: "test", Description: "Run the tests", Source: "project"},
-		"lint":       {Name: "lint", Description: "Lint it", Source: "skill"},
+		"deploy":    {Name: "deploy", Description: "Ship it", Source: "user"},
+		"squash":    {Name: "squash", Description: "Squash the branch", Source: "user:git"},
+		"pdf-tools": {Name: "pdf-tools", Description: "Read and fill PDFs", Source: "skill"},
+		"test":      {Name: "test", Description: "Run the tests", Source: "project"},
+		"lint":      {Name: "lint", Description: "Lint it", Source: "skill"},
 	}
 	for name, w := range want {
 		if got[name] != w {
