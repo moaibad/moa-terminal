@@ -165,7 +165,8 @@ func (s *Server) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn
 		s.o.Log.Warn("ws accept", "origin", r.Header.Get("Origin"), "err", err)
 		return nil, err
 	}
-	c.SetReadLimit(16 << 20)
+	// Room for a 20 MB attachment base64-encoded (4/3) plus the envelope.
+	c.SetReadLimit(32 << 20)
 	return c, nil
 }
 

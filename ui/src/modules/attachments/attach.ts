@@ -2,10 +2,9 @@
 // picking files out of clipboard/drop data, and putting the stored paths
 // into the message the agent gets.
 
-// The control socket refuses messages over 16 MiB and drops the
-// connection, so a file must stay under that once base64-encoded (4/3 of
-// its size) with room for the envelope. The daemon's own limit is higher.
-export const MAX_UPLOAD_BYTES = 12_000_000;
+// The daemon takes files up to 20 MB; its control socket reads messages up
+// to 32 MiB, which fits that base64-encoded (4/3) with the envelope.
+export const MAX_UPLOAD_BYTES = 20_000_000;
 
 const imageExt: Record<string, string> = {
   "image/png": "png",

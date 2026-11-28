@@ -8,6 +8,7 @@
   import type { Session } from "../../core/types";
   import { chats } from "../chat/store.svelte";
   import AttachButton from "../attachments/AttachButton.svelte";
+  import { attachmentsFor } from "../attachments/store.svelte";
   import ComposerMenu from "../commands/ComposerMenu.svelte";
   import EffortPicker from "../models/EffortPicker.svelte";
   import ModelPicker from "../models/ModelPicker.svelte";
@@ -39,7 +40,9 @@
   // Stop takes the send button's place only while the agent works and
   // nothing is typed (a typed message can still be sent; agents queue it).
   const busy = $derived(running && (chats[session.id]?.busy ?? false));
-  const showStop = $derived(busy && !text.trim());
+  // Attachments alone are a message too (an image with no words).
+  const hasFiles = $derived(attachmentsFor(session.id).length > 0);
+  const showStop = $derived(busy && !text.trim() && !hasFiles);
   const kind = $derived(askKind(session.id));
   // Not the card: a dismissed card still leaves its menu on screen.
   const block = $derived(inputBlock(session.id));
@@ -145,7 +148,7 @@
         {#if showStop}
           <button class="primary" title="Stop (Esc)" onclick={stop}><Icon name="stop" size={13} /> Stop</button>
         {:else}
-          <button class="primary" title="Send (Enter)" disabled={!canType || sending || !text.trim()} onclick={() => void send()}>
+          <button class="primary" title="Send (Enter)" disabled={!canType || sending || (!text.trim() && !hasFiles)} onclick={() => void send()}>
             <Icon name="send" size={14} />
           </button>
         {/if}
