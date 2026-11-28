@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"io"
 	"os"
-	"regexp"
-	"strings"
 	"sync"
 
 	"moa/core/providers"
@@ -18,16 +16,26 @@ import (
 // recognise and silently skip everything else.
 
 type rawEntry struct {
-	Type        string `json:"type"`
-	UUID        string `json:"uuid"`
-	Timestamp   string `json:"timestamp"`
-	IsMeta      bool   `json:"isMeta"`
-	IsSidechain bool   `json:"isSidechain"`
+	Type        string          `json:"type"`
+	Subtype     string          `json:"subtype"`
+	UUID        string          `json:"uuid"`
+	ParentUUID  json.RawMessage `json:"parentUuid"` // absent, null or a uuid
+	LogicalUUID string          `json:"logicalParentUuid"`
+	Timestamp   string          `json:"timestamp"`
+	IsMeta      bool            `json:"isMeta"`
+	IsSidechain bool            `json:"isSidechain"`
+	IsCompact   bool            `json:"isCompactSummary"`
+	DurationMs  int64           `json:"durationMs"`
 	Message     struct {
 		ID      string          `json:"id"`
 		Role    string          `json:"role"`
 		Content json.RawMessage `json:"content"`
+		Usage   struct {
+			OutputTokens int64 `json:"output_tokens"`
+		} `json:"usage"`
 	} `json:"message"`
+	Attachment    json.RawMessage `json:"attachment"`
+	ToolUseResult json.RawMessage `json:"toolUseResult"`
 }
 
 type rawBlock struct {
@@ -40,6 +48,11 @@ type rawBlock struct {
 	ToolUseID string          `json:"tool_use_id"`
 	Content   json.RawMessage `json:"content"`
 	IsError   bool            `json:"is_error"`
+	Source    struct {
+		Type      string `json:"type"`
+		MediaType string `json:"media_type"`
+		Data      string `json:"data"`
+	} `json:"source"`
 }
 
 type transcriptState struct {
@@ -50,12 +63,26 @@ type transcriptState struct {
 	msgs    []*proto.Message
 	byID    map[string]*proto.Message
 	tools   map[string]*proto.ToolBlock
+	chain   chain
+	images  map[string]imageLoc // by ImageRef.ID
+	// line is where the record being applied sits in the file, so its
+	// images can be read again on demand.
+	line    imageLoc
+	compact *proto.Message // the last "Conversation compacted" notice
+	queued  []string       // queued prompts shown, see queuedEcho
 	snap    []proto.Message
 	dirty   bool
 }
 
 func newTranscriptState(path string) *transcriptState {
-	return &transcriptState{path: path, byID: map[string]*proto.Message{}, tools: map[string]*proto.ToolBlock{}, dirty: true}
+	st := &transcriptState{path: path}
+	st.reset()
+	return st
+}
+
+func (st *transcriptState) reset() {
+	st.offset, st.partial, st.msgs, st.snap, st.compact, st.queued, st.dirty = 0, nil, nil, nil, nil, nil, true
+	st.byID, st.tools, st.chain, st.images = map[string]*proto.Message{}, map[string]*proto.ToolBlock{}, newChain(), map[string]imageLoc{}
 }
 
 func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef) ([]proto.Message, error) {
@@ -67,7 +94,13 @@ func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef)
 		return nil, nil
 	}
 	p.mu.Lock()
-	st := p.transcripts[ref.MoaID]
+	st, seen := p.transcripts[ref.MoaID]
+	if seen && st == nil {
+		// Forgotten: a load that started before the tab closed must not
+		// bring its state back.
+		p.mu.Unlock()
+		return nil, nil
+	}
 	if st == nil || st.path != path {
 		st = newTranscriptState(path) // new session or /clear switched files
 		p.transcripts[ref.MoaID] = st
@@ -84,10 +117,12 @@ func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef)
 	return st.snapshot(), nil
 }
 
-// Forget drops cached state when a session ends.
+// Forget drops cached state when a session ends. The id stays in the map
+// with a nil state, a tombstone that wins over a load still running (moa
+// session ids are never reused; LoadPrompts treats nil as "no state").
 func (p *Provider) Forget(moaID string) {
 	p.mu.Lock()
-	delete(p.transcripts, moaID)
+	p.transcripts[moaID] = nil
 	delete(p.pending, moaID)
 	p.mu.Unlock()
 }
@@ -103,8 +138,7 @@ func (st *transcriptState) readMore() error {
 		return err
 	}
 	if info.Size() < st.offset { // truncated/rewritten: start over
-		fresh := newTranscriptState(st.path)
-		st.offset, st.partial, st.msgs, st.byID, st.tools, st.snap, st.dirty = 0, nil, nil, fresh.byID, fresh.tools, nil, true
+		st.reset()
 	}
 	if info.Size() == st.offset {
 		return nil
@@ -116,119 +150,81 @@ func (st *transcriptState) readMore() error {
 	if err != nil {
 		return err
 	}
+	start := st.offset - int64(len(st.partial))
 	st.offset += int64(len(data))
 	data = append(st.partial, data...)
 	lines := bytes.Split(data, []byte("\n"))
 	st.partial = append([]byte(nil), lines[len(lines)-1]...)
 	for _, line := range lines[:len(lines)-1] {
+		st.line = imageLoc{offset: start, length: len(line)}
 		st.apply(bytes.TrimSpace(line))
+		start += int64(len(line)) + 1
 	}
 	return nil
 }
 
+// snapshot copies the visible messages: only those on the conversation's
+// active branch (a rewind in the TUI leaves the old branch in the file).
 func (st *transcriptState) snapshot() []proto.Message {
 	if !st.dirty && st.snap != nil {
 		return st.snap
 	}
+	visible := st.chain.visible()
 	out := make([]proto.Message, 0, len(st.msgs))
 	for _, m := range st.msgs {
-		c := *m
-		c.Blocks = make([]proto.Block, len(m.Blocks))
-		for i, b := range m.Blocks {
-			c.Blocks[i] = b
-			if b.Tool != nil {
-				t := *b.Tool
-				c.Blocks[i].Tool = &t
-			}
+		if !visible(m.ID) || emptyMessage(m) {
+			continue
 		}
-		out = append(out, c)
+		out = append(out, copyMessage(m))
 	}
 	st.snap, st.dirty = out, false
 	return out
 }
 
-func (st *transcriptState) apply(line []byte) {
-	if len(line) == 0 {
-		return
+// copyMessage deep-copies what later records may still change, so a
+// published snapshot never shares memory with the parser.
+func copyMessage(m *proto.Message) proto.Message {
+	c := *m
+	if m.Stats != nil {
+		s := *m.Stats
+		c.Stats = &s
 	}
-	var e rawEntry
-	if !decodeTolerant(line, &e) || e.IsSidechain {
-		return
-	}
-	switch e.Type {
-	case "user":
-		if e.IsMeta {
-			return
+	c.Blocks = make([]proto.Block, len(m.Blocks))
+	for i, b := range m.Blocks {
+		c.Blocks[i] = b
+		if b.Tool != nil {
+			t := *b.Tool
+			if t.Diff != nil {
+				d := *t.Diff
+				t.Diff = &d
+			}
+			c.Blocks[i].Tool = &t
 		}
-		st.applyUser(e)
-	case "assistant":
-		st.applyAssistant(e)
 	}
+	return c
 }
 
-func (st *transcriptState) applyUser(e rawEntry) {
-	blocks, ok := decodeBlocks(e.Message.Content)
-	if !ok {
-		if t := userText(e.Message.Content); t != "" {
-			st.add(&proto.Message{ID: e.UUID, Role: "user", Time: e.Timestamp, Blocks: []proto.Block{{Kind: "text", Text: t}}})
-		}
-		return
-	}
-	var texts []string
-	for _, b := range blocks {
-		switch b.Type {
-		case "tool_result":
-			if t := st.tools[b.ToolUseID]; t != nil {
-				t.Output = truncate(contentText(b.Content), maxOutput)
-				t.Status = "done"
-				if b.IsError {
-					t.Status = "error"
-				}
-				st.dirty = true
-			}
-		case "text":
-			if t := cleanUserText(b.Text); t != "" {
-				texts = append(texts, t)
-			}
-		case "image":
-			texts = append(texts, "[image]")
+// emptyMessage: an assistant message whose records so far held only blank
+// text, e.g. a response that is still streaming its first block.
+func emptyMessage(m *proto.Message) bool {
+	for _, b := range m.Blocks {
+		if b.Kind != "text" && b.Kind != "thinking" || b.Text != "" {
+			return false
 		}
 	}
-	if len(texts) > 0 {
-		st.add(&proto.Message{ID: e.UUID, Role: "user", Time: e.Timestamp, Blocks: []proto.Block{{Kind: "text", Text: strings.Join(texts, "\n")}}})
-	}
+	return m.Role == "assistant" || len(m.Blocks) == 0
 }
 
-func (st *transcriptState) applyAssistant(e rawEntry) {
-	blocks, ok := decodeBlocks(e.Message.Content)
-	if !ok {
+func (st *transcriptState) add(m *proto.Message, recUUID string) {
+	if m.ID == "" {
 		return
 	}
-	id := e.Message.ID
-	if id == "" {
-		id = e.UUID
+	if _, dup := st.byID[m.ID]; dup {
+		return
 	}
-	m := st.byID[id]
-	if m == nil {
-		m = &proto.Message{ID: id, Role: "assistant", Time: e.Timestamp}
-		st.add(m)
-	}
-	for _, b := range blocks {
-		switch b.Type {
-		case "text":
-			if strings.TrimSpace(b.Text) != "" {
-				m.Blocks = append(m.Blocks, proto.Block{Kind: "text", Text: b.Text})
-			}
-		case "thinking":
-			if strings.TrimSpace(b.Thinking) != "" {
-				m.Blocks = append(m.Blocks, proto.Block{Kind: "thinking", Text: b.Thinking})
-			}
-		case "tool_use":
-			t := toolBlock(b.ID, b.Name, b.Input)
-			st.tools[b.ID] = t
-			m.Blocks = append(m.Blocks, proto.Block{Kind: "tool", Tool: t})
-		}
-	}
+	st.byID[m.ID] = m
+	st.msgs = append(st.msgs, m)
+	st.chain.own(m.ID, recUUID)
 	st.dirty = true
 }
 
@@ -248,80 +244,4 @@ func decodeBlocks(raw json.RawMessage) ([]rawBlock, bool) {
 		}
 	}
 	return blocks, true
-}
-
-func (st *transcriptState) add(m *proto.Message) {
-	if m.ID == "" {
-		return
-	}
-	if _, dup := st.byID[m.ID]; dup {
-		return
-	}
-	st.byID[m.ID] = m
-	st.msgs = append(st.msgs, m)
-	st.dirty = true
-}
-
-var (
-	reminderRe = regexp.MustCompile(`(?s)<system-reminder>.*?</system-reminder>`)
-	cmdNameRe  = regexp.MustCompile(`(?s)<command-name>(.*?)</command-name>`)
-	cmdArgsRe  = regexp.MustCompile(`(?s)<command-args>(.*?)</command-args>`)
-)
-
-// userText extracts the human-typed text from a user message content (string
-// or blocks). Slash commands are shown as "/cmd args"; local command output
-// and injected reminders are dropped.
-func userText(raw json.RawMessage) string {
-	var s string
-	if json.Unmarshal(raw, &s) == nil {
-		return cleanUserText(s)
-	}
-	blocks, ok := decodeBlocks(raw)
-	if !ok {
-		return ""
-	}
-	var parts []string
-	for _, b := range blocks {
-		if b.Type == "text" {
-			if t := cleanUserText(b.Text); t != "" {
-				parts = append(parts, t)
-			}
-		}
-	}
-	return strings.Join(parts, "\n")
-}
-
-func cleanUserText(s string) string {
-	if strings.Contains(s, "<local-command-stdout>") || strings.Contains(s, "<local-command-caveat>") {
-		return ""
-	}
-	if m := cmdNameRe.FindStringSubmatch(s); m != nil {
-		out := strings.TrimSpace(m[1])
-		if a := cmdArgsRe.FindStringSubmatch(s); a != nil && strings.TrimSpace(a[1]) != "" {
-			out += " " + strings.TrimSpace(a[1])
-		}
-		return out
-	}
-	return strings.TrimSpace(reminderRe.ReplaceAllString(s, ""))
-}
-
-func contentText(raw json.RawMessage) string {
-	var s string
-	if json.Unmarshal(raw, &s) == nil {
-		return s
-	}
-	blocks, ok := decodeBlocks(raw)
-	if !ok {
-		return ""
-	}
-	var parts []string
-	for _, b := range blocks {
-		switch b.Type {
-		case "text":
-			parts = append(parts, b.Text)
-		case "image":
-			parts = append(parts, "[image]")
-		}
-	}
-	return strings.Join(parts, "\n")
 }

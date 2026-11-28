@@ -5,6 +5,8 @@
   import { tabs } from "../tabs/store.svelte";
   import { activityLine, DEBOUNCE_MS, track, type BusyTrack } from "./activity";
   import Message from "./Message.svelte";
+  import Turn from "./Turn.svelte";
+  import { chatItems } from "./turns";
   import { handBack } from "../chatbar/handback.svelte";
   import { asMessage, unseen, type Pending } from "./pending";
   import { chats, dropPending, retryPending, subscribeChat } from "./store.svelte";
@@ -18,9 +20,10 @@
   const pinned = $derived(pins[sessionId] ?? true);
 
   const chat = $derived(chats[sessionId]);
-  const lastAssistant = $derived.by(() => {
-    const ms = chat?.messages ?? [];
-    for (let i = ms.length - 1; i >= 0; i--) if (ms[i].role === "assistant") return ms[i].id;
+  const items = $derived(chatItems(chat?.messages ?? []));
+  // The latest turn opens its last edit, so the change is in view.
+  const lastTurn = $derived.by(() => {
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].kind === "turn") return items[i].key;
     return "";
   });
 
@@ -139,8 +142,12 @@
       {:else if chat.messages.length === 0 && !chat.pending.length && !activity && !askKind(sessionId)}
         <div class="faint center">Type a message below to start.</div>
       {/if}
-      {#each chat?.messages ?? [] as m (m.id)}
-        <Message message={m} openLastEdit={m.id === lastAssistant} />
+      {#each items as it (it.key)}
+        {#if it.kind === "turn"}
+          <Turn messages={it.messages} {sessionId} openLastEdit={it.key === lastTurn} />
+        {:else}
+          <Message message={it.message} {sessionId} />
+        {/if}
       {/each}
       {#each chat?.pending ?? [] as p (p.key)}
         {@const stale = unseen(p, chat?.busy ?? false, now)}

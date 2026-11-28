@@ -25,7 +25,10 @@ var dialogMarkers = []*regexp.Regexp{
 	regexp.MustCompile(`↑\s*/\s*↓`),
 	// Any "Enter to <verb>" hint: claude's /model menu says "Enter to save",
 	// which a confirm/select/continue list missed (text got typed into it).
-	regexp.MustCompile(`(?i)\b(enter|return)\s+to\s+[a-z]+`),
+	regexp.MustCompile(`(?i)\benter\s+to\s+[a-z]+`),
+	// "Return to" only with a TUI's verbs: "return to the previous step" is
+	// plain English in an agent's answer.
+	regexp.MustCompile(`(?i)\breturn\s+to\s+(confirm|select|continue|save|submit|send|accept|apply)\b`),
 	regexp.MustCompile(`(?i)\benter\s+confirm`),
 	// Panels: claude's /usage, /status, /help ("←/→ to switch · Esc to
 	// close"), /config ("↓ to navigate · ↑ to switch tabs · Esc to go
@@ -61,6 +64,29 @@ func DialogShown(raw []byte) bool {
 // menus and their key hints render at the bottom, while the conversation
 // above may quote any of the markers. Same as the chat bar's check.
 const screenDialogLines = 6
+
+// completionMarkers recognise an input's completion popup, which typing a
+// slash command opens (agy: "/clear  Clear conversation…" over
+// "↑/↓ Navigate · enter Select · tab Complete"). Its markers look like a
+// menu's, but Enter there runs the completion of what was typed.
+var completionMarkers = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)\btab\s+complete\b`),
+}
+
+// CompletionOnScreen reports whether the bottom of a drawn screen shows an
+// input's completion popup.
+func CompletionOnScreen(lines []string) bool {
+	if len(lines) > screenDialogLines {
+		lines = lines[len(lines)-screenDialogLines:]
+	}
+	text := strings.Join(lines, "\n")
+	for _, r := range completionMarkers {
+		if r.MatchString(text) {
+			return true
+		}
+	}
+	return false
+}
 
 // DialogOnScreen reports whether the bottom of a drawn screen (the last
 // non-blank lines, as Session.Screen gives them) shows a menu or dialog.

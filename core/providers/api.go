@@ -129,7 +129,15 @@ func (o *OpenSession) TypingBlocked() error {
 	}
 	if o.Screen != nil {
 		if lines, ok := o.Screen(); ok {
-			if DialogOnScreen(lines) || o.InputBox != nil && !o.InputBox(lines) {
+			// With an input box check the box alone decides: markers misread
+			// the agent's own text ("press Enter to …") above it.
+			if o.InputBox != nil {
+				if !o.InputBox(lines) {
+					return ErrDialogOpen
+				}
+				return nil
+			}
+			if DialogOnScreen(lines) {
 				return ErrDialogOpen
 			}
 			return nil
@@ -239,6 +247,12 @@ type PermissionLister interface {
 // the screen, while the box is still missing.
 type InputBoxReader interface {
 	InputBoxShown(lines []string) bool
+}
+
+// ScreenTurnReader tells from the screen that a turn is over: a turn
+// stopped with Esc ends without the hook that normally says so.
+type ScreenTurnReader interface {
+	TurnEndedOnScreen(lines []string) bool
 }
 
 // InputBoxCheck returns p's input box check, or nil when it has none.

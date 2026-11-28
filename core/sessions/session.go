@@ -33,6 +33,7 @@ type Session struct {
 	lastOutput atomic.Int64 // unix nanos
 	inputMu    sync.Mutex   // one message typed at a time (writeThenSubmit)
 	turn       atomic.Int32 // from hooks: 0 unknown, 1 idle, 2 working
+	turnAt     atomic.Int64 // unix nanos of the last setTurn
 	done       chan struct{}
 }
 
@@ -62,12 +63,34 @@ func (s *Session) Turn() (busy, known bool) {
 	case 1:
 		return false, true
 	case 2:
+		if s.turnEndedOnScreen() {
+			s.setTurn(false)
+			return false, true
+		}
 		return true, true
 	}
 	return false, false
 }
 
+// turnSettle gives the TUI time to draw its busy state after the hook that
+// started the turn.
+const turnSettle = 3 * time.Second
+
+// turnEndedOnScreen: a turn stopped with Esc sends no Stop hook, so the
+// tab stayed "working" (Stop button, Esc on an empty chat bar sent to an
+// idle agent) until its output went quiet. The provider can tell from its
+// screen that the turn is over.
+func (s *Session) turnEndedOnScreen() bool {
+	r, ok := s.provider.(providers.ScreenTurnReader)
+	if !ok || time.Since(time.Unix(0, s.turnAt.Load())) < turnSettle {
+		return false
+	}
+	lines, ok := s.Screen(screenLines)
+	return ok && r.TurnEndedOnScreen(lines)
+}
+
 func (s *Session) setTurn(busy bool) {
+	s.turnAt.Store(time.Now().UnixNano())
 	if busy {
 		s.turn.Store(2)
 	} else {

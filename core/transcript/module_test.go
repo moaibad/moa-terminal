@@ -23,11 +23,9 @@ func (f *fakeTranscript) LoadTranscript(context.Context, providers.SessionRef) (
 }
 
 func newTestWatcher(alive func() bool, gone func()) *watcher {
-	return &watcher{
-		s: &sessions.Session{}, tp: &fakeTranscript{}, log: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		alive: alive, gone: gone,
-		subs: map[*rpc.Conn]bool{}, hashes: map[string]uint64{}, stop: make(chan struct{}),
-	}
+	w := newWatcher(&sessions.Session{}, &fakeTranscript{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	w.alive, w.gone = alive, gone
+	return w
 }
 
 func next(t *testing.T, c *rpc.Conn) proto.TranscriptUpdate {

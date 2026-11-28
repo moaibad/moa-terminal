@@ -86,12 +86,14 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		}
 		agentID = req.ResumeID
 		args = append(args, "--resume", req.ResumeID)
-	default:
-		if ids := conversationsOnDisk(); ids != nil {
-			p.mu.Lock()
-			p.existed[req.MoaSessionID] = ids
-			p.mu.Unlock()
-		}
+	}
+	// Every mode: a conversation that was on disk at launch is never one
+	// this tab started, which also tells a /clear or /new later (a new
+	// conversation) from the one it resumed.
+	if ids := conversationsOnDisk(); ids != nil {
+		p.mu.Lock()
+		p.existed[req.MoaSessionID] = ids
+		p.mu.Unlock()
 	}
 	perm, err := permissionArgs(req)
 	if err != nil {
@@ -126,7 +128,7 @@ func (p *Provider) InterruptKeys() []byte         { return []byte{0x1b} }
 // Forget drops cached transcript state when a session ends.
 func (p *Provider) Forget(moaID string) {
 	p.mu.Lock()
-	delete(p.loaded, moaID)
+	p.loaded[moaID] = loadedTranscript{} // a tombstone, see LoadTranscript
 	delete(p.existed, moaID)
 	p.mu.Unlock()
 }

@@ -41,10 +41,29 @@ export interface HistoryEntry { id: string; title: string; updatedAt: string }
 export interface UsageWindow { group: string; name: string; pct: number; kind: "used" | "remaining"; resetsAt?: string; disabled?: boolean }
 export interface ProfileUsage { profileId: string; windows: UsageWindow[]; updatedAt: string; error?: string }
 
-export interface Diff { file: string; old: string; new: string }
-export interface ToolBlock { id: string; name: string; title: string; input?: string; output?: string; status: "running" | "done" | "error"; diff?: Diff }
-export interface Block { kind: "text" | "thinking" | "tool"; text?: string; tool?: ToolBlock }
-export interface Message { id: string; role: "user" | "assistant" | "system"; time?: string; blocks: Block[] }
+/** Lines start with " " (context), "-" or "+". A start of 0: line numbers unknown. */
+export interface DiffHunk { oldStart: number; newStart: number; lines: string[] }
+export interface Diff { file: string; old: string; new: string; hunks?: DiffHunk[]; truncated?: boolean }
+export interface TodoItem { text: string; status: "pending" | "in_progress" | "completed" | string }
+/** Fetched on demand with "transcript.image". */
+export interface ImageRef { id: string; mime?: string; size?: number }
+export interface TranscriptImage { mime: string; data: string }
+export interface ToolBlock {
+  id: string; name: string; title: string; input?: string; output?: string; status: "running" | "done" | "error"; diff?: Diff;
+  /** "markdown": output is prose to render. */
+  format?: string;
+  plan?: string; todos?: TodoItem[]; images?: ImageRef[];
+}
+export interface Block {
+  kind: "text" | "thinking" | "tool" | "notice" | "image" | "todos" | "shell";
+  text?: string; tool?: ToolBlock;
+  /** A notice's collapsible body; a shell command's output. */
+  detail?: string;
+  level?: "info" | "faint" | "error";
+  image?: ImageRef; todos?: TodoItem[];
+}
+export interface MessageStats { durationMs?: number; inputTokens?: number; outputTokens?: number; cost?: number }
+export interface Message { id: string; role: "user" | "assistant" | "system"; time?: string; blocks: Block[]; stats?: MessageStats }
 export interface TranscriptUpdate { sessionId: string; reset: boolean; upserts: Message[]; ready: boolean; busy: boolean }
 
 export interface PromptOption { id: string; label: string; hint?: string }

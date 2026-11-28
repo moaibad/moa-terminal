@@ -154,10 +154,14 @@ func (p *Provider) SessionTitle(ctx context.Context, ref providers.SessionRef) (
 
 // ResolveSession finds the conversation a new/continued TUI is writing to.
 func (p *Provider) ResolveSession(ctx context.Context, ref providers.SessionRef) (providers.SessionInfo, bool, error) {
+	age := resolveListAge
 	if ref.AgentSessionID != "" {
-		return providers.SessionInfo{AgentSessionID: ref.AgentSessionID}, true, nil
+		age = titleListAge // a bound tab shares the title listing's cache
 	}
-	ss, err := p.freshSessions(ctx, ref.ProjectDir, resolveListAge)
+	ss, err := p.freshSessions(ctx, ref.ProjectDir, age)
+	if err != nil && ref.AgentSessionID != "" {
+		return providers.SessionInfo{AgentSessionID: ref.AgentSessionID}, true, err
+	}
 	if err != nil || len(ss) == 0 {
 		return providers.SessionInfo{}, false, err
 	}
@@ -170,6 +174,14 @@ func (p *Provider) ResolveSession(ctx context.Context, ref providers.SessionRef)
 	p.mu.Unlock()
 	for id := range ref.Taken {
 		skip[id] = true
+	}
+	if ref.AgentSessionID != "" {
+		// Bound: /clear or /new in the TUI starts another conversation,
+		// which the chat, rename and delete must follow.
+		if id, ok := newerConversation(ss, ref.AgentSessionID, ref.StartedAt, existed, skip); ok {
+			return providers.SessionInfo{AgentSessionID: id}, true, nil
+		}
+		return providers.SessionInfo{AgentSessionID: ref.AgentSessionID}, true, nil
 	}
 	id, ok := pickConversation(ss, ref.Mode, ref.StartedAt, existed, skip)
 	if !ok {
@@ -198,6 +210,30 @@ func pickConversation(ss []acp.SessionInfo, mode proto.SessionMode, startedAt ti
 	for _, s := range ss {
 		if parseTime(s.UpdatedAt).Before(startedAt.Add(-5 * time.Second)) {
 			return "", false // sorted: everything after is older still
+		}
+		if skip[s.SessionID] || existed[s.SessionID] {
+			continue
+		}
+		return s.SessionID, true
+	}
+	return "", false
+}
+
+// newerConversation finds the conversation a bound tab's TUI moved to after
+// /clear or /new: the newest one (ss is newest first) that this tab started
+// (not on disk at launch, not another tab's, not being renamed). If that is
+// still the bound one, nothing moved. Unknown launch state (existed nil)
+// never moves a tab: another agy outside moa may write in the same folder.
+func newerConversation(ss []acp.SessionInfo, bound string, startedAt time.Time, existed, skip map[string]bool) (string, bool) {
+	if existed == nil {
+		return "", false
+	}
+	for _, s := range ss {
+		if s.SessionID == bound {
+			return "", false
+		}
+		if parseTime(s.UpdatedAt).Before(startedAt.Add(-5 * time.Second)) {
+			return "", false
 		}
 		if skip[s.SessionID] || existed[s.SessionID] {
 			continue

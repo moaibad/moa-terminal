@@ -23,6 +23,8 @@ const (
 	fallback = 5 * time.Second
 	// stepPause lets a TUI react between keystroke steps of one answer.
 	stepPause = 350 * time.Millisecond
+	boxPoll   = time.Second
+	boxSettle = 5 * time.Second
 )
 
 type Module struct {
@@ -38,6 +40,7 @@ type sessionPrompts struct {
 	prompts    []proto.Prompt
 	needsInput bool
 	watching   bool
+	boxWatch   bool // clearWhenBoxReturns is running
 }
 
 func New(s *sessions.Manager, log *slog.Logger) *Module {
@@ -91,6 +94,9 @@ func (m *Module) Register(r *rpc.Router) {
 		if hc, ok := s.Provider().(providers.HookConsumer); ok {
 			if needs, known := hc.NeedsInputFromHook(payload); known {
 				m.setNeedsInput(moaID, needs)
+				if needs {
+					go m.clearWhenBoxReturns(moaID)
+				}
 			}
 		}
 		m.ensureWatch(moaID)
@@ -218,16 +224,86 @@ func (m *Module) answer(ctx context.Context, a proto.PromptAnswer) error {
 		m.broadcast(a.SessionID)
 		return err
 	}
-	for i, step := range b {
-		if i > 0 {
-			time.Sleep(stepPause)
+	// Typed under the input lock (a message's paste in between would garble
+	// both), and only while the question still has the screen: a stale one
+	// (interrupted, its end hook missed) would turn "N" + the answer into a
+	// message sent to the agent.
+	err = s.WithInputLock(ctx, func() error {
+		if visible, known := s.InputBoxVisible(); known && visible {
+			return errQuestionGone
 		}
-		if err := s.Write(step); err != nil {
-			return err
+		for i, step := range b {
+			if i > 0 {
+				time.Sleep(stepPause)
+			}
+			if err := s.Write(step); err != nil {
+				return err
+			}
 		}
+		return nil
+	})
+	if err != nil {
+		if err != errQuestionGone {
+			m.restore(a.SessionID, pr)
+		}
+		m.broadcast(a.SessionID)
+		return err
 	}
 	m.setNeedsInput(a.SessionID, false)
 	return nil
+}
+
+var errQuestionGone = fmt.Errorf("the question is no longer on the agent's screen; nothing was typed")
+
+// clearWhenBoxReturns ends a hook's "waiting for you" once the agent's
+// input box is back: claude sends no hook when a permission is answered in
+// the terminal, so the chat bar stayed blocked for the rest of the turn.
+// The box must first go away (the dialog drawn after the hook) or stay up
+// for boxSettle (a notification with nothing on screen to answer).
+func (m *Module) clearWhenBoxReturns(id string) {
+	m.mu.Lock()
+	st := m.get(id)
+	if st.boxWatch {
+		m.mu.Unlock()
+		return
+	}
+	st.boxWatch = true
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		// Not get(): it would bring back the state of a closed tab.
+		if st, ok := m.state[id]; ok {
+			st.boxWatch = false
+		}
+		m.mu.Unlock()
+	}()
+	start := time.Now()
+	gone := false
+	for {
+		time.Sleep(boxPoll)
+		s, ok := m.sessions.Get(id)
+		if !ok || !s.Running() {
+			return
+		}
+		m.mu.Lock()
+		needs := m.get(id).needsInput
+		m.mu.Unlock()
+		if !needs {
+			return
+		}
+		visible, known := s.InputBoxVisible()
+		if !known {
+			return
+		}
+		if !visible {
+			gone = true
+			continue
+		}
+		if gone || time.Since(start) > boxSettle {
+			m.setNeedsInput(id, false)
+			return
+		}
+	}
 }
 
 // claim takes a prompt out of the open list. The list is replaced, never

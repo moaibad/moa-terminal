@@ -2,6 +2,7 @@
 // sent, for ArrowUp recall) is kept here per session until its tab closes.
 import { onSessionRemoved } from "../tabs/store.svelte";
 import { forgetHandedBack } from "./handback.svelte";
+import { forgetOutbox } from "./outbox.svelte";
 
 export interface Draft { text: string; sent: string[] }
 
@@ -17,5 +18,6 @@ export function initDrafts() {
   onSessionRemoved((id) => {
     drafts.delete(id);
     forgetHandedBack(id);
+    forgetOutbox(id);
   });
 }

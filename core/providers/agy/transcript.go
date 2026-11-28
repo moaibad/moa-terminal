@@ -55,10 +55,33 @@ func (p *Provider) LoadTranscript(ctx context.Context, ref providers.SessionRef)
 		return nil, err
 	}
 	msgs := buildMessages(ups)
-	p.mu.Lock()
-	p.loaded[ref.MoaID] = loadedTranscript{agentID: ref.AgentSessionID, msgs: msgs}
-	p.mu.Unlock()
+	scopeIDs(msgs, ref.AgentSessionID)
+	p.keepLoaded(ref, msgs)
 	return msgs, nil
+}
+
+// scopeIDs ties agy's positional message ids to their conversation: after
+// /clear the tab moves to a new conversation whose "m0" is another message,
+// and the chat (pending bubbles, keyed rendering) must see it as new.
+func scopeIDs(msgs []proto.Message, conversation string) {
+	scope := conversation
+	if len(scope) > 8 {
+		scope = scope[:8]
+	}
+	for i := range msgs {
+		msgs[i].ID = scope + "-" + msgs[i].ID
+	}
+}
+
+// keepLoaded caches a load, unless the tab was forgotten meanwhile: Forget
+// leaves an empty entry (a real one always has an agent id), so a load that
+// outlived its tab can't bring the tab's state back.
+func (p *Provider) keepLoaded(ref providers.SessionRef, msgs []proto.Message) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if prev, seen := p.loaded[ref.MoaID]; !seen || prev.agentID != "" {
+		p.loaded[ref.MoaID] = loadedTranscript{agentID: ref.AgentSessionID, msgs: msgs}
+	}
 }
 
 // buildMessages folds the replayed update stream into chat messages:
@@ -98,16 +121,22 @@ func buildMessages(ups []json.RawMessage) []proto.Message {
 		case "agent_thought_chunk":
 			appendText("assistant", "thinking", chunkText(u.Content))
 		case "plan":
-			var b strings.Builder
-			b.WriteString("Plan:\n")
+			// agy sends the whole plan on every change: it replaces the
+			// one shown rather than repeating below it.
+			todos := make([]proto.TodoItem, 0, len(u.Entries))
 			for _, e := range u.Entries {
-				mark := "[ ]"
-				if e.Status == "completed" {
-					mark = "[x]"
-				}
-				b.WriteString("- " + mark + " " + e.Content + "\n")
+				todos = append(todos, proto.TodoItem{Text: e.Content, Status: e.Status})
 			}
-			appendText("assistant", "text", b.String())
+			m := cur("assistant")
+			replaced := false
+			for i := range m.Blocks {
+				if m.Blocks[i].Kind == "todos" {
+					m.Blocks[i].Todos, replaced = todos, true
+				}
+			}
+			if !replaced && len(todos) > 0 {
+				m.Blocks = append(m.Blocks, proto.Block{Kind: "todos", Todos: todos})
+			}
 		case "tool_call":
 			m := cur("assistant")
 			t := &proto.ToolBlock{ID: u.ToolCallID, Name: u.Kind, Title: u.Title, Status: toolStatus(u.Status)}
@@ -159,7 +188,12 @@ func applyToolContent(t *proto.ToolBlock, raw json.RawMessage) {
 	for _, b := range blocks {
 		switch b.Type {
 		case "diff":
-			t.Diff = &proto.Diff{File: b.Path, Old: providers.Truncate(b.OldText, providers.MaxToolOutput), New: providers.Truncate(b.NewText, providers.MaxToolOutput)}
+			t.Diff = &proto.Diff{File: b.Path}
+			if hunks, cut := lineHunks(b.OldText, b.NewText); len(hunks) > 0 {
+				t.Diff.Hunks, t.Diff.Truncated = hunks, cut
+			} else {
+				t.Diff.Old, t.Diff.New = providers.Truncate(b.OldText, providers.MaxToolOutput), providers.Truncate(b.NewText, providers.MaxToolOutput)
+			}
 		case "content":
 			if b.Content != nil && b.Content.Type == "text" {
 				texts = append(texts, b.Content.Text)

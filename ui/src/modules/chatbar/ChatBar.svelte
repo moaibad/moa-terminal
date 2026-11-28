@@ -6,17 +6,18 @@
   import Icon from "../../core/ui/Icon.svelte";
   import { rpc } from "../../core/rpc";
   import type { Session } from "../../core/types";
-  import { addPending, chats, dropPending } from "../chat/store.svelte";
+  import { chats } from "../chat/store.svelte";
   import AttachButton from "../attachments/AttachButton.svelte";
   import { attachmentsFor } from "../attachments/store.svelte";
   import ComposerMenu from "../commands/ComposerMenu.svelte";
   import EffortPicker from "../models/EffortPicker.svelte";
   import ModelPicker from "../models/ModelPicker.svelte";
   import ModePicker from "../permissions/ModePicker.svelte";
-  import { answer, askKind, inputBlock, pressEsc, prompts, screenBlocks } from "../prompts/store.svelte";
+  import { askKind, inputBlock, pressEsc, prompts } from "../prompts/store.svelte";
   import { profileById } from "../profiles/store.svelte";
   import { draftFor } from "./drafts";
   import { handedBack, takeHandedBack } from "./handback.svelte";
+  import { post, sendErrors, setSendError } from "./outbox.svelte";
   import { untrack } from "svelte";
 
   // Keyed per session by the parent, so `session.id` never changes here.
@@ -25,15 +26,17 @@
   // svelte-ignore state_referenced_locally
   const draft = draftFor(session.id);
   let text = $state(draft.text);
-  let error = $state("");
+  // Kept per session: a message refused after the bar went away (Terminal
+  // view, another tab) still says why when it is shown again.
+  const error = $derived(sendErrors[session.id] ?? "");
   // The daemon refused because something else has the terminal's keyboard
   // (a panel like /usage, whose footer may be off the screen so no card
   // shows): offer to close it from here.
-  const escHelps = $derived(/input box isn't on its screen|menu or dialog is open/.test(error));
+  const escHelps = $derived(/input box isn't on its screen|menu or dialog (is open|opened)/.test(error));
 
   async function closeWithEsc() {
     await pressEsc(session.id);
-    error = "";
+    setSendError(session.id, "");
     box?.focus();
   }
   let recall = -1;
@@ -77,12 +80,10 @@
               : `Message ${name}, @ for files`,
   );
 
-  // Messages go out one at a time, in order, and the box is free again the
-  // moment Enter is pressed. Before, a message typed while the previous one
-  // was still going out had its Enter ignored and was then wiped when the
-  // box cleared: it was lost without a trace (seen end to end).
-  let queue: Promise<void> = Promise.resolve();
-
+  // Messages go out one at a time, in order (outbox.svelte.ts), and the box
+  // is free again the moment Enter is pressed. Before, a message typed while
+  // the previous one was still going out had its Enter ignored and was then
+  // wiped when the box cleared: it was lost without a trace (seen end to end).
   function send() {
     const t = text.trim();
     // Attached files go into a message as paths, never into a question's
@@ -91,62 +92,30 @@
     const files = q ? [] : (attach?.paths() ?? []);
     if ((!t && !files.length) || !canType) return;
     if (!q && attach?.uploading()) {
-      error = "Wait until the attachments have uploaded";
+      setSendError(session.id, "Wait until the attachments have uploaded");
       return;
     }
-    error = "";
+    setSendError(session.id, "");
     text = "";
     if (!q) attach?.take();
     if (t) draft.sent.push(t);
     recall = -1;
-    // Shown at once: agy's chat may only catch up when its turn is over.
-    const echo = q ? "" : addPending(session.id, t, files.length, attach ? attach.compose(t, files) : t);
-    queue = queue.then(() => deliver(q, t, files, echo));
+    post(session.id, t, files, q);
   }
 
-  async function deliver(q: typeof question, t: string, files: string[], echo: string) {
-    try {
-      if (q) {
-        // The daemon answers structured prompts itself (it knows the menu
-        // the TUI shows for them), so no screen check here.
-        if (!(await answer(session.id, q, "", t))) giveBack(t, []);
-        return;
-      }
-      // Detection lags behind output: re-read the screen right before
-      // sending, since Enter on a menu would accept its default.
-      const why = await screenBlocks(session.id);
-      if (why) {
-        dropPending(session.id, echo);
-        error = why;
-        giveBack(t, files);
-        return;
-      }
-      // The daemon gives up after ~20 s at most (waiting for an earlier
-      // message, then typing); never wait longer than that here.
-      await rpc.call("input.text", { sessionId: session.id, text: attach ? attach.compose(t, files) : t }, 25_000);
-    } catch (e) {
-      dropPending(session.id, echo);
-      error = e instanceof Error ? e.message : String(e);
-      giveBack(t, files);
-    }
-  }
-
-  // A message that didn't go out comes back into the box (with its
-  // attachments as paths), ahead of anything typed since.
-  function giveBack(t: string, files: string[]) {
-    putBack(attach ? attach.compose(t, files) : t);
-  }
-
+  // Text that comes back (a message that didn't go out, with its
+  // attachments as paths, or one picked for editing) goes ahead of anything
+  // typed since.
   function putBack(back: string) {
     text = text.trim() ? `${back}\n${text}` : back;
   }
 
-  // A message picked for editing in the chat view.
   $effect(() => {
     if (!handedBack[session.id]?.length) return;
     untrack(() => {
-      for (const t of takeHandedBack(session.id)) putBack(t);
-      box?.focus();
+      const back = takeHandedBack(session.id);
+      putBack(back.map((b) => b.text).join("\n"));
+      if (back.some((b) => b.focus)) box?.focus();
     });
   });
 

@@ -98,3 +98,33 @@ func TestDecodeMessagesSkipsOnlyBadOnes(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+// After /new, a bound tab follows the session its TUI created; a resumed
+// tab follows too, but never to another tab's session or an older one.
+func TestNewerSessionFollowsNew(t *testing.T) {
+	start := time.Date(2026, 11, 28, 10, 0, 0, 0, time.UTC)
+	ms := func(d time.Duration) int64 { return start.Add(d).UnixMilli() }
+	mk := func(id string, created time.Duration) apiSession {
+		s := apiSession{ID: id, Directory: `D:\Code\demo`}
+		s.Time.Created, s.Time.Updated = ms(created), ms(created+time.Minute)
+		return s
+	}
+	ref := providers.SessionRef{ProjectDir: `D:\Code\demo`, Mode: proto.ModeResume, StartedAt: start, AgentSessionID: "ses_resumed"}
+	ss := []apiSession{mk("ses_resumed", -time.Hour)}
+	if id, ok := newerSession(ss, ref); ok {
+		t.Fatalf("moved without a /new: %q", id)
+	}
+	ss = append(ss, mk("ses_after_new", 30*time.Second))
+	if id, ok := newerSession(ss, ref); !ok || id != "ses_after_new" {
+		t.Fatalf("did not follow /new: %q %v", id, ok)
+	}
+	ref.Taken = map[string]bool{"ses_after_new": true}
+	if id, ok := newerSession(ss, ref); ok {
+		t.Fatalf("moved to another tab's session: %q", id)
+	}
+	ref = providers.SessionRef{ProjectDir: `D:\Code\demo`, Mode: proto.ModeNew, StartedAt: start, AgentSessionID: "ses_mine"}
+	ss = []apiSession{mk("ses_earlier", 5*time.Second), mk("ses_mine", 10*time.Second)}
+	if id, ok := newerSession(ss, ref); ok {
+		t.Fatalf("moved to an older session: %q", id)
+	}
+}

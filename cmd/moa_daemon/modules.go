@@ -96,7 +96,7 @@ func openSession(s *sessions.Session) *providers.OpenSession {
 			return quiet < 1500*time.Millisecond || (known && busy && quiet < 15*time.Second)
 		},
 		Tail:     func() []byte { return s.Tail(16 << 10) },
-		Screen:   func() ([]string, bool) { return s.Screen(12) },
+		Screen:   func() ([]string, bool) { return s.Screen(48) },
 		InputBox: providers.InputBoxCheck(s.Provider()),
 	}
 }

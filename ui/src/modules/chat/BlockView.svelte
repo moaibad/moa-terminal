@@ -1,0 +1,32 @@
+<script lang="ts">
+  import type { Block } from "../../core/types";
+  import ChatImage from "./ChatImage.svelte";
+  import Markdown from "./Markdown.svelte";
+  import Notice from "./Notice.svelte";
+  import Todos from "./Todos.svelte";
+  import ToolCall from "./ToolCall.svelte";
+
+  // One block of an agent's turn.
+  let { block, sessionId = "", open = false }: { block: Block; sessionId?: string; open?: boolean } = $props();
+  let thinkingOpen = $state(false);
+</script>
+
+{#if block.kind === "text" && block.text}
+  <Markdown text={block.text} />
+{:else if block.kind === "thinking" && block.text}
+  <button class="thinking ghost" onclick={() => (thinkingOpen = !thinkingOpen)}>{thinkingOpen ? "▾" : "▸"} Thinking</button>
+  {#if thinkingOpen}<div class="thought">{block.text}</div>{/if}
+{:else if block.kind === "notice"}
+  <Notice {block} inline />
+{:else if block.kind === "tool" && block.tool}
+  <ToolCall tool={block.tool} {sessionId} {open} />
+{:else if block.kind === "image" && block.image && sessionId}
+  <div><ChatImage {sessionId} image={block.image} /></div>
+{:else if block.kind === "todos" && block.todos?.length}
+  <Todos todos={block.todos} />
+{/if}
+
+<style>
+  .thinking { align-self: flex-start; border: 0; color: var(--text-3); padding: 2px 0; font-size: 12px; }
+  .thought { color: var(--text-3); white-space: pre-wrap; font-size: 12px; border-left: 2px solid var(--border); padding-left: 8px; margin: 2px 0 6px; }
+</style>

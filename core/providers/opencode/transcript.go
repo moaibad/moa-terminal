@@ -3,6 +3,8 @@ package opencode
 import (
 	"context"
 	"encoding/json"
+	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -17,8 +19,18 @@ type apiMessage struct {
 		ModelID    string `json:"modelID"`    // assistant messages
 		ProviderID string `json:"providerID"` // assistant messages
 		Time       struct {
-			Created int64 `json:"created"`
+			Created   int64 `json:"created"`
+			Completed int64 `json:"completed"`
 		} `json:"time"`
+		// Why an assistant message ended early; its shape varies by error,
+		// so it is read leniently (messageError).
+		Error  json.RawMessage `json:"error"`
+		Cost   float64         `json:"cost"`
+		Tokens struct {
+			Input     int64 `json:"input"`
+			Output    int64 `json:"output"`
+			Reasoning int64 `json:"reasoning"`
+		} `json:"tokens"`
 	} `json:"info"`
 	Parts []apiPart `json:"parts"`
 }
@@ -30,11 +42,12 @@ type apiPart struct {
 	Tool   string `json:"tool"`
 	CallID string `json:"callID"`
 	State  struct {
-		Status string          `json:"status"`
-		Title  string          `json:"title"`
-		Input  json.RawMessage `json:"input"`
-		Output string          `json:"output"`
-		Error  string          `json:"error"`
+		Status   string          `json:"status"`
+		Title    string          `json:"title"`
+		Input    json.RawMessage `json:"input"`
+		Output   string          `json:"output"`
+		Error    string          `json:"error"`
+		Metadata json.RawMessage `json:"metadata"`
 	} `json:"state"`
 	Synthetic bool `json:"synthetic"`
 }
@@ -72,12 +85,66 @@ func buildMessages(raw []apiMessage) []proto.Message {
 				msg.Blocks = append(msg.Blocks, proto.Block{Kind: "tool", Tool: toolBlock(pt)})
 			}
 		}
+		if b, ok := messageError(m.Info.Error); ok {
+			msg.Blocks = append(msg.Blocks, b)
+		}
+		if msg.Role == "assistant" {
+			msg.Stats = messageStats(m)
+		}
 		if msg.Role == "user" && len(msg.Blocks) == 0 {
 			continue
 		}
 		out = append(out, msg)
 	}
 	return out
+}
+
+// messageError turns an assistant message's error into a notice. A stop the
+// user asked for is an interruption, not a failure.
+func messageError(raw json.RawMessage) (proto.Block, bool) {
+	if len(raw) == 0 || string(raw) == "null" {
+		return proto.Block{}, false
+	}
+	var e struct {
+		Name string `json:"name"`
+		Data struct {
+			Message string `json:"message"`
+		} `json:"data"`
+		Message string `json:"message"`
+	}
+	_ = json.Unmarshal(raw, &e)
+	if e.Name == "MessageAbortedError" {
+		return proto.Block{Kind: "notice", Text: "Interrupted", Level: "faint"}, true
+	}
+	text := strings.TrimSpace(e.Data.Message)
+	if text == "" {
+		text = strings.TrimSpace(e.Message)
+	}
+	name := strings.TrimSuffix(e.Name, "Error")
+	switch {
+	case text != "" && name != "":
+		text = name + ": " + text
+	case text == "" && name != "":
+		text = name
+	case text == "":
+		text = "The agent stopped with an error"
+	}
+	return proto.Block{Kind: "notice", Text: providers.Truncate(text, providers.MaxToolOutput), Level: "error"}, true
+}
+
+func messageStats(m apiMessage) *proto.MessageStats {
+	s := proto.MessageStats{
+		InputTokens:  m.Info.Tokens.Input,
+		OutputTokens: m.Info.Tokens.Output + m.Info.Tokens.Reasoning,
+		Cost:         m.Info.Cost,
+	}
+	if c, d := m.Info.Time.Created, m.Info.Time.Completed; c > 0 && d > c {
+		s.DurationMs = d - c
+	}
+	if s == (proto.MessageStats{}) {
+		return nil
+	}
+	return &s
 }
 
 type toolArgs struct {
@@ -125,10 +192,47 @@ func toolBlock(pt apiPart) *proto.ToolBlock {
 	case "webfetch":
 		t.Title = "Opening " + a.URL
 	}
+	if t.Diff != nil {
+		var meta struct {
+			Diff string `json:"diff"`
+		}
+		_ = json.Unmarshal(pt.State.Metadata, &meta)
+		if hunks, cut := unifiedHunks(meta.Diff); len(hunks) > 0 {
+			t.Diff = &proto.Diff{File: t.Diff.File, Hunks: hunks, Truncated: cut}
+		}
+	}
 	if strings.TrimSpace(t.Title) == "" {
 		t.Title = pt.Tool
 	}
 	return t
+}
+
+const maxDiffLines = 400
+
+var hunkHeadRe = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
+
+// unifiedHunks reads the unified diff opencode keeps for an edit. Lines
+// outside a hunk (file headers, "\ No newline") are skipped.
+func unifiedHunks(diff string) (hunks []proto.DiffHunk, truncated bool) {
+	lines := 0
+	for _, l := range strings.Split(strings.ReplaceAll(diff, "\r\n", "\n"), "\n") {
+		if m := hunkHeadRe.FindStringSubmatch(l); m != nil {
+			o, _ := strconv.Atoi(m[1])
+			n, _ := strconv.Atoi(m[2])
+			hunks = append(hunks, proto.DiffHunk{OldStart: o, NewStart: n})
+			continue
+		}
+		if len(hunks) == 0 || l == "" || !strings.ContainsAny(l[:1], " +-") {
+			continue
+		}
+		if lines >= maxDiffLines {
+			return hunks, true
+		}
+		h := &hunks[len(hunks)-1]
+		h.Lines = append(h.Lines, l)
+		lines++
+	}
+	return hunks, false
 }
 
 // TranscriptBeta: the chat comes from opencode's TUI API, which is not a stable interface and has dropped or delayed messages.

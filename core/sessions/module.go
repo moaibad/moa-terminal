@@ -53,18 +53,8 @@ func (m *Manager) Register(r *rpc.Router) {
 		if err != nil {
 			return nil, err
 		}
-		// Enter on a menu or dialog accepts its default (agy's folder trust
-		// once was). The window checks too; this check reads the screen as
-		// the daemon's own emulator draws it, so a client that skipped or
-		// raced its check can't do it either.
-		if lines, ok := s.Screen(12); ok {
-			if providers.DialogOnScreen(lines) {
-				return nil, errDialogOnScreen
-			}
-			if box := providers.InputBoxCheck(s.provider); box != nil && !box(lines) {
-				return nil, errNoInputBox
-			}
-		}
+		// The screen is checked inside writeThenSubmit, once the message's
+		// turn to type has come and again right before Enter.
 		return nil, writeThenSubmit(ctx, s, s.provider.EncodeText(req.Text), m.log)
 	})
 	r.Handle("session.screen", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {

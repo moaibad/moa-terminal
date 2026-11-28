@@ -228,6 +228,10 @@ func (m *Manager) wait(s *Session) {
 // While unresolved it asks only after new output (a conversation appears once
 // the user sends something, which prints) or every 30 s: an ask may start an
 // agent process (agy lists through a one-shot `agy acp`).
+// boundAskEvery paces the checks of a bound tab: agy lists conversations
+// through a one-shot `agy acp`.
+const boundAskEvery = 15 * time.Second
+
 func (m *Manager) resolveLoop(s *Session) {
 	r := s.provider.(providers.SessionResolver)
 	t := time.NewTicker(2 * time.Second)
@@ -242,6 +246,10 @@ func (m *Manager) resolveLoop(s *Session) {
 		ref := s.Ref()
 		out := s.LastOutput()
 		if ref.AgentSessionID == "" && !lastAsk.IsZero() && !out.After(seenOutput) && time.Since(lastAsk) < 30*time.Second {
+			continue
+		}
+		// Bound: only a /clear or /new can change it, and that prints.
+		if ref.AgentSessionID != "" && (!out.After(seenOutput) || time.Since(lastAsk) < boundAskEvery) {
 			continue
 		}
 		seenOutput, lastAsk = out, time.Now()
@@ -264,8 +272,8 @@ func (m *Manager) resolveLoop(s *Session) {
 		if !free {
 			continue
 		}
-		if ref.Mode == proto.ModeResume {
-			return
+		if info.AgentSessionID != ref.AgentSessionID && ref.AgentSessionID != "" {
+			m.log.Info("session moved to another conversation", "id", ref.MoaID, "from", ref.AgentSessionID, "to", info.AgentSessionID)
 		}
 		t.Reset(5 * time.Second)
 	}

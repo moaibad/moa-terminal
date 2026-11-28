@@ -90,12 +90,10 @@ func (p *Provider) SessionTitle(ctx context.Context, ref providers.SessionRef) (
 
 // ResolveSession asks the TUI's own server which session it is showing.
 func (p *Provider) ResolveSession(ctx context.Context, ref providers.SessionRef) (providers.SessionInfo, bool, error) {
-	if ref.AgentSessionID != "" {
-		return providers.SessionInfo{AgentSessionID: ref.AgentSessionID}, true, nil
-	}
+	bound := providers.SessionInfo{AgentSessionID: ref.AgentSessionID}
 	var raw []json.RawMessage
 	if err := p.get(ctx, ref, "/session", &raw); err != nil {
-		return providers.SessionInfo{}, false, nil // server not up yet
+		return bound, ref.AgentSessionID != "", nil // server not up yet
 	}
 	ss := make([]apiSession, 0, len(raw))
 	for _, r := range raw {
@@ -104,11 +102,44 @@ func (p *Provider) ResolveSession(ctx context.Context, ref providers.SessionRef)
 			ss = append(ss, s)
 		}
 	}
+	if ref.AgentSessionID != "" {
+		// Bound: /new in the TUI starts another session, which the chat,
+		// rename and delete must follow.
+		if id, ok := newerSession(ss, ref); ok {
+			return providers.SessionInfo{AgentSessionID: id}, true, nil
+		}
+		return bound, true, nil
+	}
 	id, ok := pickSession(ss, ref)
 	if !ok {
 		return providers.SessionInfo{}, false, nil
 	}
 	return providers.SessionInfo{AgentSessionID: id}, true, nil
+}
+
+// newerSession finds the session a bound tab's TUI moved to after /new: a
+// top-level session for this folder, created since the TUI started, no
+// other tab's, and created after the bound one.
+func newerSession(ss []apiSession, ref providers.SessionRef) (string, bool) {
+	newRef := ref
+	newRef.Mode = proto.ModeNew
+	id, ok := pickSession(ss, newRef)
+	if !ok || id == ref.AgentSessionID {
+		return "", false
+	}
+	var boundCreated, created int64
+	for _, s := range ss {
+		switch s.ID {
+		case ref.AgentSessionID:
+			boundCreated = s.Time.Created
+		case id:
+			created = s.Time.Created
+		}
+	}
+	if created <= boundCreated {
+		return "", false
+	}
+	return id, true
 }
 
 // pickSession chooses among the server's sessions. Child sessions (a

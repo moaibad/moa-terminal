@@ -2,15 +2,17 @@ import { rpc } from "../../core/rpc";
 import type { Message, TranscriptUpdate } from "../../core/types";
 import { onConnected } from "../connection/store.svelte";
 import { onSessionRemoved } from "../tabs/store.svelte";
-import { delivered, echoes, PENDING_MAX_MS, userCount, type Pending } from "./pending";
+import { delivered, echoes, errorText, healDue, mayHaveArrived, PENDING_MAX_MS, rebase, userCount, type HealTrack, type Pending } from "./pending";
 
-export interface ChatState { messages: Message[]; ready: boolean; busy: boolean; error: string; pending: Pending[] }
+// loaded: a ready update has arrived (until then the messages are not the
+// conversation yet, so a send can't be counted against them).
+export interface ChatState { messages: Message[]; ready: boolean; busy: boolean; error: string; pending: Pending[]; loaded: boolean }
 
 export const chats = $state<Record<string, ChatState>>({});
 const subscribed = new Set<string>();
 
 function state(id: string): ChatState {
-  if (!chats[id]) chats[id] = { messages: [], ready: false, busy: false, error: "", pending: [] };
+  if (!chats[id]) chats[id] = { messages: [], ready: false, busy: false, error: "", pending: [], loaded: false };
   return chats[id];
 }
 
@@ -20,7 +22,14 @@ function apply(u: TranscriptUpdate) {
   const c = state(u.sessionId);
   c.ready = u.ready;
   c.busy = u.busy;
+  // A loaded snapshot sharing no message with the chat shown is another
+  // conversation (/clear, or the tab moved to the one agy/opencode started).
+  let replaced = false;
   if (u.reset) {
+    if (u.ready && c.loaded && c.messages.length) {
+      const old = new Set(c.messages.map((m) => m.id));
+      replaced = !u.upserts.some((m) => old.has(m.id));
+    }
     c.messages = u.upserts;
   } else {
     for (const m of u.upserts) {
@@ -29,6 +38,11 @@ function apply(u: TranscriptUpdate) {
       else c.messages.push(m);
     }
   }
+  const first = u.ready && !c.loaded;
+  if (u.ready) c.loaded = true;
+  // A not-ready reset (a daemon that just restarted) is empty for now, not
+  // a new conversation.
+  for (const p of c.pending) rebase(p, c.messages, u.reset && u.ready, first, replaced);
   prunePending(c);
 }
 
@@ -47,13 +61,14 @@ export function addPending(id: string, text: string, files: number, payload = te
   if (!echoes(text, files)) return "";
   const c = state(id);
   const key = `pending-${++pendingSeq}`;
-  c.pending.push({ key, text, files, at: Date.now(), users: userCount(c.messages), payload });
+  const now = Date.now();
+  c.pending.push({ key, text, files, at: now, since: now, users: c.loaded ? userCount(c.messages) : -1, payload });
   return key;
 }
 
-/** Types a pending message into the agent again. It keeps the count of user
- *  messages from the first send, so whichever copy the transcript shows
- *  first clears it; the daemon refuses while a menu is open. */
+/** Types a pending message into the agent again. It keeps the first send's
+ *  time and count, so whichever copy the transcript shows first clears it;
+ *  the daemon refuses while a menu is open. */
 export async function retryPending(id: string, key: string) {
   const p = chats[id]?.pending.find((x) => x.key === key);
   if (!p || p.retrying) return;
@@ -63,7 +78,8 @@ export async function retryPending(id: string, key: string) {
     await rpc.call("input.text", { sessionId: id, text: p.payload }, 25_000);
     p.at = Date.now();
   } catch (e) {
-    p.error = e instanceof Error ? e.message : String(e);
+    const err = errorText(e);
+    p.error = mayHaveArrived(err) || err;
   } finally {
     p.retrying = false;
   }
@@ -74,6 +90,13 @@ export function dropPending(id: string, key: string) {
   if (c && key) c.pending = c.pending.filter((p) => p.key !== key);
 }
 
+/** Keeps a bubble whose send failed in a way that says nothing about
+ *  whether the agent got it, with why (offering Retry and Edit). */
+export function markUnsure(id: string, key: string, why: string) {
+  const p = chats[id]?.pending.find((x) => x.key === key);
+  if (p) p.error = why;
+}
+
 /** Start receiving a session's conversation (kept until the tab closes). */
 export async function subscribeChat(id: string) {
   if (subscribed.has(id)) return;
@@ -81,25 +104,30 @@ export async function subscribeChat(id: string) {
   try {
     await rpc.call("transcript.subscribe", { sessionId: id });
   } catch (e) {
-    subscribed.delete(id);
-    state(id).error = e instanceof Error ? e.message : String(e);
+    // Not subscribed any more: the tab was closed meanwhile (after a daemon
+    // restart, its session is gone), and its state must not come back.
+    if (!subscribed.delete(id)) return;
+    state(id).error = errorText(e);
   }
 }
 
 // A sent message still shown as pending after a while means this chat may
 // have missed updates (seen after a daemon restart: the daemon had the reply,
 // the window never got it). Subscribing again makes the daemon load afresh
-// and send a full snapshot.
-const PENDING_STALE_MS = 12_000;
-const lastHeal = new Map<string, number>();
+// and send a full snapshot, so it backs off and gives up (see healDue).
+const heals = new Map<string, HealTrack>();
 
 function heal() {
   const now = Date.now();
   for (const id of subscribed) {
     const c = chats[id];
-    if (!c || !c.pending.some((p) => now - p.at > PENDING_STALE_MS)) continue;
-    if (now - (lastHeal.get(id) ?? 0) < PENDING_STALE_MS) continue;
-    lastHeal.set(id, now);
+    if (!c?.pending.length) {
+      heals.delete(id);
+      continue;
+    }
+    const t = heals.get(id);
+    if (!healDue(t, Math.min(...c.pending.map((p) => p.at)), c.busy, now)) continue;
+    heals.set(id, { count: (t?.count ?? 0) + 1, last: now });
     void rpc.call("transcript.subscribe", { sessionId: id }).catch(() => {});
   }
 }
@@ -112,7 +140,7 @@ export function initChat() {
     // the connection drops. The session is usually gone already; that's fine.
     if (subscribed.delete(id)) void rpc.call("transcript.unsubscribe", { sessionId: id }).catch(() => {});
     delete chats[id];
-    lastHeal.delete(id);
+    heals.delete(id);
   });
   onConnected(() => {
     // The daemon forgets subscriptions when the connection drops.

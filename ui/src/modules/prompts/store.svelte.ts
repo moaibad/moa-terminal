@@ -3,7 +3,7 @@ import type { Prompt, PromptsUpdate } from "../../core/types";
 import { onConnected } from "../connection/store.svelte";
 import { onSessionRemoved, tabs } from "../tabs/store.svelte";
 import { terminals } from "../terminal/terminal";
-import { looksLikePrompt } from "./detect";
+import { inputBoxShown, looksLikePrompt } from "./detect";
 import { parseMenu, selectOption, type Menu } from "./menu";
 
 // What the agent waits on the user for. The chat view shows it as a card
@@ -130,7 +130,7 @@ export function dismiss(id: string) {
 function detect(id: string): boolean {
   const p = state(id);
   const tail = terminals.screenTail(id, 6);
-  p.detected = looksLikePrompt(tail);
+  p.detected = !inputBoxShown(terminals.screenTail(id, 48)) && looksLikePrompt(tail);
   // Every menu, folder trust included, waits for the user: nothing is
   // answered on their behalf.
   p.menu = p.detected ? parseMenu(terminals.screenTail(id, 30)) : null;

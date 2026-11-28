@@ -50,3 +50,17 @@ test("claude's panels (/usage, /status, /config) are prompts", () => {
   }
   assert.equal(looksLikePrompt(["❯ ", "  Opus 5.5 · context 7%", "  ⏵⏵ auto mode on (shift+tab to cycle) · ← for agents"]), false);
 });
+
+test("claude's input box means nothing waits, whatever its answer says", async () => {
+  const { inputBoxShown } = await import("../src/modules/prompts/detect.ts");
+  const rule = "─".repeat(95);
+  const idle = ["Press Enter to run the script, or return to the menu.", rule, "❯ ", rule, "  Opus 5.5 · context 7%", "  ⏵⏵ auto mode on (shift+tab to cycle)"];
+  assert.equal(inputBoxShown(idle), true);
+  assert.equal(inputBoxShown(["  ❯ 1. Yes", "    2. No", "  Enter to confirm · Esc to cancel"]), false);
+  assert.equal(inputBoxShown(["  Usage by model:", "  ←/→ to switch · Esc to close"]), false);
+});
+
+test("'return to' in plain English is not a menu", () => {
+  assert.equal(looksLikePrompt(["You can return to the previous step later."]), false);
+  assert.equal(looksLikePrompt(["Press return to continue"]), true);
+});

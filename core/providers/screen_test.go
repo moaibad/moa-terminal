@@ -154,3 +154,25 @@ func TestClaudePanelsAreDialogs(t *testing.T) {
 		t.Error("agy's busy footer read as a panel")
 	}
 }
+
+func TestReturnToInProseIsNotADialog(t *testing.T) {
+	if DialogOnScreen([]string{"You can return to the previous step later."}) {
+		t.Error("plain 'return to' read as a dialog")
+	}
+	if !DialogOnScreen([]string{"Press return to continue"}) {
+		t.Error("'return to continue' not seen")
+	}
+}
+
+// agy's slash completion, as typing "/clear" draws it: a menu by its
+// markers, but a completion popup, which Enter after the typed command runs.
+func TestAgyCompletionPopup(t *testing.T) {
+	popup := []string{"> /clear", "─────────", "> /clear  Clear conversation and start a new one", "  ↑/↓ Navigate · enter Select · tab Complete", "esc to cancel    accept-edits · Gemini 4 Hydrogen · high"}
+	if !DialogOnScreen(popup) || !CompletionOnScreen(popup) {
+		t.Fatal("completion popup not recognised")
+	}
+	trust := []string{"Do you trust the contents of this project?", "> Yes, I trust this folder", "  No, exit", "↑/↓ Navigate · enter Confirm"}
+	if CompletionOnScreen(trust) {
+		t.Fatal("folder trust read as a completion popup")
+	}
+}

@@ -29,10 +29,28 @@ func TestInputBoxShown(t *testing.T) {
 		{"/model", []string{"  ❯ 1.  Default (recommended) ✔  Opus 5.5", "    2.  Opus 5.5", "  s to use this session only · Enter to save · Esc to cancel"}, false},
 		{"starting", []string{" ▐▛███▛█   Claude Code v2.1.332", "▝▜██████▀  Opus 5.5 with high effort · Claude Max"}, false},
 		{"rule without a box", []string{rule, "  some output", rule}, false},
+		{"long text typed into the box", append(append([]string{rule, "❯ " + strings.Repeat("word ", 18)}, strings.Split(strings.Repeat("  more wrapped text\n", 20), "\n")[:20]...), rule, "  Opus 5.5"), true},
+		// A box higher up (an old frame) with something else at the bottom.
+		{"box not at the bottom", []string{rule, "❯ ", rule, "  line", "  line", "  line", "  line", "  line", "  line", "  line", "  line", "  Esc to close"}, false},
 	}
 	for _, c := range cases {
 		if got := p.InputBoxShown(c.lines); got != c.want {
 			t.Errorf("%s: InputBoxShown = %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+func TestTurnEndedOnScreen(t *testing.T) {
+	p := New(providers.Deps{})
+	working := []string{"✻ Thinking… (12s)", rule, "❯ ", rule, "  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt"}
+	if p.TurnEndedOnScreen(working) {
+		t.Error("a working claude read as done")
+	}
+	idle := []string{"  ⎿  Interrupted · What should Claude do instead?", rule, "❯ ", rule, "  ⏵⏵ auto mode on (shift+tab to cycle)"}
+	if !p.TurnEndedOnScreen(idle) {
+		t.Error("an interrupted, idle claude still read as working")
+	}
+	if p.TurnEndedOnScreen([]string{"  ❯ 1. Yes", "  Enter to confirm · Esc to cancel"}) {
+		t.Error("a dialog read as a finished turn")
 	}
 }
