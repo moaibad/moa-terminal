@@ -34,7 +34,7 @@
    - **Rename** and **Delete** on hover, also for a conversation open in a tab. Delete asks for confirmation, and an open tab on that conversation is closed (its agent stopped) first, so the agent can't write it back. A rename of an open conversation goes through its tab, so the agent sees the new title too.
      - claude: rename appends the same `custom-title` record its `/rename` writes; delete removes the transcript and its side folder.
      - opencode: rename via its API (`PATCH /session/{id}`): the open tab's `--port`, or a temporary `opencode serve`. Delete via `opencode session delete`.
-     - agy: rename by typing `/rename <title>` into the TUI: the open tab, or a hidden `agy --resume <id>` that is stopped afterwards (print mode refuses `/rename`). No delete: agy has no command for it.
+     - agy: rename by typing `/rename <title>` into the TUI: the open tab, or a hidden `agy --resume <id>` that is stopped afterwards (print mode refuses `/rename`). agy has no delete command, so delete removes the conversation's own files in `~/.gemini/antigravity-cli` (`conversations/<id>.db*`, `brain/<id>/`, `annotations/<id>.pbtxt`, `presence/<id>.lock`). Its shared indexes are left alone: `session/list` skips conversations whose database is gone. While an agy outside moa has the conversation open, Windows refuses the delete and nothing is touched.
    - **Tabs show the conversation's name** (the agent's title or the user's rename), refreshed every few seconds; the project · profile label stays in the tooltip.
 5. **Usage left:** claude (5 hours + weekly) and agy (per model group). Not for opencode.
 6. Permission bypass per profile (default on).
