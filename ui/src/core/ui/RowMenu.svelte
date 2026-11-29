@@ -168,7 +168,7 @@
   .menu {
     position: fixed; z-index: 60; min-width: 180px; max-width: 280px; padding: 4px;
     display: flex; flex-direction: column; gap: 1px;
-    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
   }
   .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: var(--radius); text-align: left; color: var(--text); font-size: 13px; }
   .item:hover:not(:disabled), .item:focus-visible, .item.on { background: var(--bg-3); outline: none; }

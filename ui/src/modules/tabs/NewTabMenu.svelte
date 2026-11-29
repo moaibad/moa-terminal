@@ -75,7 +75,7 @@
   .menu {
     position: absolute; left: 0; top: calc(100% + 4px); z-index: 30; width: 250px; max-height: 420px; overflow: auto;
     display: flex; flex-direction: column; gap: 1px; padding: 6px;
-    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
   }
   .head { font-size: 11px; color: var(--text-3); padding: 4px 6px 2px; text-transform: uppercase; letter-spacing: 0.04em; }
   .row, .item { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: var(--radius); min-height: 30px; }

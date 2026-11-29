@@ -5,6 +5,7 @@
   // project's folder and files are never touched.
   import { rpc } from "../../core/rpc";
   import Dialog from "../../core/ui/Dialog.svelte";
+  import Spinner from "../../core/ui/Spinner.svelte";
   import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import type { Project } from "../../core/types";
   import { deleteHistory, listAllHistory, type ProfileEntry } from "../history/api";
@@ -89,7 +90,7 @@
       <input type="checkbox" bind:checked={alsoConversations} disabled={working} />
       <span>
         Also delete its conversations, <b>permanently</b>
-        {#if entries === null}<span class="faint">(counting…)</span>{:else if !deletable.length}<span class="faint">(there are none)</span>{/if}
+        {#if entries === null}<Spinner size={12} />{:else if !deletable.length}<span class="faint">(there are none)</span>{/if}
       </span>
     </label>
     {#if alsoConversations && perProfile.length}

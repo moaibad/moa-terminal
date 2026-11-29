@@ -45,14 +45,18 @@
   --tab-active-bg: rgba(255, 255, 255, 0.14);
   --tab-active-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
 
-  /* Menus and dialogs float over the UI itself, so a CSS blur has content
-     to frost. Tinted like the panels (a light glass with a bright top edge),
-     not a dark slab: the darker tint read as a black box in this theme. */
-  --pop-bg: rgba(52, 56, 70, 0.5);
-  --pop-blur: blur(28px) saturate(170%);
-  --pop-shadow: 0 16px 44px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  /* Menus, dialogs and pickers are made like the panels: the same white
+     glass tint (a touch stronger, as they float), border, rim and radius.
+     Over the UI a CSS blur frosts what is beneath; where the page is empty
+     the window's own Acrylic/vibrancy shows through, as in the panels. A
+     dark tint read as a black box in this theme. */
+  --pop-bg: rgba(255, 255, 255, 0.075);
+  --pop-blur: blur(30px) saturate(170%);
+  --pop-border: rgba(255, 255, 255, 0.2);
+  --pop-radius: 14px;
+  --pop-shadow: 0 18px 50px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.18), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
   /* Light: a black veil behind a dialog would leave it nothing to frost. */
-  --scrim: rgba(0, 0, 0, 0.18);
+  --scrim: rgba(0, 0, 0, 0.12);
 
   --primary-bg: #eef0f5;
   --primary-fg: #0b0d12;

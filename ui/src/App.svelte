@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import Icon from "./core/ui/Icon.svelte";
+  import Spinner from "./core/ui/Spinner.svelte";
   import { modules } from "./core/modules";
   import { appMod } from "./core/platform";
   import ChatView from "./modules/chat/ChatView.svelte";
@@ -111,7 +112,7 @@
       {:else}
         <div class="empty">
           {#if connection.status === "connecting"}
-            <Icon name="loader" spin /> Connecting to the daemon…
+            <Spinner size={30} label="Connecting to the daemon" center />
           {:else}
             <div class="title">No sessions yet</div>
             <div class="faint">Pick a project in the sidebar, then click <b>New</b> or a past conversation.</div>

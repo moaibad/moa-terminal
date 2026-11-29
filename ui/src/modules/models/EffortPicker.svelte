@@ -4,6 +4,7 @@
   // Apply restarts the tab with --effort, like the model chip.
   import { untrack } from "svelte";
   import Icon from "../../core/ui/Icon.svelte";
+  import Spinner from "../../core/ui/Spinner.svelte";
   import type { Session } from "../../core/types";
   import { canonical, effortLabel, effortsFor, hasDefaultEffort } from "./efforts";
   import { applyPick, restartNote, restartState } from "./restart";
@@ -71,7 +72,7 @@
             <button class="ghost opt" class:on={draft === e} onclick={() => (draft = e)}>{effortLabel(e)}</button>
           {/each}
           {#if list?.loading}
-            <div class="faint note"><Icon name="loader" size={12} spin /> Loading efforts…</div>
+            <div class="note"><Spinner size={14} label="Loading efforts" /></div>
           {:else if list?.error}
             <div class="err note">{list.error}</div>
           {/if}
@@ -94,7 +95,7 @@
   .chip:hover { background: var(--bg-2); border-color: var(--border-strong); }
   .pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40; width: 280px; display: flex; flex-direction: column; gap: 6px;
-    padding: 8px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
+    padding: 8px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
   }
   .list { display: flex; flex-direction: column; gap: 1px; }
   .opt { display: flex; justify-content: space-between; gap: 10px; text-align: left; padding: 5px 8px; font-size: 12.5px; }

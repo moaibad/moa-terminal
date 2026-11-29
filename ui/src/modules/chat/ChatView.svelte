@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "../../core/ui/Icon.svelte";
+  import Spinner from "../../core/ui/Spinner.svelte";
   import { openURL } from "../../core/wails";
   import { askKind } from "../prompts/store.svelte";
   import { tabs } from "../tabs/store.svelte";
@@ -138,7 +139,7 @@
       {#if chat?.error}
         <div class="faint center">{chat.error}</div>
       {:else if !chat || (!chat.ready && chat.messages.length === 0)}
-        <div class="faint center"><Icon name="loader" size={14} spin /> Preparing the conversation…</div>
+        <Spinner size={28} label="Preparing the conversation" center />
       {:else if chat.messages.length === 0 && !chat.pending.length && !activity && !askKind(sessionId)}
         <div class="faint center">Type a message below to start.</div>
       {/if}
@@ -195,7 +196,7 @@
     position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 5;
     display: flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 999px;
     font-size: 12px; font-weight: 600; color: var(--text);
-    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); box-shadow: var(--pop-shadow);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); box-shadow: var(--pop-shadow);
   }
   /* Not a --bg-* color: in Glass those are see-through. */
   .bottom:hover { background: var(--pop-bg); filter: brightness(1.25); }

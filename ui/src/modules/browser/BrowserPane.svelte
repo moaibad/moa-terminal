@@ -224,7 +224,7 @@
   .con { position: relative; display: flex; }
   .console {
     position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; width: 380px; max-width: 80vw;
-    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
     display: flex; flex-direction: column;
   }
   .list { max-height: 280px; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }

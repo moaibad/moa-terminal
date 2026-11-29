@@ -52,6 +52,9 @@
   --pop-bg: var(--bg-1);
   --pop-blur: none;
   --pop-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  /* Menus, dialogs and pickers share one surface: these with --pop-bg. */
+  --pop-border: var(--border-strong);
+  --pop-radius: 10px;
   /* What dims the window behind a dialog. */
   --scrim: rgba(0, 0, 0, 0.5);
 

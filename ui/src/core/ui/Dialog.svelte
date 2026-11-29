@@ -31,7 +31,7 @@
   }
   .dialog {
     width: min(420px, 92vw); max-height: 80vh; display: flex; flex-direction: column;
-    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; padding: 16px; box-shadow: var(--pop-shadow);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); padding: 16px; box-shadow: var(--pop-shadow);
   }
   .dialog.wide { width: min(640px, 94vw); }
   .title { font-weight: 600; font-size: 14px; margin-bottom: 8px; }

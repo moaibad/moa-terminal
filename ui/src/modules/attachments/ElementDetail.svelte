@@ -66,7 +66,7 @@
   .detail {
     position: absolute; left: 0; bottom: calc(100% + 6px); z-index: 45; width: 360px; max-width: calc(100vw - 40px); max-height: 440px; overflow: auto;
     display: flex; flex-direction: column; gap: 8px; padding: 12px;
-    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
     font-size: 12px; color: var(--text);
   }
   .head { display: flex; align-items: center; gap: 6px; color: var(--text-2); }

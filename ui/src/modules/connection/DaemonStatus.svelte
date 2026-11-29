@@ -115,7 +115,7 @@
   .hover { position: relative; display: flex; }
   /* padding-top bridges the gap so the pointer can travel into the menu. */
   .pop { position: absolute; top: 100%; right: 0; z-index: 40; padding-top: 6px; min-width: 190px; }
-  .pop::before { content: ""; position: absolute; inset: 6px 0 0; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow); z-index: -1; }
+  .pop::before { content: ""; position: absolute; inset: 6px 0 0; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow); z-index: -1; }
   .head { padding: 8px 12px 4px; font-size: 11px; color: var(--text-3); white-space: nowrap; }
   .row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; text-align: left; border-radius: 0; font-size: 12.5px; color: var(--text); }
   .row:last-child { margin-bottom: 4px; }

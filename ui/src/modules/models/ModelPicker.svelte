@@ -4,6 +4,7 @@
   // conversation keeps its model (see restart.ts). The effort has its own chip; a
   // new model keeps the tab's effort only if it takes it.
   import Icon from "../../core/ui/Icon.svelte";
+  import Spinner from "../../core/ui/Spinner.svelte";
   import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import type { Session } from "../../core/types";
   import { canonical, effortForModel } from "./efforts";
@@ -93,7 +94,7 @@
           </button>
         {/each}
         {#if list?.loading}
-          <div class="faint note"><Icon name="loader" size={12} spin /> Loading models…</div>
+          <div class="note"><Spinner size={14} label="Loading models" /></div>
         {:else if list?.error}
           <div class="err note">{list.error}</div>
         {:else if query && !shown.length}
@@ -128,7 +129,7 @@
   .chip:hover { background: var(--bg-2); border-color: var(--border-strong); }
   .pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40; width: 340px; display: flex; flex-direction: column; gap: 6px;
-    padding: 8px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
+    padding: 8px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
   }
   .search { width: 100%; }
   .list { display: flex; flex-direction: column; gap: 1px; max-height: 280px; overflow: auto; }

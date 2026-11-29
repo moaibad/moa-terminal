@@ -131,7 +131,7 @@
   .fill.low { background: var(--danger); }
   .pop {
     position: fixed; z-index: 50; width: 280px; max-height: calc(100vh - 16px); overflow: auto;
-    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; padding: 12px;
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); padding: 12px;
     box-shadow: var(--pop-shadow);
   }
 </style>

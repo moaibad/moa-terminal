@@ -1,5 +1,6 @@
 <script lang="ts">
   import Dialog from "../../core/ui/Dialog.svelte";
+  import Spinner from "../../core/ui/Spinner.svelte";
   import type { Profile, Project } from "../../core/types";
   import { listAllHistory, type ProfileEntry } from "./api";
   import HistoryRow from "./HistoryRow.svelte";
@@ -55,7 +56,7 @@
     {#each items as h (h.profile.id + h.entry.id)}
       <HistoryRow entry={h.entry} {project} profile={h.profile} onpick={(id) => onpick(id, h.profile)} onchanged={changed} />
     {:else}
-      <div class="faint pad">{loading ? "Loading…" : "No history."}</div>
+      {#if loading}<Spinner size={24} label="Loading history" center />{:else}<div class="faint pad">No history.</div>{/if}
     {/each}
   </div>
 </Dialog>
