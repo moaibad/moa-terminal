@@ -70,6 +70,10 @@ type Manager struct {
 	views   map[string]view
 	pending map[string]chan pageResult
 	seq     int
+
+	// UI thread only.
+	wants  map[string]*wanted
+	making bool
 }
 
 type pageResult struct {
@@ -81,7 +85,7 @@ type pageResult struct {
 // ui runs a function on the window's UI thread and waits for it; emit
 // hands page events to the UI.
 func New(window uintptr, dataDir string, ui func(func()), emit func(Event)) *Manager {
-	m := &Manager{emit: emit, views: map[string]view{}, pending: map[string]chan pageResult{}}
+	m := &Manager{emit: emit, views: map[string]view{}, pending: map[string]chan pageResult{}, wants: map[string]*wanted{}}
 	m.h = host{window: window, dataDir: dataDir, onMsg: m.message, onNav: m.navigated, ui: ui}
 	return m
 }
@@ -93,28 +97,23 @@ var ErrUnsupported = errors.New("the Browser pane isn't available on this system
 func (m *Manager) Show(sessionID string, b Bounds, url string) error {
 	var err error
 	m.h.ui(func() {
-		v, ok := m.views[sessionID]
-		if !ok {
-			v, err = newView(&m.h, sessionID, pageScript)
-			if err != nil {
-				return
+		err = m.want(sessionID, func(w *wanted) {
+			on := true
+			w.bounds, w.visible = &b, &on
+			if w.url == "" && !w.made {
+				w.url = url
 			}
-			m.mu.Lock()
-			m.views[sessionID] = v
-			m.mu.Unlock()
-			if url != "" {
-				v.Navigate(url)
-			}
-		}
-		v.SetBounds(b)
-		v.SetVisible(true)
+		})
 	})
 	return err
 }
 
 // Hide takes the session's view off screen; its page keeps running.
 func (m *Manager) Hide(sessionID string) {
-	m.with(sessionID, func(v view) { v.SetVisible(false) })
+	m.h.ui(func() {
+		off := false
+		_ = m.want(sessionID, func(w *wanted) { w.visible = &off })
+	})
 }
 
 // HideAll hides every view (a dialog over the window, another tab).
@@ -123,6 +122,10 @@ func (m *Manager) HideAll() {
 		for _, v := range m.snapshot() {
 			v.SetVisible(false)
 		}
+		off := false
+		for _, w := range m.wants {
+			w.visible = &off
+		}
 	})
 }
 
@@ -130,20 +133,7 @@ func (m *Manager) HideAll() {
 // (an agent may open a page before the user ever showed the pane).
 func (m *Manager) Navigate(sessionID, url string) error {
 	var err error
-	m.h.ui(func() {
-		v, ok := m.views[sessionID]
-		if !ok {
-			v, err = newView(&m.h, sessionID, pageScript)
-			if err != nil {
-				return
-			}
-			v.SetVisible(false)
-			m.mu.Lock()
-			m.views[sessionID] = v
-			m.mu.Unlock()
-		}
-		v.Navigate(url)
-	})
+	m.h.ui(func() { err = m.want(sessionID, func(w *wanted) { w.url = url }) })
 	return err
 }
 
@@ -171,6 +161,9 @@ func (m *Manager) DevTools(sessionID string) {
 // Close ends the session's view (its tab closed).
 func (m *Manager) Close(sessionID string) {
 	m.h.ui(func() {
+		if w := m.wants[sessionID]; w != nil {
+			w.closed = true // being made: closed once it exists
+		}
 		m.mu.Lock()
 		v := m.views[sessionID]
 		delete(m.views, sessionID)

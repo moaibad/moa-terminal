@@ -3,6 +3,7 @@
   // spot of the page left empty for the native web view, which the Go app
   // places over it (api.ts). The view is taken off screen while moa's own
   // menus or dialogs reach over it, or the pane has nothing to show.
+  import { untrack } from "svelte";
   import Icon from "../../core/ui/Icon.svelte";
   import type { Session } from "../../core/types";
   import { openURL } from "../../core/wails";
@@ -60,7 +61,10 @@
       return;
     }
     void p.width;
-    const url = p.url;
+    // Not a dependency: the page changing its address must not hide and
+    // re-show the view (two calls that can reach the app in either order).
+    // The url only matters for a view made by this call.
+    const url = untrack(() => p.url);
     const update = () => {
       const r = place();
       if (r && r.width > 0 && r.height > 0) api.show(id, r, url).catch((e) => (p.error = e instanceof Error ? e.message : String(e)));
