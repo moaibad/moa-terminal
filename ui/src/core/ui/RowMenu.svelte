@@ -15,6 +15,11 @@
   let button = $state<HTMLButtonElement>();
   let menu = $state<HTMLDivElement>();
   let subMenu = $state<HTMLDivElement>();
+  // Where left/top 0 lands on screen. Fixed means the window's corner,
+  // unless an ancestor has a backdrop-filter, filter or transform: a glass
+  // theme's dialog (History) has one, and the menu, counted from the
+  // dialog's corner, opened far off to the bottom right of its ⋯.
+  let origin = { x: 0, y: 0 };
 
   /** Opens the menu with its top-left corner at (x, y), kept on screen. */
   export async function openAt(x: number, y: number) {
@@ -24,7 +29,9 @@
     await tick();
     if (menu) {
       const r = menu.getBoundingClientRect();
-      pos = fitMenu(x, y, r.width, r.height, window.innerWidth, window.innerHeight);
+      origin = { x: r.left - pos.x, y: r.top - pos.y };
+      const p = fitMenu(x, y, r.width, r.height, window.innerWidth, window.innerHeight);
+      pos = { x: p.x - origin.x, y: p.y - origin.y };
       firstIn(menu)?.focus();
     }
   }
@@ -46,12 +53,12 @@
 
   async function openSub(index: number, el: HTMLElement, focus = false) {
     const r = el.getBoundingClientRect();
-    sub = { index, x: r.right + 2, y: r.top - 4 };
+    sub = { index, x: r.right + 2 - origin.x, y: r.top - 4 - origin.y };
     await tick();
     if (!subMenu) return;
     const m = subMenu.getBoundingClientRect();
     const p = placeSubmenu(r, m.width, m.height, window.innerWidth, window.innerHeight);
-    sub = { index, ...p };
+    sub = { index, x: p.x - origin.x, y: p.y - origin.y };
     if (focus) firstIn(subMenu)?.focus();
   }
 
