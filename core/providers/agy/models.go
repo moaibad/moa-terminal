@@ -44,7 +44,7 @@ func (p *Provider) rawModels(ctx context.Context) ([]proto.ModelOption, error) {
 		ctx, cancel := context.WithTimeout(ctx, 60*time.Second)
 		defer cancel()
 		home, _ := os.UserHomeDir()
-		cmd := launcher.Exec(ctx, bin, []string{"models"}, p.deps.Env(), home)
+		cmd := launcher.Exec(ctx, bin, []string{"models"}, p.env(), home)
 		var out, errb bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &out, &errb
 		if err := cmd.Run(); err != nil {

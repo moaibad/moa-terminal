@@ -28,3 +28,28 @@ func TestLaunchNeverAddsDirs(t *testing.T) {
 		t.Fatalf("args %q", spec.Args)
 	}
 }
+
+// agy's update check flashes a terminal window, so no agy moa starts runs
+// it; a profile may still turn it back on.
+func TestAgyNeverAutoUpdates(t *testing.T) {
+	p := New(providers.Deps{
+		Paths:   home.Paths{Root: t.TempDir()},
+		Resolve: func(string) (launcher.Command, error) { return launcher.Command{Path: "agy"}, nil },
+		Env:     func() launcher.Env { return launcher.NewEnv(nil) },
+	})
+	if got := p.env().Get(noAutoUpdate); got != "true" {
+		t.Fatalf("helper env %s=%q", noAutoUpdate, got)
+	}
+	req := providers.LaunchRequest{Env: launcher.NewEnv(nil)}
+	spec, err := p.Launch(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := spec.Env.Get(noAutoUpdate); got != "true" {
+		t.Fatalf("tab env %s=%q", noAutoUpdate, got)
+	}
+	req.Profile.Env = map[string]string{noAutoUpdate: "false"}
+	if spec, _ = p.Launch(context.Background(), req); spec.Env.Get(noAutoUpdate) != "false" {
+		t.Fatalf("profile override lost: %q", spec.Env.Get(noAutoUpdate))
+	}
+}

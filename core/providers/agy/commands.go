@@ -98,7 +98,7 @@ func (p *Provider) readHelp() ([]proto.CommandOption, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), helpRunBudget)
 	defer cancel()
 	home, _ := os.UserHomeDir()
-	cmd := launcher.Exec(ctx, bin, []string{"-p", "/help"}, p.deps.Env(), home)
+	cmd := launcher.Exec(ctx, bin, []string{"-p", "/help"}, p.env(), home)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := launcher.Run(cmd); err != nil {

@@ -78,7 +78,7 @@ func (p *Provider) renameHidden(ctx context.Context, projectDir, id, title strin
 		return err
 	}
 	args := append(append([]string{}, bin.Prefix...), "--resume", id)
-	proc, err := pty.Start(bin.Path, args, p.deps.Env().List(), projectDir, 120, 32)
+	proc, err := pty.Start(bin.Path, args, p.env().List(), projectDir, 120, 32)
 	if err != nil {
 		return fmt.Errorf("start agy: %w", err)
 	}

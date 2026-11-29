@@ -53,13 +53,27 @@ func New(d providers.Deps) *Provider {
 
 func (p *Provider) ID() string { return "agy" }
 
+// noAutoUpdate turns off agy's own update check in every agy moa starts.
+// The check runs agy again with a console of its own, which Windows hands to
+// the default terminal: a terminal window flashed up at random, even with no
+// tab open (traced 2026-11-29). agy only honours "true", not "1". The user
+// updates agy by hand with `agy update`.
+const noAutoUpdate = "AGY_CLI_DISABLE_AUTO_UPDATE"
+
+// env is the clean environment for agy's background helpers.
+func (p *Provider) env() launcher.Env {
+	e := p.deps.Env()
+	e.Set(noAutoUpdate, "true")
+	return e
+}
+
 func (p *Provider) startACP(ctx context.Context) (*exec.Cmd, error) {
 	bin, err := p.deps.Resolve("agy")
 	if err != nil {
 		return nil, err
 	}
 	home, _ := os.UserHomeDir()
-	return launcher.Exec(ctx, bin, []string{"acp"}, p.deps.Env(), home), nil
+	return launcher.Exec(ctx, bin, []string{"acp"}, p.env(), home), nil
 }
 
 func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (providers.LaunchSpec, error) {
@@ -116,6 +130,8 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	}
 	args = append(args, req.Profile.Args...)
 	env := req.Env.Clone()
+	// Before the profile's own variables, so a profile can turn updates on.
+	env.Set(noAutoUpdate, "true")
 	for k, v := range req.Profile.Env {
 		env.Set(k, v)
 	}
