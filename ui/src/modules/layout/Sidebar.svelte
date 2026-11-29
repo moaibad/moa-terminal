@@ -1,7 +1,7 @@
 <script lang="ts">
-  // The sidebar: an icon rail (views on top; theme, settings and the
-  // sidebar toggle at the bottom) and, unless collapsed, the chosen view's
-  // panel beside it. Collapsed, only the rail stays.
+  // The sidebar: an icon rail (the sidebar toggle on top, a divider, the
+  // views; theme and settings at the bottom) and, unless collapsed, the
+  // chosen view's panel beside it. Collapsed, only the rail stays.
   import { modLabel } from "../../core/platform";
   import Icon from "../../core/ui/Icon.svelte";
   import RecentList from "../history/RecentList.svelte";
@@ -31,6 +31,10 @@
 
 <aside class="sidebar moa-panel" class:collapsed={layout.sidebarCollapsed}>
   <nav class="rail" aria-label="Sidebar views">
+    <button class="ghost ic" title={`${layout.sidebarCollapsed ? "Show" : "Hide"} sidebar (${modLabel}Shift+B)`} aria-label={layout.sidebarCollapsed ? "Show sidebar" : "Hide sidebar"} onclick={toggleSidebar}>
+      <Icon name="sidebar" size={16} />
+    </button>
+    <span class="divider" role="separator"></span>
     {#each views as v (v.id)}
       <button class="ghost ic" class:on={!layout.sidebarCollapsed && view === v.id} title={v.label} aria-label={v.label} aria-pressed={!layout.sidebarCollapsed && view === v.id} onclick={() => show(v.id)}>
         <Icon name={v.icon} size={16} />
@@ -40,9 +44,6 @@
     {#if layout.sidebarCollapsed}<UsageMenu compact />{/if}
     <ThemePicker compact />
     <SettingsMenu />
-    <button class="ghost ic" title={`${layout.sidebarCollapsed ? "Show" : "Hide"} sidebar (${modLabel}Shift+B)`} aria-label={layout.sidebarCollapsed ? "Show sidebar" : "Hide sidebar"} onclick={toggleSidebar}>
-      <Icon name="sidebar" size={16} />
-    </button>
   </nav>
 
   {#if !layout.sidebarCollapsed}
@@ -71,6 +72,7 @@
   .ic:hover { color: var(--text); }
   .ic.on { background: var(--bg-3); color: var(--text); }
   .fill { flex: 1; }
+  .divider { width: 22px; height: 1px; flex: none; margin: 3px 0; background: var(--border-strong); }
   .panel { width: 250px; display: flex; flex-direction: column; gap: 8px; padding: 12px 10px 10px; min-width: 0; min-height: 0; }
   .head { display: flex; align-items: center; padding: 0 2px; }
   .title { font-weight: 600; font-size: 14px; }
