@@ -26,6 +26,7 @@ export interface Pane {
   agentMark: boolean; // an agent used the page while it wasn't shown
   error: string; // the last action that failed (a screenshot, a pick)
   loadError: { url: string; code: string } | null; // the page didn't load: moa's own screen shows instead
+  full: boolean; // fills the whole work area (tabs, chat and terminal stay laid out beneath)
 }
 
 export const browser = $state({
@@ -33,7 +34,7 @@ export const browser = $state({
   panelWidth: Number(localStorage.getItem("moa.browserWidth")) || 520,
 });
 
-const blank = (): Pane => ({ open: false, url: "", title: "", port: 0, ports: [], width: "fit", console: [], picking: false, agentMark: false, error: "", loadError: null });
+const blank = (): Pane => ({ open: false, url: "", title: "", port: 0, ports: [], width: "fit", console: [], picking: false, agentMark: false, error: "", loadError: null, full: false });
 
 // Chromium's own error page reports itself as the page's address; the
 // address bar keeps what was asked for instead.
@@ -72,7 +73,14 @@ export function togglePane(s: Session) {
   const p = paneFor(s.id);
   p.open = !p.open;
   p.agentMark = false;
+  if (!p.open) p.full = false;
   if (p.open) void refreshPorts(s);
+}
+
+/** The pane over the whole work area, or back beside the chat/terminal. */
+export function toggleFull(id: string) {
+  const p = paneFor(id);
+  p.full = !p.full;
 }
 
 /** Loads what the user (or an agent) typed. */

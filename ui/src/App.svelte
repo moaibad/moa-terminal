@@ -19,7 +19,7 @@
   import TitleBar from "./modules/window/TitleBar.svelte";
   import BrowserPane from "./modules/browser/BrowserPane.svelte";
   import Resizer from "./modules/browser/Resizer.svelte";
-  import { paneOf, togglePane } from "./modules/browser/store.svelte";
+  import { browser, paneOf, togglePane } from "./modules/browser/store.svelte";
   import { terminals } from "./modules/terminal/terminal";
 
   for (const init of modules) init();
@@ -103,6 +103,9 @@
         {#if paneOf(session.id).open}
           <Resizer />
           {#key session.id}<BrowserPane {session} />{/key}
+          <!-- A fullscreen pane leaves the layout; this keeps its place, so
+               the chat and the agent's terminal beneath keep their size. -->
+          {#if paneOf(session.id).full}<div class="keep" style="width:{browser.panelWidth}px"></div>{/if}
         {/if}
         </div>
       {:else}
@@ -124,8 +127,10 @@
   /* no top padding: the title bar is above */
   .main { flex: 1; display: flex; min-height: 0; padding: 0 var(--shell-pad) var(--shell-pad); gap: var(--shell-gap); }
   /* overflow: the terminal and tab bar must not paint past rounded corners */
-  .work { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--work-bg); border-width: var(--work-border-width); overflow: hidden; }
+  /* relative: a fullscreen Browser pane covers it whole */
+  .work { position: relative; flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--work-bg); border-width: var(--work-border-width); overflow: hidden; }
   .split { flex: 1; display: flex; min-height: 0; }
+  .keep { flex: none; min-width: 280px; max-width: 75%; }
   .stage { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .dock { flex: none; width: 100%; max-width: 888px; margin: 0 auto; padding: 0 14px; max-height: 50vh; overflow: auto; }
   .dock:empty { display: none; }

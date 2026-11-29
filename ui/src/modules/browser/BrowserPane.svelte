@@ -9,7 +9,7 @@
   import { openURL } from "../../core/wails";
   import * as api from "./api";
   import { watchOverlays } from "./overlays";
-  import { browser, consoleToChat, openAddress, paneOf, refreshPorts, rememberedPort, rememberPort, screenshotToChat, togglePane, togglePick, WIDTHS, type Width } from "./store.svelte";
+  import { browser, consoleToChat, openAddress, paneOf, refreshPorts, rememberedPort, rememberPort, screenshotToChat, toggleFull, togglePane, togglePick, WIDTHS, type Width } from "./store.svelte";
 
   let { session }: { session: Session } = $props();
 
@@ -116,7 +116,10 @@
   }
 </script>
 
-<div class="pane" style="width:{browser.panelWidth}px">
+<!-- Fullscreen covers the work area instead of replacing what's in it: the
+     tabs and the session's terminal keep their size beneath, so the agent's
+     terminal is never resized by it. -->
+<div class="pane" class:full={p.full} style={p.full ? "" : `width:${browser.panelWidth}px`}>
   <div class="bar">
     <button class="ghost ic" title="Back" onclick={() => api.go(session.id, "back")} disabled={!p.url}><Icon name="arrow-left" size={17} /></button>
     <button class="ghost ic" title="Forward" onclick={() => api.go(session.id, "forward")} disabled={!p.url}><Icon name="arrow-right" size={17} /></button>
@@ -124,6 +127,7 @@
     <form class="addr" onsubmit={submit}>
       <input bind:value={addr} onfocus={() => (editing = true)} onblur={() => (editing = false)} placeholder="Type a URL" aria-label="Address" spellcheck="false" />
     </form>
+    <button class="ghost ic" title={p.full ? "Exit fullscreen" : "Fullscreen"} onclick={() => toggleFull(session.id)}><Icon name={p.full ? "minimize" : "maximize"} size={17} /></button>
     <button class="ghost ic" title="Close the Browser" onclick={() => togglePane(session)}><Icon name="x" size={17} /></button>
   </div>
   <div class="bar second">
@@ -193,6 +197,8 @@
 
 <style>
   .pane { flex: none; display: flex; flex-direction: column; min-width: 280px; max-width: 75%; border-left: 1px solid var(--border); background: var(--work-bg); }
+  /* Opaque: the glass themes' work background lets what it covers show through. */
+  .pane.full { position: absolute; inset: 0; z-index: 6; max-width: none; border-left: 0; background: var(--bg); }
   .bar { display: flex; align-items: center; gap: 4px; padding: 8px 8px 6px; }
   .bar.second { padding-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .ic { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; padding: 0 7px; border: 0; border-radius: 7px; color: var(--text-2); }
