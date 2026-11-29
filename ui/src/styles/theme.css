@@ -55,6 +55,11 @@
   /* Menus, dialogs and pickers share one surface: these with --pop-bg. */
   --pop-border: var(--border-strong);
   --pop-radius: 10px;
+  /* A menu's inner padding, and the radius of its rows' highlight: the
+     menu's own radius one padding in, so the two curves run parallel
+     instead of a square-ish highlight crowding a round corner. */
+  --menu-pad: 6px;
+  --menu-item-radius: max(5px, calc(var(--pop-radius) - var(--menu-pad)));
   /* What dims the window behind a dialog. */
   --scrim: rgba(0, 0, 0, 0.5);
 

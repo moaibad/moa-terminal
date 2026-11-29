@@ -37,7 +37,7 @@
   .trigger.active { background: var(--bg-2); color: var(--text); }
   .menu {
     position: absolute; z-index: 30; left: calc(100% + 8px); bottom: 0; width: 190px; display: flex; flex-direction: column; gap: 2px;
-    padding: 4px; border: 1px solid var(--pop-border); border-radius: var(--pop-radius);
+    padding: var(--menu-pad); border: 1px solid var(--pop-border); border-radius: var(--pop-radius);
   }
-  .opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; text-align: left; color: var(--text); }
+  .opt { display: flex; align-items: center; gap: 8px; padding: 6px 8px; text-align: left; color: var(--text); border-radius: var(--menu-item-radius); }
 </style>

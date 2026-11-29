@@ -100,10 +100,10 @@
   .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .list {
     position: absolute; top: calc(100% + 4px); left: 0; z-index: 45; min-width: 100%; max-height: 280px; overflow: auto;
-    display: flex; flex-direction: column; gap: 1px; padding: 4px; border: 1px solid var(--pop-border); border-radius: var(--pop-radius);
+    display: flex; flex-direction: column; gap: 2px; padding: var(--menu-pad); border: 1px solid var(--pop-border); border-radius: var(--pop-radius);
   }
   .list.right { left: auto; right: 0; }
-  .opt { display: flex; align-items: center; gap: 6px; padding: 6px 10px 6px 6px; border: 0; border-radius: 6px; text-align: left; font-size: 13px; color: var(--text); white-space: nowrap; }
+  .opt { display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border: 0; border-radius: var(--menu-item-radius); text-align: left; font-size: 13px; color: var(--text); white-space: nowrap; }
   .opt.on { background: var(--bg-3); }
   .mark { width: 14px; flex: none; display: flex; color: var(--accent); }
   .name { flex: 1; }

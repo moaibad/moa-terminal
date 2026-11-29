@@ -100,10 +100,10 @@
   .chip:hover { background: var(--bg-2); border-color: var(--border-strong); }
   .pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40; width: 340px; display: flex; flex-direction: column; gap: 6px;
-    padding: 8px; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
+    padding: var(--menu-pad); background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
   }
   .list { display: flex; flex-direction: column; gap: 1px; }
-  .opt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 5px 8px; font-size: 12.5px; }
+  .opt { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; text-align: left; padding: 5px 8px; font-size: 12.5px; border-radius: var(--menu-item-radius); }
   .opt.on { background: var(--accent-bg); color: var(--text); }
   .note { font-size: 11px; }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 6px; }

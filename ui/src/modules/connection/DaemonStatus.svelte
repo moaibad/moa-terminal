@@ -76,10 +76,12 @@
     <span class="dot"></span>{label}
   </button>
   {#if open && up && !busy}
-    <div class="pop" role="menu">
-      <div class="head">{about}</div>
-      <button class="ghost row" role="menuitem" onclick={() => ask("restart")}><Icon name="refresh" size={14} /> Restart Daemon</button>
-      <button class="ghost row danger-text" role="menuitem" onclick={() => ask("stop")}><Icon name="stop" size={14} /> Stop Daemon</button>
+    <div class="pop">
+      <div class="panel" role="menu">
+        <div class="head">{about}</div>
+        <button class="ghost row" role="menuitem" onclick={() => ask("restart")}><Icon name="refresh" size={14} /> Restart Daemon</button>
+        <button class="ghost row danger-text" role="menuitem" onclick={() => ask("stop")}><Icon name="stop" size={14} /> Stop Daemon</button>
+      </div>
     </div>
   {/if}
 </span>
@@ -113,12 +115,17 @@
 
 <style>
   .hover { position: relative; display: flex; }
-  /* padding-top bridges the gap so the pointer can travel into the menu. */
-  .pop { position: absolute; top: 100%; right: 0; z-index: 40; padding-top: 6px; min-width: 190px; }
-  .pop::before { content: ""; position: absolute; inset: 6px 0 0; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow); z-index: -1; }
-  .head { padding: 8px 12px 4px; font-size: 11px; color: var(--text-3); white-space: nowrap; }
-  .row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 12px; text-align: left; border-radius: 0; font-size: 12.5px; color: var(--text); }
-  .row:last-child { margin-bottom: 4px; }
+  /* The wrapper's padding-top bridges the gap so the pointer can travel
+     into the menu. */
+  .pop { position: absolute; top: 100%; right: 0; z-index: 40; padding-top: 6px; }
+  /* Its own box (not a pseudo-element behind the wrapper): the Browser pane
+     cuts its hole to this box and its rounded corners. */
+  .panel {
+    display: flex; flex-direction: column; gap: 2px; min-width: 190px; padding: var(--menu-pad);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
+  }
+  .head { padding: 2px 6px 4px; font-size: 11px; color: var(--text-3); white-space: nowrap; }
+  .row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; text-align: left; border-radius: var(--menu-item-radius); font-size: 12.5px; color: var(--text); }
   .row:hover { background: var(--bg-3); }
   .danger-text { color: var(--danger); }
   .chip { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; font-size: 12px; color: var(--text-2); white-space: nowrap; }

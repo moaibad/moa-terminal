@@ -39,7 +39,8 @@
   <span class="hover" role="presentation" onmouseenter={() => (open = true)} onmouseleave={() => (open = false)}>
     <span class="chip"><span class="dot"></span>{running} Running</span>
     {#if open}
-    <div class="pop" role="menu">
+    <div class="pop">
+    <div class="panel" role="menu">
       <div class="head">{running} running {running === 1 ? "session" : "sessions"}</div>
       {#each rows as r (r.id)}
         <button class="ghost row" role="menuitem" onclick={() => { open = false; activate(r.id); }}>
@@ -52,6 +53,7 @@
         </button>
       {/each}
     </div>
+    </div>
     {/if}
   </span>
 {/if}
@@ -63,13 +65,18 @@
 
 <style>
   .hover { position: relative; display: flex; }
-  /* padding-top bridges the gap so the pointer can travel into the panel. */
-  .pop { position: absolute; top: 100%; right: 0; z-index: 40; padding-top: 6px; min-width: 240px; max-width: 360px; }
-  .pop::before { content: ""; position: absolute; inset: 6px 0 0; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow); z-index: -1; }
-  .head { padding: 8px 12px 4px; font-size: 11px; color: var(--text-3); }
+  /* The wrapper's padding-top bridges the gap so the pointer can travel
+     into the panel. */
+  .pop { position: absolute; top: 100%; right: 0; z-index: 40; padding-top: 6px; }
+  /* Its own box (not a pseudo-element behind the wrapper): the Browser pane
+     cuts its hole to this box and its rounded corners. */
+  .panel {
+    display: flex; flex-direction: column; gap: 2px; min-width: 240px; max-width: 360px; padding: var(--menu-pad);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
+  }
+  .head { padding: 2px 6px 4px; font-size: 11px; color: var(--text-3); }
   .logo { flex: none; display: flex; color: var(--text-2); }
-  .row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px; text-align: left; border-radius: 0; }
-  .row:last-child { margin-bottom: 4px; }
+  .row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; text-align: left; border-radius: var(--menu-item-radius); }
   .row:hover { background: var(--bg-3); }
   .title { color: var(--text); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .meta { flex: none; color: var(--text-3); font-size: 11px; white-space: nowrap; margin-left: auto; }

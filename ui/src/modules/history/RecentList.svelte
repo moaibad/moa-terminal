@@ -141,9 +141,9 @@
   .newbtn { display: flex; align-items: center; gap: 4px; padding: 3px 8px; font-size: 12px; color: var(--text-2); }
   .menu {
     position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: 230px; max-height: 320px; overflow: auto;
-    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--radius); padding: 6px; box-shadow: var(--pop-shadow);
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); padding: var(--menu-pad); box-shadow: var(--pop-shadow);
   }
-  .proj { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: var(--radius); }
+  .proj { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border-radius: var(--menu-item-radius); }
   .proj:hover { background: var(--bg-3); }
   .pname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
   .pname.scratch { font-style: italic; }

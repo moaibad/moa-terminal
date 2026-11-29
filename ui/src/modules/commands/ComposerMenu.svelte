@@ -189,10 +189,10 @@
 <style>
   .menu {
     position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 20;
-    max-height: 280px; overflow-y: auto; padding: 4px;
+    max-height: 280px; overflow-y: auto; padding: var(--menu-pad);
     background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
   }
-  .item { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); text-align: left; font-size: 12.5px; }
+  .item { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 5px 8px; border: 0; border-radius: var(--menu-item-radius); background: transparent; color: var(--text-2); text-align: left; font-size: 12.5px; }
   .item.on { background: var(--accent-bg); color: var(--text); }
   .label { flex: none; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .detail { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

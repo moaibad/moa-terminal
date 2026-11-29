@@ -166,11 +166,11 @@
   .more { display: flex; padding: 3px; border: 0; color: var(--text-2); }
   .more:hover, .more.open { color: var(--text); background: transparent; }
   .menu {
-    position: fixed; z-index: 60; min-width: 180px; max-width: 280px; padding: 4px;
+    position: fixed; z-index: 60; min-width: 180px; max-width: 280px; padding: var(--menu-pad);
     display: flex; flex-direction: column; gap: 1px;
     background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--pop-border); border-radius: var(--pop-radius); box-shadow: var(--pop-shadow);
   }
-  .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: var(--radius); text-align: left; color: var(--text); font-size: 13px; }
+  .item { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: var(--menu-item-radius); text-align: left; color: var(--text); font-size: 13px; }
   .item:hover:not(:disabled), .item:focus-visible, .item.on { background: var(--bg-3); outline: none; }
   .item.danger { color: var(--danger); }
   .item:disabled { color: var(--text-3); }
