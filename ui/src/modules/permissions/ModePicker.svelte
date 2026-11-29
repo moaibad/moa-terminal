@@ -61,7 +61,7 @@
 {#if current}
   <div class="wrap" bind:this={root}>
     <button class="ghost chip" onclick={toggle} title="Permission mode{current.note ? `: ${current.note}` : ''}" aria-expanded={open}>
-      {current.name} <Icon name="chevron-down" size={11} />
+      <span class="label">{current.name}</span><Icon name="chevron-down" size={11} />
     </button>
     {#if open}
       <div class="pop">
@@ -92,8 +92,11 @@
 {/if}
 
 <style>
-  .wrap { position: relative; }
-  .chip { display: flex; align-items: center; gap: 5px; padding: 3px 9px; font-size: 12px; color: var(--text); background: var(--bg-1); border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; }
+  /* Shrinks with the chat bar (the Browser pane can take most of the
+     window): the label ends in an ellipsis rather than spilling out. */
+  .wrap { position: relative; min-width: 46px; flex: 0 1 auto; }
+  .chip { display: flex; align-items: center; gap: 5px; padding: 3px 9px; font-size: 12px; color: var(--text); background: var(--bg-1); border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; max-width: 100%; min-width: 0; overflow: hidden; }
+  .label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
   .chip:hover { background: var(--bg-2); border-color: var(--border-strong); }
   .pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40; width: 340px; display: flex; flex-direction: column; gap: 6px;

@@ -181,14 +181,15 @@
 
 <style>
   .bar { padding: 8px 14px 12px; flex: none; }
-  .box { position: relative; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 8px 6px 6px 10px; background: var(--input-bg); max-width: 860px; margin: 0 auto; }
-  .row { display: flex; align-items: center; gap: 8px; margin-left: -6px; }
+  /* A query container: the chips fit themselves to the box's width. */
+  .box { container: chatbar / inline-size; position: relative; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--border-strong); border-radius: 12px; padding: 8px 6px 6px 10px; background: var(--input-bg); max-width: 860px; margin: 0 auto; }
+  .row { display: flex; align-items: center; gap: 8px; margin-left: -6px; min-width: 0; }
   .box.waiting { border-color: var(--warning); }
   /* field-sizing grows the box with its text and re-fits on resize (a
      height measured once went stale when the window was resized). */
   textarea { flex: 1; resize: none; border: 0; background: transparent; padding: 4px 0; line-height: 1.45; max-height: 220px; field-sizing: content; }
   textarea:focus { border: 0; }
-  .btns { display: flex; gap: 4px; margin-left: auto; }
+  .btns { display: flex; gap: 4px; margin-left: auto; flex: none; }
   .btns button { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
   .err { color: var(--danger); font-size: 12px; max-width: 860px; margin: 0 auto 4px; }
   .err .esc { font-size: 12px; padding: 1px 8px; margin-left: 6px; color: var(--text); }

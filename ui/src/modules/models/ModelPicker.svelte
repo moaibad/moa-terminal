@@ -73,8 +73,8 @@
 <svelte:window onclick={onwindowclick} onkeydown={(e) => e.key === "Escape" && open && (open = false)} />
 
 <div class="wrap" bind:this={root}>
-  <button class="ghost chip" onclick={toggle} title="Model" aria-expanded={open}>
-    <ProviderLogo provider={session.provider} size={12} />{label} <Icon name="chevron-down" size={11} />
+  <button class="ghost chip" onclick={toggle} title={label} aria-expanded={open}>
+    <ProviderLogo provider={session.provider} size={12} /><span class="label">{label}</span><Icon name="chevron-down" size={11} />
   </button>
   {#if open}
     <div class="pop">
@@ -115,8 +115,16 @@
 </div>
 
 <style>
-  .wrap { position: relative; }
-  .chip { display: flex; align-items: center; gap: 5px; padding: 3px 9px; font-size: 12px; color: var(--text); background: var(--bg-1); border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+  /* Shrinks first with the chat bar (the Browser pane can take most of the
+     window): the name ends in an ellipsis, and a narrow bar shows only the
+     agent's logo (the name is in the picker and the title). */
+  .wrap { position: relative; min-width: 52px; flex: 0 3 auto; }
+  .chip { display: flex; align-items: center; gap: 5px; padding: 3px 9px; font-size: 12px; color: var(--text); background: var(--bg-1); border: 1px solid var(--border); border-radius: 8px; white-space: nowrap; max-width: min(260px, 100%); min-width: 0; overflow: hidden; }
+  .label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .chip :global(svg), .chip :global(img) { flex: none; }
+  @container chatbar (max-width: 460px) {
+    .label { display: none; }
+  }
   .chip:hover { background: var(--bg-2); border-color: var(--border-strong); }
   .pop {
     position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 40; width: 340px; display: flex; flex-direction: column; gap: 6px;

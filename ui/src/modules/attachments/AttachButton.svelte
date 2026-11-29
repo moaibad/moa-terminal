@@ -99,7 +99,7 @@
 </span>
 
 <style>
-  .attach { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: wrap; }
-  .clip { display: flex; align-items: center; padding: 3px 5px; color: var(--text-2); border-radius: 6px; }
+  .attach { flex: none; display: flex; align-items: center; gap: 4px; }
+  .clip { flex: none; display: flex; align-items: center; padding: 3px 5px; color: var(--text-2); border-radius: 6px; }
   .clip:hover:not(:disabled) { color: var(--text); background: var(--bg-2); }
 </style>
