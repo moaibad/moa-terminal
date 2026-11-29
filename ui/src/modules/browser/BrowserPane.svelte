@@ -24,7 +24,15 @@
 
   const errors = $derived(p.console.filter((c) => c.level === "error").length);
   const remembered = $derived(rememberedPort(session.projectId));
-  const visible = $derived(api.nativePane && p.open && !!p.url && !covered);
+  // A page that didn't load shows moa's own screen instead of Chromium's.
+  const visible = $derived(api.nativePane && p.open && !!p.url && !covered && !p.loadError);
+  const failedHost = $derived.by(() => {
+    try {
+      return p.loadError ? new URL(p.loadError.url).host || p.loadError.url : "";
+    } catch {
+      return p.loadError?.url ?? "";
+    }
+  });
 
   // The address bar follows the page unless the user is typing in it.
   $effect(() => {
@@ -170,6 +178,13 @@
         <div class="t">Browse the web</div>
         <div class="faint">Type a URL to open a site.</div>
       </div>
+    {:else if p.loadError}
+      <div class="note empty">
+        <Icon name="globe-off" size={30} />
+        <div class="t"><b>{failedHost}</b></div>
+        <div>This site can't be reached</div>
+        <div class="code">{p.loadError.code}</div>
+      </div>
     {:else if covered}
       <div class="note faint">The page is behind moa's menu.</div>
     {/if}
@@ -196,6 +211,7 @@
   .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 13px; line-height: 1.5; }
   .empty { flex-direction: column; gap: 6px; color: var(--text-3); }
   .empty .t { margin-top: 8px; font-size: 14px; color: var(--text); }
+  .empty .code { font-size: 11px; letter-spacing: 0.02em; color: var(--text-3); }
   .con { position: relative; display: flex; }
   .console {
     position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; width: 380px; max-width: 80vw;

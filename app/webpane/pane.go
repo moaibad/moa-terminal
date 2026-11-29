@@ -28,7 +28,8 @@ type Bounds struct {
 
 // Event is something a page did that the UI shows: "nav" (url, title),
 // "console" (level, text), "pick" (an element the user pointed at, with a
-// picture of it), "error" (a page that failed to load).
+// picture of it), "loaded" (url), "error" (url and code of a page that
+// failed to load).
 type Event struct {
 	SessionID string         `json:"sessionId"`
 	Kind      string         `json:"kind"`
@@ -57,8 +58,8 @@ type host struct {
 	window  uintptr // the native window: HWND, or NSWindow*
 	dataDir string  // the pane's own profile folder
 	onMsg   func(sessionID, msg string)
-	onNav   func(sessionID, url string, ok bool)
-	ui      func(f func()) // runs f on the UI thread and waits
+	onNav   func(sessionID, url string, ok bool, code string) // code: why a load failed ("" if unknown)
+	ui      func(f func())                                    // runs f on the UI thread and waits
 }
 
 // Manager keeps the session's views and talks to their pages.
@@ -195,7 +196,7 @@ func (m *Manager) Run(sessionID, action string, args []string, timeout time.Dura
 	// A page without page.js yet (still loading, or an error page) answers
 	// at once instead of letting the caller wait for the timeout.
 	js := fmt.Sprintf(`(function(){if(window.__moa){window.__moa.run(%q,%q,%s);return}`+
-		`var m=JSON.stringify({t:"result",id:%q,ok:false,value:"the page is still loading"});`+
+		`var m=JSON.stringify({t:"result",id:%q,ok:false,value:"no page is loaded: it is still loading, or it failed to load"});`+
 		`if(window.chrome&&chrome.webview)chrome.webview.postMessage(m);`+
 		`else if(window.webkit&&webkit.messageHandlers&&webkit.messageHandlers.moa)webkit.messageHandlers.moa.postMessage(m)})()`,
 		id, action, a, id)
@@ -302,8 +303,13 @@ func (m *Manager) pickPicture(sessionID string, o map[string]any) {
 }
 
 // navigated reports a finished navigation; a failed one shows in the UI.
-func (m *Manager) navigated(sessionID, url string, ok bool) {
-	if !ok {
-		m.emit(Event{SessionID: sessionID, Kind: "error", Data: map[string]any{"url": url}})
+func (m *Manager) navigated(sessionID, url string, ok bool, code string) {
+	switch {
+	case ok:
+		m.emit(Event{SessionID: sessionID, Kind: "loaded", Data: map[string]any{"url": url}})
+	case code == "ERR_ABORTED":
+		// Cancelled, as by another navigation: not a failure to show.
+	default:
+		m.emit(Event{SessionID: sessionID, Kind: "error", Data: map[string]any{"url": url, "code": code}})
 	}
 }

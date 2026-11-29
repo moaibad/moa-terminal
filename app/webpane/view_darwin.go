@@ -128,7 +128,7 @@ func goPaneMessage(h C.uintptr_t, msg *C.char) {
 //export goPaneNavigated
 func goPaneNavigated(h C.uintptr_t, url *C.char, ok C.int) {
 	if v := paneOf(h); v != nil {
-		v.h.onNav(v.sessionID, C.GoString(url), ok != 0)
+		v.h.onNav(v.sessionID, C.GoString(url), ok != 0, "")
 	}
 }
 

@@ -38,7 +38,8 @@ func newView(h *host, sessionID, script string) (view, error) {
 	}
 	c.NavigationCompletedCallback = func(sender *edge.ICoreWebView2, args *edge.ICoreWebView2NavigationCompletedEventArgs) {
 		url, _ := sender.GetSource()
-		h.onNav(sessionID, url, navigationSucceeded(args))
+		ok, code := navigationResult(args)
+		h.onNav(sessionID, url, ok, code)
 	}
 	before := directChildren(h.window)
 	if !c.Embed(h.window) {
@@ -161,6 +162,7 @@ func (v *winView) capture(done func([]byte, error)) {
 const (
 	slotCallDevToolsProtocolMethod = 36
 	slotNavGetIsSuccess            = 3
+	slotNavGetWebErrorStatus       = 4
 	slotControllerClose            = 24 // ICoreWebView2Controller
 )
 
@@ -171,13 +173,37 @@ func comSlot(obj unsafe.Pointer, n int) edge.ComProc {
 	return *(*edge.ComProc)(unsafe.Add(vtbl, n*int(unsafe.Sizeof(uintptr(0)))))
 }
 
-func navigationSucceeded(args *edge.ICoreWebView2NavigationCompletedEventArgs) bool {
+// navigationResult reads ICoreWebView2NavigationCompletedEventArgs: whether
+// the load worked and, if not, why, named as Chromium's own error page
+// names it. Unknown counts as success: no error is shown.
+func navigationResult(args *edge.ICoreWebView2NavigationCompletedEventArgs) (bool, string) {
 	if args == nil {
-		return true
+		return true, ""
 	}
 	var ok int32
 	hr, _, _ := comSlot(unsafe.Pointer(args), slotNavGetIsSuccess).Call(uintptr(unsafe.Pointer(args)), uintptr(unsafe.Pointer(&ok)))
-	return int32(hr) < 0 || ok != 0 // unknown counts as success: no error shown
+	if int32(hr) < 0 || ok != 0 {
+		return true, ""
+	}
+	var status int32
+	_, _, _ = comSlot(unsafe.Pointer(args), slotNavGetWebErrorStatus).Call(uintptr(unsafe.Pointer(args)), uintptr(unsafe.Pointer(&status)))
+	return false, webErrorName(status)
+}
+
+// webErrorName names a COREWEBVIEW2_WEB_ERROR_STATUS.
+func webErrorName(status int32) string {
+	names := map[int32]string{
+		1: "ERR_CERT_COMMON_NAME_INVALID", 2: "ERR_CERT_DATE_INVALID", 3: "ERR_BAD_SSL_CLIENT_AUTH_CERT",
+		4: "ERR_CERT_REVOKED", 5: "ERR_CERT_INVALID", 6: "ERR_ADDRESS_UNREACHABLE", 7: "ERR_TIMED_OUT",
+		8: "ERR_INVALID_RESPONSE", 9: "ERR_CONNECTION_ABORTED", 10: "ERR_CONNECTION_RESET",
+		11: "ERR_INTERNET_DISCONNECTED", 12: "ERR_CONNECTION_REFUSED", 13: "ERR_NAME_NOT_RESOLVED",
+		14: "ERR_ABORTED", 15: "ERR_TOO_MANY_REDIRECTS", 16: "ERR_UNEXPECTED",
+		17: "ERR_INVALID_AUTH_CREDENTIALS", 18: "ERR_PROXY_AUTH_REQUESTED",
+	}
+	if n, ok := names[status]; ok {
+		return n
+	}
+	return "ERR_FAILED"
 }
 
 // devtoolsDone is a COM ICoreWebView2CallDevToolsProtocolMethodCompletedHandler.

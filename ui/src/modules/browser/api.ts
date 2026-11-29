@@ -27,8 +27,9 @@ export const run = (id: string, action: string, args: string[] = []) => call<str
 export const screenshot = (id: string) => call<string>("BrowserScreenshot", id);
 
 /** What pages report: "nav" {url, title}, "console" {level, text, url},
- *  "pick" {url, selector, html, styles, png?} or {cancelled}, "error" {url}. */
-export interface PageEvent { sessionId: string; kind: "nav" | "console" | "pick" | "error"; data: Record<string, unknown> }
+ *  "pick" {url, selector, html, styles, png?} or {cancelled}, "loaded" {url},
+ *  "error" {url, code}. */
+export interface PageEvent { sessionId: string; kind: "nav" | "console" | "pick" | "loaded" | "error"; data: Record<string, unknown> }
 
 export function onPageEvent(f: (e: PageEvent) => void): () => void {
   if (!nativePane) return () => {};

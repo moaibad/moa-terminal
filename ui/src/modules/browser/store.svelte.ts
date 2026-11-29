@@ -24,7 +24,8 @@ export interface Pane {
   console: ConsoleLine[];
   picking: boolean;
   agentMark: boolean; // an agent used the page while it wasn't shown
-  error: string; // the last load or action failure
+  error: string; // the last action that failed (a screenshot, a pick)
+  loadError: { url: string; code: string } | null; // the page didn't load: moa's own screen shows instead
 }
 
 export const browser = $state({
@@ -32,7 +33,11 @@ export const browser = $state({
   panelWidth: Number(localStorage.getItem("moa.browserWidth")) || 520,
 });
 
-const blank = (): Pane => ({ open: false, url: "", title: "", port: 0, ports: [], width: "fit", console: [], picking: false, agentMark: false, error: "" });
+const blank = (): Pane => ({ open: false, url: "", title: "", port: 0, ports: [], width: "fit", console: [], picking: false, agentMark: false, error: "", loadError: null });
+
+// Chromium's own error page reports itself as the page's address; the
+// address bar keeps what was asked for instead.
+const internal = (url: string) => /^(chrome-error:|about:blank)/i.test(url);
 const CLOSED: Pane = Object.freeze(blank()) as Pane;
 
 /** The session's pane state, made on first use. Only for actions: a
@@ -108,12 +113,19 @@ function onPage(e: api.PageEvent) {
   const d = e.data;
   switch (e.kind) {
     case "nav":
-      if (typeof d.url === "string" && d.url !== "about:blank") p.url = d.url;
+      if (typeof d.url !== "string" || internal(d.url)) break;
+      p.url = d.url;
       if (typeof d.title === "string") p.title = d.title;
-      p.error = "";
+      break;
+    case "loaded":
+      if (typeof d.url === "string" && !internal(d.url)) {
+        p.url = d.url;
+        p.loadError = null;
+      }
       break;
     case "error":
-      p.error = `Couldn't load ${String(d.url ?? "the page")}: is the server running?`;
+      if (typeof d.url === "string" && !internal(d.url)) p.url = d.url;
+      p.loadError = { url: p.url, code: String(d.code || "ERR_FAILED") };
       break;
     case "console":
       p.console = [...p.console.slice(-49), { level: String(d.level), text: String(d.text), url: String(d.url ?? ""), at: Date.now() }];
