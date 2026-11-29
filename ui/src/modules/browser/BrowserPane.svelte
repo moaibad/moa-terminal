@@ -5,6 +5,7 @@
   // menus or dialogs reach over it, or the pane has nothing to show.
   import { untrack } from "svelte";
   import Icon from "../../core/ui/Icon.svelte";
+  import Select from "../../core/ui/Select.svelte";
   import type { Session } from "../../core/types";
   import { openURL } from "../../core/wails";
   import * as api from "./api";
@@ -12,6 +13,14 @@
   import { browser, consoleToChat, openAddress, paneOf, refreshPorts, rememberedPort, rememberPort, screenshotToChat, toggleFull, togglePane, togglePick, WIDTHS, type Width } from "./store.svelte";
 
   let { session }: { session: Session } = $props();
+
+  // Each with the width it gives the page, as a hint.
+  const WIDTH_OPTIONS: { value: Width; label: string; hint?: string }[] = [
+    { value: "fit", label: "Fit", hint: "the pane" },
+    { value: "laptop", label: "Laptop", hint: "1280" },
+    { value: "tablet", label: "Tablet", hint: "768" },
+    { value: "phone", label: "Phone", hint: "390" },
+  ];
 
   // The pane renders only once togglePane made its state, so p is live state.
   const p = $derived(paneOf(session.id));
@@ -132,10 +141,7 @@
   </div>
   <div class="bar second">
     {#if p.ports.length}
-      <select title="Dev server port" value={p.port} onchange={(e) => void choosePort(Number(e.currentTarget.value))}>
-        {#if !p.ports.some((x) => x.port === p.port)}<option value={0}>Port…</option>{/if}
-        {#each p.ports as x (x.port)}<option value={x.port}>:{x.port}{x.process ? ` ${x.process}` : ""}</option>{/each}
-      </select>
+      <Select title="Dev server port" value={p.port} placeholder="Port…" options={p.ports.map((x) => ({ value: x.port, label: `:${x.port}`, hint: x.process }))} onchange={(v) => void choosePort(v)} />
       {#if p.port}
         <label class="keep" title="Load this port first in this project's sessions">
           <input type="checkbox" checked={remembered === p.port} onchange={(e) => rememberPort(session.projectId, e.currentTarget.checked ? p.port : 0)} /> Always
@@ -145,9 +151,7 @@
       <span class="faint small">No dev server</span>
     {/if}
     <span class="grow"></span>
-    <select title="Page width" bind:value={p.width}>
-      <option value="fit">Fit</option><option value="laptop">Laptop</option><option value="tablet">Tablet</option><option value="phone">Phone</option>
-    </select>
+    <Select title="Page width" value={p.width} align="right" options={WIDTH_OPTIONS} onchange={(v) => (p.width = v)} />
     <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="pointer" size={19} /></button>
     <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={19} spin={busy === "shot"} /></button>
     <span class="con">
@@ -208,7 +212,6 @@
   .n { font-size: 11px; font-weight: 700; }
   .addr { flex: 1; min-width: 0; display: flex; margin: 0 2px; }
   .addr input { flex: 1; min-width: 0; height: 34px; padding: 0 14px; font-size: 13.5px; border-radius: 999px; }
-  select { height: 32px; font-size: 13px; padding: 0 8px; border-radius: 7px; max-width: 180px; }
   .keep { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-2); margin-left: 6px; }
   .grow { flex: 1; }
   .small { font-size: 13px; padding: 0 6px; }

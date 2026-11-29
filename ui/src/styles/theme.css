@@ -52,6 +52,8 @@
   --pop-bg: var(--bg-1);
   --pop-blur: none;
   --pop-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  /* What dims the window behind a dialog. */
+  --scrim: rgba(0, 0, 0, 0.5);
 
   /* the one solid button style (Send, Stop, confirm) */
   --primary-bg: var(--accent);
