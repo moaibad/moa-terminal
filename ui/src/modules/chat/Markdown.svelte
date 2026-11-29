@@ -26,12 +26,17 @@
   .md :global(table) { border-collapse: collapse; margin: 6px 0; }
   .md :global(th), .md :global(td) { border: 1px solid var(--border); padding: 3px 8px; }
   .md :global(blockquote) { border-left: 3px solid var(--border-strong); margin: 4px 0; padding-left: 10px; color: var(--text-2); }
-  .md :global(.hljs-keyword), .md :global(.hljs-built_in) { color: var(--hl-keyword); font-weight: 600; }
-  .md :global(.hljs-string) { color: var(--hl-string); }
-  .md :global(.hljs-number), .md :global(.hljs-literal) { color: var(--hl-number); }
-  .md :global(.hljs-comment) { color: var(--hl-comment); font-style: italic; }
+  .md :global(pre code) { color: var(--text); }
+  .md :global(.hljs-keyword), .md :global(.hljs-selector-tag), .md :global(.hljs-section) { color: var(--hl-keyword); }
+  .md :global(.hljs-string), .md :global(.hljs-regexp), .md :global(.hljs-char) { color: var(--hl-string); }
+  .md :global(.hljs-number), .md :global(.hljs-literal), .md :global(.hljs-symbol), .md :global(.hljs-bullet) { color: var(--hl-number); }
+  .md :global(.hljs-comment), .md :global(.hljs-quote) { color: var(--hl-comment); font-style: italic; }
   .md :global(.hljs-title), .md :global(.hljs-function) { color: var(--hl-title); }
-  .md :global(.hljs-attr), .md :global(.hljs-property) { color: var(--hl-attr); }
+  .md :global(.hljs-built_in), .md :global(.hljs-type), .md :global(.hljs-title.class_) { color: var(--hl-type); }
+  .md :global(.hljs-attr), .md :global(.hljs-attribute), .md :global(.hljs-property), .md :global(.hljs-params), .md :global(.hljs-selector-class), .md :global(.hljs-selector-id) { color: var(--hl-attr); }
+  .md :global(.hljs-variable), .md :global(.hljs-template-variable), .md :global(.hljs-name) { color: var(--hl-variable); }
+  .md :global(.hljs-tag) { color: var(--text-2); }
+  .md :global(.hljs-meta), .md :global(.hljs-operator), .md :global(.hljs-subst), .md :global(.hljs-link) { color: var(--hl-meta); }
   .md :global(.hljs-addition) { color: var(--success); }
   .md :global(.hljs-deletion) { color: var(--danger); }
 </style>

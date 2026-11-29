@@ -65,13 +65,17 @@
   --close-bg: #c42b1c;
   --close-fg: #ffffff;
 
-  /* code highlighting stays close to monochrome */
-  --hl-keyword: #e4e4e7;
-  --hl-string: #b9c4ae;
-  --hl-number: #d4c3a8;
+  /* Code highlighting: soft hues, bright enough on every theme's dark code
+     ground (--term-bg) and none so loud it outshouts the prose around it. */
+  --hl-keyword: #c3a6f2;
+  --hl-string: #a8d69b;
+  --hl-number: #f2ab7c;
   --hl-comment: var(--text-3);
-  --hl-title: #ffffff;
-  --hl-attr: #b8c2d3;
+  --hl-title: #86b3f7;
+  --hl-type: #ecc97f;
+  --hl-attr: #7fd3c8;
+  --hl-variable: #f08a8f;
+  --hl-meta: #8fd4f0;
 
   --radius: 7px;
   --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;

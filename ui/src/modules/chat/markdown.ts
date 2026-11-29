@@ -1,7 +1,6 @@
 import { Marked } from "marked";
 import DOMPurify from "dompurify";
 import hljs from "highlight.js/lib/core";
-import bash from "highlight.js/lib/languages/bash";
 import css from "highlight.js/lib/languages/css";
 import diff from "highlight.js/lib/languages/diff";
 import go from "highlight.js/lib/languages/go";
@@ -16,8 +15,9 @@ import xml from "highlight.js/lib/languages/xml";
 import yaml from "highlight.js/lib/languages/yaml";
 import { imageAllowed, opensInBrowser } from "./links";
 import { Lru } from "./lru";
+import { shell } from "./shellsyntax";
 
-const langs = { bash, sh: bash, shell: bash, css, diff, go, javascript, js: javascript, json, markdown, md: markdown, powershell, ps1: powershell, python, py: python, sql, typescript, ts: typescript, tsx: typescript, jsx: javascript, xml, html: xml, svelte: xml, yaml, yml: yaml };
+const langs = { bash: shell, sh: shell, shell, zsh: shell, console: shell, css, diff, go, javascript, js: javascript, json, markdown, md: markdown, powershell, ps1: powershell, python, py: python, sql, typescript, ts: typescript, tsx: typescript, jsx: javascript, xml, html: xml, svelte: xml, yaml, yml: yaml };
 for (const [name, fn] of Object.entries(langs)) hljs.registerLanguage(name, fn);
 
 function escapeHtml(s: string): string {
