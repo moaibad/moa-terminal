@@ -68,5 +68,5 @@ func List(ctx context.Context, root int, job []int, hasJob bool) ([]proto.Listen
 	if err != nil {
 		return nil, err
 	}
-	return merge(ls, pids), nil
+	return merge(dropAgent(ls, root), pids), nil
 }

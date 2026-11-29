@@ -4,6 +4,8 @@ import (
 	"context"
 	"net"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -29,7 +31,10 @@ func TestListOwnListener(t *testing.T) {
 	defer ln.Close()
 	port := ln.Addr().(*net.TCPAddr).Port
 
-	got, err := List(context.Background(), os.Getpid(), []int{os.Getpid()}, true)
+	// This process plays a dev server under a session whose root (the
+	// agent or shell) is its parent: the root's own sockets are left out.
+	root := os.Getppid()
+	got, err := List(context.Background(), root, []int{root, os.Getpid()}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +46,7 @@ func TestListOwnListener(t *testing.T) {
 		t.Fatalf("got %+v", l)
 	}
 	// Without a job the tree walk from our own PID must find it too.
-	got, err = List(context.Background(), os.Getpid(), nil, false)
+	got, err = List(context.Background(), root, nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +78,13 @@ func TestListJobChild(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := pty.Start(exe, []string{"-test.run=^TestHelperListener$"},
+	// Under cmd, as a terminal tab's shell runs a dev server: the session's
+	// root is the shell, the listener its child.
+	cmd, err := exec.LookPath("cmd.exe")
+	if err != nil {
+		t.Skip("no cmd.exe")
+	}
+	p, err := pty.Start(cmd, []string{"/c", exe, "-test.run=^TestHelperListener$"},
 		append(os.Environ(), helperEnv+"=1"), "", 80, 24)
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +122,8 @@ func TestListJobChild(t *testing.T) {
 			t.Fatal(err)
 		}
 		for _, l := range got {
-			if l.PID == p.Pid() && l.Address == "127.0.0.1" {
+			// The helper, cmd's child: found through the job, not cmd's.
+			if l.PID != p.Pid() && l.Address == "127.0.0.1" && strings.EqualFold(filepath.Base(l.Process), filepath.Base(exe)) {
 				return
 			}
 		}

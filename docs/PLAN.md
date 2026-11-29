@@ -198,7 +198,7 @@ A session's pages, next to its chat or terminal (**Browser** in the tab bar, or 
 - **macOS:** a WKWebView added over Wails' view (cgo, `view_darwin.m`). Untested so far: written on Windows, it still needs a first build and run on a Mac. WebKit has no public way to pick its data folder: on macOS 14+ the pane has its own data store (`dataStoreForIdentifier:`), which lives under `~/Library/WebKit`; older macOS shares the app's store.
 - **Placement:** the UI leaves an empty spot and sends its rectangle (CSS pixels plus devicePixelRatio) on every layout change, and the view is placed there. A native view draws over the whole page, so while one of moa's menus, dialogs or popovers reaches into the pane, the view is taken off screen (`overlays.ts`).
 
-**Ports:** `ports.list` lists the TCP ports the session's processes listen on.
+**Ports:** `ports.list` lists the TCP ports the session's processes listen on, except the agent's own. The session's root process is the agent (or a terminal tab's shell): its sockets are left out, and so are those of its helpers carrying its executable's name (agy's server, opencode's API). The pane had opened those as if they were dev servers. Under a shell or runtime root (powershell, cmd, node, python…) only the root's own sockets go, since a node dev server may run under node.
 - Windows: the session's Job Object members, then `GetExtendedTcpTable`.
 - macOS: the process tree, then `lsof`.
 
