@@ -212,7 +212,7 @@ The pane loads the first port by itself (or the one remembered with "Always" for
 - width (Fit, Laptop 1280, Tablet 768, Phone 390, centered);
 - **pick an element** (a pointer icon): `page.js` outlines it, then the chat bar gets one pill reading like its opening tag (`<div class="empty">`, as Claude Code shows it). Its details (selector, text, attributes, HTML, the siblings around it marked `<!-- SELECTED -->`, main computed styles, as a `.md`) and a cropped picture are sent as attachment files the agent reads, not pasted into the message. A click on the pill shows them ("Included with your message": the picture, tag and text, "Show N more details" for the rest);
 - a **screenshot** into the chat bar, as an image tile (images sit in a row of their own above the pills; a click zooms in);
-- **fullscreen**: the pane covers the chat and terminal below the tab bar, the sidebar and tabs stay. It covers rather than replaces them, with a spacer keeping its place, so the agent's terminal is never resized by it. Pick and screenshot leave it, since what they make lands in the chat bar;
+- **fullscreen**: the pane covers the chat and terminal below the tab bar, the sidebar and tabs stay. It covers rather than replaces them, with a spacer keeping its place, so the agent's terminal is never resized by it. A picked element (once picked, not when picking starts) and a screenshot leave it, since they land in the chat bar;
 - **console** warnings and errors, with "Errors to the chat bar";
 - DevTools; open in the system browser.
 

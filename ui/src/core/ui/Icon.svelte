@@ -28,8 +28,9 @@
     "globe": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M3 12h18 M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9 M12 3c-2.5 2.7-3.8 5.7-3.8 9s1.3 6.3 3.8 9",
     "globe-off": "M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M3 12h18 M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9 M12 3c-2.5 2.7-3.8 5.7-3.8 9s1.3 6.3 3.8 9 M3 3l18 18",
     "camera": "M4 8h3l2-3h6l2 3h3v11H4z M12 10.5a3 3 0 1 0 0 6a3 3 0 1 0 0-6",
-    // A mouse pointer: picking an element on a page.
-    "pointer": "M5 3.5l13.5 6.2-5.6 1.8-1.9 5.7z M12.9 11.5l5 5",
+    // A mouse pointer, picking an element on a page: Lucide's
+    // mouse-pointer-2 (ISC licence).
+    "pointer": "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0 1-.947.063z",
     "crosshair": "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16 M12 1v5 M12 18v5 M1 12h5 M18 12h5",
     "code": "M8 8l-4 4 4 4 M16 8l4 4-4 4 M13.5 5l-3 14",
     "external": "M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6",

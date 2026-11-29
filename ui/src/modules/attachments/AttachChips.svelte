@@ -74,7 +74,12 @@
   .shot img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.45); color: #fff; pointer-events: none; }
   .busy.err { color: var(--danger); }
-  .tile .x { position: absolute; top: 4px; right: 4px; padding: 3px; border-radius: 50%; background: rgba(0, 0, 0, 0.65); color: #fff; opacity: 0; }
+  /* A fixed square, so it is a true circle whatever the icon's line box. */
+  .tile .x {
+    position: absolute; top: 5px; right: 5px; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.7); color: #fff; opacity: 0;
+  }
+  .tile .x :global(svg) { vertical-align: 0; }
   .tile:hover .x, .tile .x:focus-visible { opacity: 1; }
 
   .pills { position: relative; display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 2px 8px; }

@@ -140,7 +140,12 @@ function onPage(e: api.PageEvent) {
       break;
     case "pick":
       p.picking = false;
-      if (!d.cancelled) handPick(e.sessionId, d);
+      if (!d.cancelled) {
+        // Only once something is picked: it lands in the chat bar, which
+        // fullscreen covers (picking itself happens on the page).
+        p.full = false;
+        handPick(e.sessionId, d);
+      }
       break;
   }
 }
@@ -211,8 +216,6 @@ export function consoleToChat(sessionId: string) {
 export async function togglePick(sessionId: string) {
   const p = paneFor(sessionId);
   const on = !p.picking;
-  // The picked element lands in the chat bar, which fullscreen covers.
-  if (on) p.full = false;
   try {
     await api.run(sessionId, on ? "pickStart" : "pickStop");
     p.picking = on;

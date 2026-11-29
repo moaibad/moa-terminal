@@ -121,14 +121,14 @@
      never resized by it. -->
 <div class="pane" class:full={p.full} style={p.full ? "" : `width:${browser.panelWidth}px`}>
   <div class="bar">
-    <button class="ghost ic" title="Back" onclick={() => api.go(session.id, "back")} disabled={!p.url}><Icon name="arrow-left" size={17} /></button>
-    <button class="ghost ic" title="Forward" onclick={() => api.go(session.id, "forward")} disabled={!p.url}><Icon name="arrow-right" size={17} /></button>
-    <button class="ghost ic" title="Reload" onclick={() => api.go(session.id, "reload")} disabled={!p.url}><Icon name="refresh" size={17} /></button>
+    <button class="ghost ic" title="Back" onclick={() => api.go(session.id, "back")} disabled={!p.url}><Icon name="arrow-left" size={19} /></button>
+    <button class="ghost ic" title="Forward" onclick={() => api.go(session.id, "forward")} disabled={!p.url}><Icon name="arrow-right" size={19} /></button>
+    <button class="ghost ic" title="Reload" onclick={() => api.go(session.id, "reload")} disabled={!p.url}><Icon name="refresh" size={19} /></button>
     <form class="addr" onsubmit={submit}>
       <input bind:value={addr} onfocus={() => (editing = true)} onblur={() => (editing = false)} placeholder="Type a URL" aria-label="Address" spellcheck="false" />
     </form>
-    <button class="ghost ic" title={p.full ? "Exit fullscreen" : "Fullscreen"} onclick={() => toggleFull(session.id)}><Icon name={p.full ? "minimize" : "maximize"} size={17} /></button>
-    <button class="ghost ic" title="Close the Browser" onclick={() => togglePane(session)}><Icon name="x" size={17} /></button>
+    <button class="ghost ic" title={p.full ? "Exit fullscreen" : "Fullscreen"} onclick={() => toggleFull(session.id)}><Icon name={p.full ? "minimize" : "maximize"} size={19} /></button>
+    <button class="ghost ic" title="Close the Browser" onclick={() => togglePane(session)}><Icon name="x" size={19} /></button>
   </div>
   <div class="bar second">
     {#if p.ports.length}
@@ -148,11 +148,11 @@
     <select title="Page width" bind:value={p.width}>
       <option value="fit">Fit</option><option value="laptop">Laptop</option><option value="tablet">Tablet</option><option value="phone">Phone</option>
     </select>
-    <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="pointer" size={17} /></button>
-    <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={17} spin={busy === "shot"} /></button>
+    <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="pointer" size={19} /></button>
+    <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={19} spin={busy === "shot"} /></button>
     <span class="con">
       <button class="ghost ic" class:bad={errors > 0} title="Console errors" onclick={() => (showConsole = !showConsole)} disabled={!p.console.length}>
-        <Icon name="alert" size={17} />{#if errors}<span class="n">{errors}</span>{/if}
+        <Icon name="alert" size={19} />{#if errors}<span class="n">{errors}</span>{/if}
       </button>
       {#if showConsole}
         <div class="console moa-pop" role="dialog" aria-label="Console">
@@ -168,8 +168,8 @@
         </div>
       {/if}
     </span>
-    <button class="ghost ic" title="Developer tools" onclick={() => api.devTools(session.id)} disabled={!p.url}><Icon name="code" size={17} /></button>
-    <button class="ghost ic" title="Open in your browser" onclick={() => p.url && openURL(p.url)} disabled={!p.url}><Icon name="external" size={17} /></button>
+    <button class="ghost ic" title="Developer tools" onclick={() => api.devTools(session.id)} disabled={!p.url}><Icon name="code" size={19} /></button>
+    <button class="ghost ic" title="Open in your browser" onclick={() => p.url && openURL(p.url)} disabled={!p.url}><Icon name="external" size={19} /></button>
   </div>
   {#if p.error}<div class="err">{p.error}</div>{/if}
   <div class="slot" bind:this={slot}>
@@ -201,7 +201,7 @@
   .pane.full { position: absolute; inset: 0; z-index: 6; max-width: none; border-left: 0; background: var(--bg); }
   .bar { display: flex; align-items: center; gap: 4px; padding: 8px 8px 6px; }
   .bar.second { padding-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-  .ic { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; padding: 0 7px; border: 0; border-radius: 7px; color: var(--text-2); }
+  .ic { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 34px; height: 34px; padding: 0 7px; border: 0; border-radius: 7px; color: var(--text-2); }
   .ic:hover:not(:disabled) { color: var(--text); background: var(--bg-3); }
   .ic.on { color: var(--accent); background: var(--bg-3); }
   .ic.bad { color: var(--danger); }
