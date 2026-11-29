@@ -28,17 +28,21 @@
     };
   }
   const rows = $derived(live ? runningList.map(row) : []);
+  // Open by state, not CSS :hover: the Browser pane's native view would
+  // cover the panel, and it only steps aside for menus in the DOM.
+  let open = $state(false);
 </script>
 
 {#if running}
   <!-- Our own hover panel, not a title tooltip: WKWebView shows those late
        or not at all, and a click on a row goes to that tab. -->
-  <span class="hover">
-    <span class="chip"><span class="dot"></span>{running} running</span>
+  <span class="hover" role="presentation" onmouseenter={() => (open = true)} onmouseleave={() => (open = false)}>
+    <span class="chip"><span class="dot"></span>{running} Running</span>
+    {#if open}
     <div class="pop" role="menu">
       <div class="head">{running} running {running === 1 ? "session" : "sessions"}</div>
       {#each rows as r (r.id)}
-        <button class="ghost row" role="menuitem" onclick={() => activate(r.id)}>
+        <button class="ghost row" role="menuitem" onclick={() => { open = false; activate(r.id); }}>
           <span class="logo">
             {#if r.shell}<Icon name="terminal" size={13} />{:else}<ProviderLogo provider={r.provider} size={13} title={r.profile} />{/if}
           </span>
@@ -48,19 +52,19 @@
         </button>
       {/each}
     </div>
+    {/if}
   </span>
 {/if}
 {#if waiting.length}
   <button class="chip needs" title="Show the tab that waits for you" onclick={() => activate(waiting[0].id)}>
-    {waiting.length} needs you
+    {waiting.length} Needs You
   </button>
 {/if}
 
 <style>
   .hover { position: relative; display: flex; }
   /* padding-top bridges the gap so the pointer can travel into the panel. */
-  .pop { display: none; position: absolute; top: 100%; right: 0; z-index: 40; padding-top: 6px; min-width: 240px; max-width: 360px; }
-  .hover:hover .pop, .pop:focus-within { display: block; }
+  .pop { position: absolute; top: 100%; right: 0; z-index: 40; padding-top: 6px; min-width: 240px; max-width: 360px; }
   .pop::before { content: ""; position: absolute; inset: 6px 0 0; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow); z-index: -1; }
   .head { padding: 8px 12px 4px; font-size: 11px; color: var(--text-3); }
   .logo { flex: none; display: flex; color: var(--text-2); }

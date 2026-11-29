@@ -118,13 +118,13 @@
 
 <div class="pane" style="width:{browser.panelWidth}px">
   <div class="bar">
-    <button class="ghost ic" title="Back" onclick={() => api.go(session.id, "back")} disabled={!p.url}><Icon name="arrow-left" size={14} /></button>
-    <button class="ghost ic" title="Forward" onclick={() => api.go(session.id, "forward")} disabled={!p.url}><Icon name="arrow-right" size={14} /></button>
-    <button class="ghost ic" title="Reload" onclick={() => api.go(session.id, "reload")} disabled={!p.url}><Icon name="refresh" size={14} /></button>
+    <button class="ghost ic" title="Back" onclick={() => api.go(session.id, "back")} disabled={!p.url}><Icon name="arrow-left" size={17} /></button>
+    <button class="ghost ic" title="Forward" onclick={() => api.go(session.id, "forward")} disabled={!p.url}><Icon name="arrow-right" size={17} /></button>
+    <button class="ghost ic" title="Reload" onclick={() => api.go(session.id, "reload")} disabled={!p.url}><Icon name="refresh" size={17} /></button>
     <form class="addr" onsubmit={submit}>
       <input bind:value={addr} onfocus={() => (editing = true)} onblur={() => (editing = false)} placeholder="Type a URL" aria-label="Address" spellcheck="false" />
     </form>
-    <button class="ghost ic" title="Close the Browser" onclick={() => togglePane(session)}><Icon name="x" size={14} /></button>
+    <button class="ghost ic" title="Close the Browser" onclick={() => togglePane(session)}><Icon name="x" size={17} /></button>
   </div>
   <div class="bar second">
     {#if p.ports.length}
@@ -144,11 +144,11 @@
     <select title="Page width" bind:value={p.width}>
       <option value="fit">Fit</option><option value="laptop">Laptop</option><option value="tablet">Tablet</option><option value="phone">Phone</option>
     </select>
-    <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="crosshair" size={14} /></button>
-    <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={14} spin={busy === "shot"} /></button>
+    <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="crosshair" size={17} /></button>
+    <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={17} spin={busy === "shot"} /></button>
     <span class="con">
       <button class="ghost ic" class:bad={errors > 0} title="Console errors" onclick={() => (showConsole = !showConsole)} disabled={!p.console.length}>
-        <Icon name="alert" size={14} />{#if errors}<span class="n">{errors}</span>{/if}
+        <Icon name="alert" size={17} />{#if errors}<span class="n">{errors}</span>{/if}
       </button>
       {#if showConsole}
         <div class="console moa-pop" role="dialog" aria-label="Console">
@@ -164,8 +164,8 @@
         </div>
       {/if}
     </span>
-    <button class="ghost ic" title="Developer tools" onclick={() => api.devTools(session.id)} disabled={!p.url}><Icon name="code" size={14} /></button>
-    <button class="ghost ic" title="Open in your browser" onclick={() => p.url && openURL(p.url)} disabled={!p.url}><Icon name="external" size={14} /></button>
+    <button class="ghost ic" title="Developer tools" onclick={() => api.devTools(session.id)} disabled={!p.url}><Icon name="code" size={17} /></button>
+    <button class="ghost ic" title="Open in your browser" onclick={() => p.url && openURL(p.url)} disabled={!p.url}><Icon name="external" size={17} /></button>
   </div>
   {#if p.error}<div class="err">{p.error}</div>{/if}
   <div class="slot" bind:this={slot}>
@@ -193,19 +193,19 @@
 
 <style>
   .pane { flex: none; display: flex; flex-direction: column; min-width: 280px; max-width: 75%; border-left: 1px solid var(--border); background: var(--work-bg); }
-  .bar { display: flex; align-items: center; gap: 2px; padding: 5px 6px; }
-  .bar.second { padding-top: 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-  .ic { display: flex; align-items: center; gap: 2px; padding: 4px; border: 0; color: var(--text-2); }
-  .ic:hover:not(:disabled) { color: var(--text); }
+  .bar { display: flex; align-items: center; gap: 4px; padding: 8px 8px 6px; }
+  .bar.second { padding-top: 0; padding-bottom: 8px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .ic { display: flex; align-items: center; justify-content: center; gap: 3px; min-width: 32px; height: 32px; padding: 0 7px; border: 0; border-radius: 7px; color: var(--text-2); }
+  .ic:hover:not(:disabled) { color: var(--text); background: var(--bg-3); }
   .ic.on { color: var(--accent); background: var(--bg-3); }
   .ic.bad { color: var(--danger); }
-  .n { font-size: 10px; font-weight: 700; }
-  .addr { flex: 1; min-width: 0; display: flex; }
-  .addr input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12px; border-radius: 999px; }
-  select { font-size: 12px; padding: 2px 4px; max-width: 160px; }
-  .keep { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--text-2); margin-left: 4px; }
+  .n { font-size: 11px; font-weight: 700; }
+  .addr { flex: 1; min-width: 0; display: flex; margin: 0 2px; }
+  .addr input { flex: 1; min-width: 0; height: 34px; padding: 0 14px; font-size: 13.5px; border-radius: 999px; }
+  select { height: 32px; font-size: 13px; padding: 0 8px; border-radius: 7px; max-width: 180px; }
+  .keep { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-2); margin-left: 6px; }
   .grow { flex: 1; }
-  .small { font-size: 12px; padding: 0 4px; }
+  .small { font-size: 13px; padding: 0 6px; }
   .err { font-size: 12px; color: var(--danger); padding: 4px 10px; border-bottom: 1px solid var(--border); }
   .slot { flex: 1; min-height: 0; position: relative; }
   .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 13px; line-height: 1.5; }
