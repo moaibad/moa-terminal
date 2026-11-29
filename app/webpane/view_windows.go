@@ -22,7 +22,8 @@ type winView struct {
 	c       *edge.Chromium
 	ui      func(func())
 	visible bool
-	bounds  edge.Rect // where it shows (raw pixels), kept while hidden
+	bounds  edge.Rect    // where it shows (raw pixels), kept while hidden
+	hwnd    windows.HWND // its child window in moa's (hwnd_windows.go)
 }
 
 func newView(h *host, sessionID, script string) (view, error) {
@@ -39,11 +40,12 @@ func newView(h *host, sessionID, script string) (view, error) {
 		url, _ := sender.GetSource()
 		h.onNav(sessionID, url, navigationSucceeded(args))
 	}
+	before := directChildren(h.window)
 	if !c.Embed(h.window) {
 		return nil, errors.New("WebView2 could not start")
 	}
 	c.Init(script)
-	return &winView{c: c, ui: h.ui}, nil
+	return &winView{c: c, ui: h.ui, hwnd: newChild(h.window, before)}, nil
 }
 
 func (v *winView) SetBounds(b Bounds) {
@@ -61,14 +63,20 @@ func (v *winView) SetBounds(b Bounds) {
 	}
 	v.bounds = r
 	v.c.SetSize(r)
+	if v.visible {
+		raise(v.hwnd)
+	}
 }
 
 func (v *winView) SetVisible(on bool) {
 	v.visible = on
 	if on {
 		_ = v.c.Show()
+		showChild(v.hwnd, true)
+		raise(v.hwnd)
 	} else {
 		_ = v.c.Hide()
+		showChild(v.hwnd, false)
 	}
 }
 
@@ -103,11 +111,13 @@ func (v *winView) Screenshot(done func([]byte, error)) {
 	}
 	v.c.SetSize(edge.Rect{Left: -30000, Top: -30000, Right: -30000 + w, Bottom: -30000 + h})
 	_ = v.c.Show()
+	showChild(v.hwnd, true)
 	time.AfterFunc(300*time.Millisecond, func() {
 		v.ui(func() {
 			v.capture(func(png []byte, err error) {
 				if !v.visible {
 					_ = v.c.Hide()
+					showChild(v.hwnd, false)
 					v.c.SetSize(v.bounds)
 				}
 				done(png, err)
