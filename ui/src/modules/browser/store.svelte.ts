@@ -3,7 +3,7 @@
 // itself is the Go app's (api.ts); this keeps the UI's side of it.
 import { rpc } from "../../core/rpc";
 import type { Session } from "../../core/types";
-import { addFiles } from "../attachments/store.svelte";
+import { addElement, addFiles } from "../attachments/store.svelte";
 import { handBack } from "../chatbar/handback.svelte";
 import { onSessionRemoved, tabs } from "../tabs/store.svelte";
 import * as api from "./api";
@@ -148,13 +148,35 @@ function stamp() {
   return new Date().toISOString().replace(/[-:]/g, "").replace("T", "-").slice(0, 15);
 }
 
-// A picked element goes into the chat bar, not sent: what it is as text,
-// its picture as an attachment. The user then says what to change.
+// A picked element goes into the chat bar as one chip, as Claude Code
+// shows it: its details and picture are sent as files the agent reads,
+// not pasted into the message (which filled the box with HTML). The user
+// then says what to change.
 function handPick(sessionId: string, d: Record<string, unknown>) {
-  if (typeof d.png === "string" && d.png) addFiles(sessionId, [pngFile(d.png, `element-${stamp()}.png`)], false);
-  const styles = d.styles && typeof d.styles === "object" ? Object.entries(d.styles as Record<string, string>).filter(([, v]) => v && v !== "none" && v !== "normal" && v !== "auto").map(([k, v]) => `${k}: ${v}`).join("; ") : "";
-  const text = [`This element on ${d.url}:`, `selector: ${d.selector}`, "```html", String(d.html ?? ""), "```", styles ? `computed styles: ${styles}` : "", ""].filter((l) => l !== "").join("\n") + "\n";
-  handBack(sessionId, text);
+  const html = String(d.html ?? "");
+  const tag = /^<([a-z][\w-]*)/i.exec(html)?.[1]?.toLowerCase() ?? "element";
+  let host = "";
+  try {
+    host = new URL(String(d.url)).host;
+  } catch {
+    /* no host to show */
+  }
+  const styles = d.styles && typeof d.styles === "object" ? Object.entries(d.styles as Record<string, string>).filter(([, v]) => v && v !== "none" && v !== "normal" && v !== "auto") : [];
+  const details = [
+    "# Element picked in moa's Browser",
+    "",
+    `Page: ${d.url}`,
+    `Selector: \`${d.selector}\``,
+    "",
+    "## HTML",
+    "```html",
+    html,
+    "```",
+    ...(styles.length ? ["", "## Computed styles", ...styles.map(([k, v]) => `- ${k}: ${v}`)] : []),
+    "",
+  ].join("\n");
+  const picture = typeof d.png === "string" && d.png ? pngFile(d.png, `element-${stamp()}.png`) : undefined;
+  addElement(sessionId, host ? `<${tag}> · ${host}` : `<${tag}>`, details, picture);
 }
 
 /** A screenshot of the page into the session's chat bar. */

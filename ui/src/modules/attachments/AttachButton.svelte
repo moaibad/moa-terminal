@@ -1,12 +1,13 @@
 <script lang="ts">
-  // The attach button in the chat bar, plus the chips of attached files.
+  // The attach button in the chat bar (the chips of attached files are
+  // AttachChips, above the text).
   // ChatBar also hands it paste and drop events; they return true when they
   // took the event (an image or file). Files are stored by the daemon under
   // ~/.moa and the message gets their paths (see take()).
   import Icon from "../../core/ui/Icon.svelte";
   import type { Session } from "../../core/types";
   import { transferFiles, withAttachments } from "./attach";
-  import { addFiles, attachmentsFor, donePaths, isUploading, removeAttachment, takeDone } from "./store.svelte";
+  import { addFiles, donePaths, isUploading, takeDone } from "./store.svelte";
 
   // `text` is bound by ChatBar; the paths are added at send time instead.
   let { session, text = $bindable() }: { session: Session; text: string } = $props();
@@ -14,7 +15,6 @@
 
   let input = $state<HTMLInputElement>();
   let root = $state<HTMLElement>();
-  const items = $derived(attachmentsFor(session.id));
   const off = $derived(session.state !== "running");
 
   export function paste(e: ClipboardEvent): boolean {
@@ -96,34 +96,10 @@
     <Icon name="paperclip" size={15} />
   </button>
   <input bind:this={input} type="file" multiple hidden onchange={picked} />
-  {#each items as a (a.id)}
-    <span class="chip" class:bad={a.state === "error"} title={a.error ? `${a.name}: ${a.error}` : (a.path ?? `${a.name} (uploading)`)}>
-      {#if a.state === "uploading"}
-        <Icon name="loader" size={12} spin />
-      {:else if a.state === "error"}
-        <Icon name="alert" size={12} />
-      {:else if a.thumb}
-        <img src={a.thumb} alt="" />
-      {:else}
-        <Icon name="file" size={12} />
-      {/if}
-      <span class="name">{a.name}</span>
-      <button class="ghost x" title="Remove" onclick={() => removeAttachment(session.id, a.id)}><Icon name="x" size={11} /></button>
-    </span>
-  {/each}
 </span>
 
 <style>
   .attach { display: flex; align-items: center; gap: 4px; min-width: 0; flex-wrap: wrap; }
   .clip { display: flex; align-items: center; padding: 3px 5px; color: var(--text-2); border-radius: 6px; }
   .clip:hover:not(:disabled) { color: var(--text); background: var(--bg-2); }
-  .chip {
-    display: flex; align-items: center; gap: 4px; max-width: 180px; height: 22px; padding: 0 2px 0 5px;
-    font-size: 11.5px; color: var(--text-2); background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px;
-  }
-  .chip.bad { color: var(--danger); border-color: var(--danger); background: var(--danger-bg); }
-  .chip img { width: 16px; height: 16px; object-fit: cover; border-radius: 3px; flex: none; }
-  .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  .x { display: flex; padding: 2px; border-radius: 4px; color: inherit; flex: none; }
-  .x:hover { background: var(--bg-3); }
 </style>

@@ -8,6 +8,7 @@
   import type { Session } from "../../core/types";
   import { chats } from "../chat/store.svelte";
   import AttachButton from "../attachments/AttachButton.svelte";
+  import AttachChips from "../attachments/AttachChips.svelte";
   import { attachmentsFor } from "../attachments/store.svelte";
   import ComposerMenu from "../commands/ComposerMenu.svelte";
   import EffortPicker from "../models/EffortPicker.svelte";
@@ -150,6 +151,7 @@
   {/if}
   <div class="box" class:waiting={kind !== null || block !== null}>
     <ComposerMenu bind:this={menu} {session} bind:text {box} />
+    <AttachChips {session} />
     <textarea
       bind:this={box}
       bind:value={text}

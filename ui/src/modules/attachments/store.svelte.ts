@@ -14,6 +14,10 @@ export interface Attachment {
   thumb?: string; // object URL of an image, revoked when the chip goes
   path?: string;
   error?: string;
+  // An element picked in the Browser is one chip for two files: its
+  // details (selector, HTML, styles) and its picture.
+  kind?: "element";
+  paths?: string[];
 }
 
 const lists: Record<string, Attachment[]> = $state({});
@@ -33,6 +37,13 @@ function release(a: Attachment) {
   if (a.thumb) URL.revokeObjectURL(a.thumb);
 }
 
+// Assigned, then read back: `lists[id] ??= []` hands back the plain array,
+// not the state proxy, and the first file attached in a tab never showed.
+function listFor(sessionId: string): Attachment[] {
+  if (!lists[sessionId]) lists[sessionId] = [];
+  return lists[sessionId];
+}
+
 export function attachmentsFor(sessionId: string): Attachment[] {
   hook();
   return lists[sessionId] ?? [];
@@ -42,7 +53,7 @@ export function addFiles(sessionId: string, files: File[], pasted: boolean) {
   hook();
   const now = new Date();
   for (const file of files) {
-    const list = (lists[sessionId] ??= []);
+    const list = listFor(sessionId);
     list.push({
       id: ++nextId,
       name: attachmentName(file, pasted, now),
@@ -75,7 +86,32 @@ export function removeAttachment(sessionId: string, id: number) {
 }
 
 export function donePaths(sessionId: string): string[] {
-  return (lists[sessionId] ?? []).filter((a) => a.state === "done" && a.path).map((a) => a.path!);
+  return (lists[sessionId] ?? []).filter((a) => a.state === "done" && a.path).flatMap((a) => a.paths ?? [a.path!]);
+}
+
+/** An element picked in the Browser, as Claude Code shows one: a chip in
+ *  the chat bar, its details and picture sent as files the agent reads, not
+ *  pasted into the message. */
+export function addElement(sessionId: string, label: string, details: string, picture?: File) {
+  hook();
+  const list = listFor(sessionId);
+  list.push({ id: ++nextId, name: label, state: "uploading", kind: "element", thumb: picture ? URL.createObjectURL(picture) : undefined });
+  const a = list[list.length - 1];
+  void (async () => {
+    try {
+      const stamp = Date.now().toString(36);
+      const put = async (name: string, bytes: Uint8Array) =>
+        (await rpc.call<AttachmentReply>("attachments.put", { sessionId, name, data: base64(bytes) })).path;
+      const paths = [await put(`element-${stamp}.md`, new TextEncoder().encode(details))];
+      if (picture) paths.push(await put(`element-${stamp}.png`, new Uint8Array(await picture.arrayBuffer())));
+      a.paths = paths;
+      a.path = paths[0];
+      a.state = "done";
+    } catch (e) {
+      a.error = e instanceof Error ? e.message : String(e);
+      a.state = "error";
+    }
+  })();
 }
 
 export function isUploading(sessionId: string): boolean {
