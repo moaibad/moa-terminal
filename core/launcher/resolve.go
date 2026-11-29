@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -23,9 +24,10 @@ type Command struct {
 	Resolved string   // human-readable description for logs/errors
 }
 
-// Env is a case-insensitive (on Windows) environment snapshot.
+// Env is an environment snapshot, case-insensitive on Windows and
+// case-sensitive elsewhere, like the platforms themselves.
 type Env struct {
-	vars map[string]string // key: canonical upper-case on Windows
+	vars map[string]string // key: canonical (upper-case on Windows)
 	keys map[string]string // canonical -> original spelling
 }
 
@@ -41,7 +43,14 @@ func NewEnv(list []string) Env {
 	return e
 }
 
-func canon(k string) string { return strings.ToUpper(k) }
+// canon folds a name the way the platform does. Unix keeps PATH and Path
+// apart; the GOOS test is constant-folded, so this stays a hot-path no-op.
+func canon(k string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ToUpper(k)
+	}
+	return k
+}
 
 func (e Env) Get(k string) string { return e.vars[canon(k)] }
 

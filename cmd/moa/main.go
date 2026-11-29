@@ -32,25 +32,13 @@ func main() {
 	}
 
 	var win *application.WebviewWindow
-	a := application.New(application.Options{
+	// platformApp / platformWindow carry everything that differs per OS
+	// (window_windows.go, window_unix.go).
+	a := application.New(platformApp(paths, application.Options{
 		Name:        "moa",
 		Description: "CLI agent sessions in tabs",
 		Services:    []application.Service{application.NewService(svc)},
 		Assets:      application.AssetOptions{Handler: application.AssetFileServerFS(assets)},
-		Windows: application.WindowsOptions{
-			// Keep WebView2 data inside ~/.moa instead of %APPDATA%.
-			WebviewUserDataPath: paths.WebView(),
-			// moa shows only its own local page: switch off Edge services it
-			// would otherwise start (lighter on RAM and background CPU).
-			DisabledFeatures: []string{"msSmartScreenProtection", "msWebOOUI", "msPdfOOUI", "Translate", "AutofillServerCommunication", "OptimizationHints", "MediaRouter"},
-			AdditionalBrowserArgs: []string{
-				"--disable-background-networking",
-				"--disable-component-update",
-				"--disable-sync",
-				"--disable-extensions",
-				"--no-pings",
-			},
-		},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: uniqueID,
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
@@ -60,13 +48,13 @@ func main() {
 				}
 			},
 		},
-	})
+	}))
 
 	title := "moa"
 	if dev {
 		title = "moa (dev)"
 	}
-	win = a.Window.NewWithOptions(application.WebviewWindowOptions{
+	win = a.Window.NewWithOptions(platformWindow(application.WebviewWindowOptions{
 		Title:            title,
 		Width:            1280,
 		Height:           800,
@@ -74,11 +62,8 @@ func main() {
 		MinHeight:        560,
 		BackgroundColour: application.NewRGB(10, 12, 18), // the default (Glass) theme's ground
 		URL:              "/",
-		// The UI draws its own title bar (the tab bar): drag area plus
-		// minimise / maximise / close. Windows keeps the shadow and the
-		// rounded corners of a frameless window.
-		Frameless: true,
-	})
+	}))
+	platformAfterCreate(win)
 
 	if err := a.Run(); err != nil {
 		log.Fatal(err)

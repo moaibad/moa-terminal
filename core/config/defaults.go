@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"moa/core/home"
 )
@@ -42,9 +43,11 @@ func EnsureDefaults(p home.Paths) error {
 }
 
 func guessCodeRoot() string {
-	for _, c := range []string{`D:\Code`, `C:\Code`} {
-		if st, err := os.Stat(c); err == nil && st.IsDir() {
-			return c
+	if runtime.GOOS == "windows" {
+		for _, c := range []string{`D:\Code`, `C:\Code`} {
+			if st, err := os.Stat(c); err == nil && st.IsDir() {
+				return c
+			}
 		}
 	}
 	h, _ := os.UserHomeDir()

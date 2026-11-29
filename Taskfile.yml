@@ -1,11 +1,19 @@
 version: '3'
 
-# Run with `wails3 task <name>` (wails3 bundles the task runner).
+# Run with `wails3 task <name>`. Homebrew installs the v3 CLI as `wails`, so
+# on macOS it is `wails task <name>` (same binary, same tasks).
 vars:
   BIN: build/bin
   VERSION: '{{.VERSION | default "0.1.0"}}'
   LDVER: '-X moa/version.Version={{.VERSION}}'
-  DEV_HOME: '{{.USERPROFILE}}\.moa\dev'
+  EXE: '{{if eq OS "windows"}}.exe{{end}}'
+  # Windows needs the console window hidden; on macOS the .app does that.
+  GUIFLAG: '{{if eq OS "windows"}}-H windowsgui{{end}}'
+  # macOS: lets the webview turn see-through over the window's vibrancy
+  # (the Frosted theme). moa is not an App Store app, so the private API is fine.
+  APPTAGS: '{{if eq OS "darwin"}}production,private_mac_apis{{else}}production{{end}}'
+  DEVTAGS: '{{if eq OS "darwin"}}-tags private_mac_apis{{end}}'
+  DEV_HOME: '{{if eq OS "windows"}}{{.USERPROFILE}}\.moa\dev{{else}}{{.HOME}}/.moa/dev{{end}}'
 
 tasks:
   ui:deps:
@@ -24,6 +32,7 @@ tasks:
       - npm run build
 
   syso:
+    platforms: [windows]
     sources: [build/windows/*]
     generates: [cmd/moa/wails_windows_amd64.syso]
     cmds:
@@ -31,16 +40,24 @@ tasks:
 
   build:daemon:
     cmds:
-      - go build -trimpath -ldflags "-s -w {{.LDVER}}" -o {{.BIN}}/moa_daemon.exe ./cmd/moa_daemon
+      - go build -trimpath -ldflags "-s -w {{.LDVER}}" -o {{.BIN}}/moa_daemon{{.EXE}} ./cmd/moa_daemon
 
   build:app:
     deps: [ui:build, syso]
     cmds:
-      - go build -tags production -trimpath -ldflags "-s -w -H windowsgui {{.LDVER}}" -o {{.BIN}}/moa.exe ./cmd/moa
+      - go build -tags {{.APPTAGS}} -trimpath -ldflags "-s -w {{.GUIFLAG}} {{.LDVER}}" -o {{.BIN}}/moa{{.EXE}} ./cmd/moa
+
+  bundle:
+    desc: Wrap the macOS build in build/bin/moa.app
+    platforms: [darwin]
+    cmds:
+      - sh scripts/bundle_macos.sh {{.BIN}} {{.VERSION}}
 
   build:
-    desc: Build moa.exe + moa_daemon.exe
+    desc: Build moa + moa_daemon (and moa.app on macOS)
     deps: [build:daemon, build:app]
+    cmds:
+      - task: bundle
 
   test:
     desc: Go tests + svelte-check (run after every change)
@@ -51,11 +68,30 @@ tasks:
       - npm --prefix ui run check
       - npm --prefix ui test
 
+  test:windows:
+    desc: Type-check the Windows-only code (and its tests) from any machine
+    env:
+      GOOS: windows
+      GOARCH: amd64
+    cmds:
+      - go vet ./...
+
   install:
-    desc: Install the stable build to ~/.moa/bin (sessions keep running)
+    desc: Install the stable build (sessions keep running)
     deps: [build]
     cmds:
+      - task: install:windows
+      - task: install:darwin
+
+  install:windows:
+    platforms: [windows]
+    cmds:
       - powershell -NoProfile -ExecutionPolicy Bypass -File scripts/install.ps1 -Source {{.BIN}}
+
+  install:darwin:
+    platforms: [darwin]
+    cmds:
+      - sh scripts/install.sh {{.BIN}}
 
   dev:
     desc: Development mode (hot reload UI, data in ~/.moa/dev, separate daemon)
@@ -66,8 +102,8 @@ tasks:
   dev:build:
     deps: [ui:deps, syso]
     cmds:
-      - go build -o {{.BIN}}/moa_daemon-dev.exe ./cmd/moa_daemon
-      - go build -gcflags=all=-l -o {{.BIN}}/moa-dev.exe ./cmd/moa
+      - go build -o {{.BIN}}/moa_daemon-dev{{.EXE}} ./cmd/moa_daemon
+      - go build {{.DEVTAGS}} -gcflags=all=-l -o {{.BIN}}/moa-dev{{.EXE}} ./cmd/moa
 
   dev:frontend:
     dir: ui
@@ -78,6 +114,6 @@ tasks:
     env:
       MOA_DEV: '1'
       MOA_HOME: '{{.DEV_HOME}}'
-      MOA_DAEMON_PATH: '{{.ROOT_DIR}}/{{.BIN}}/moa_daemon-dev.exe'
+      MOA_DAEMON_PATH: '{{.ROOT_DIR}}/{{.BIN}}/moa_daemon-dev{{.EXE}}'
     cmds:
-      - '{{.BIN}}/moa-dev.exe'
+      - '{{.BIN}}/moa-dev{{.EXE}}'

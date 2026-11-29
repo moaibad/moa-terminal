@@ -1,5 +1,6 @@
 /* Graphite: flat and flush, hairline borders. */
-:root[data-theme="graphite"] {
+:root[data-theme="graphite"],
+.theme-preview[data-theme="graphite"] {
   --app-bg: #16161a;
   --bg: #16161a;
   --bg-1: #1b1b1f;

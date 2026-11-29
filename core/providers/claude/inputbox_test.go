@@ -18,6 +18,8 @@ func TestInputBoxShown(t *testing.T) {
 		want  bool
 	}{
 		{"idle", []string{"  ⎿  Export cancelled", rule, "❯ ", rule, "  Opus 5.5 · context 7% · 5h 61%", "  ⏵⏵ auto mode on (shift+tab to cycle)"}, true},
+		// A named conversation: claude 2.1.x writes the name into the top rule.
+		{"named", []string{"  some reply", strings.Repeat("─", 84) + " macOS compatibility untuk ini ─", "❯ ", rule, "  Opus 5 · context 29%", "  ⏵⏵ bypass permissions on (shift+tab to cycle)"}, true},
 		{"busy", []string{"✻ Thinking… (12s · esc to interrupt)", rule, "❯ ", rule, "  Opus 5.5 · context 9%", "  ⏵⏵ auto mode on (shift+tab to cycle) · esc to interrupt"}, true},
 		{"text typed in the terminal", []string{rule, "❯ first line", "  second line", rule, "  Opus 5.5"}, true},
 		{"bash mode", []string{rule, "! ls", rule, "  ! for bash mode"}, true},

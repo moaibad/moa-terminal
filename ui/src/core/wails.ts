@@ -65,4 +65,5 @@ export const appWindow = {
   toggleMaximise: () => void Window.ToggleMaximise().catch(() => {}),
   close: () => void Window.Close().catch(() => {}),
   isMaximised: (): Promise<boolean> => Window.IsMaximised().catch(() => false),
+  isFullscreen: (): Promise<boolean> => Window.IsFullscreen().catch(() => false),
 };

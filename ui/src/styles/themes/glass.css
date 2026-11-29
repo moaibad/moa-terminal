@@ -1,5 +1,6 @@
 /* Glass: frosted, translucent panels floating over a soft monochrome glow. */
-:root[data-theme="glass"] {
+:root[data-theme="glass"],
+.theme-preview[data-theme="glass"] {
   /* The glows sit behind the panels (not in the corners), so the panels'
      blur has something to frost. */
   --app-bg:

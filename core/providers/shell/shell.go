@@ -10,16 +10,10 @@ import (
 	"moa/core/providers"
 )
 
-// shells are tried in order: PowerShell 7 when installed, else the Windows
-// PowerShell every Windows has. A device.json binary override for "pwsh"
-// or "powershell" picks another one.
-var shells = []struct {
+// shellCandidate is one shell to try, with the arguments it needs.
+type shellCandidate struct {
 	name string
 	args []string
-}{
-	{"pwsh", []string{"-NoLogo"}},
-	{"powershell", []string{"-NoLogo"}},
-	{"cmd", nil},
 }
 
 type Provider struct{ deps providers.Deps }
@@ -38,7 +32,7 @@ func (p *Provider) Launch(_ context.Context, req providers.LaunchRequest) (provi
 
 func (p *Provider) find() (launcher.Command, []string, error) {
 	var first error
-	for _, s := range shells {
+	for _, s := range candidates() {
 		bin, err := p.deps.Resolve(s.name)
 		if err == nil {
 			return bin, append([]string{}, s.args...), nil

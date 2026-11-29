@@ -13,7 +13,7 @@ Ideas that are **not** being built yet. Write them down here first; don't implem
 - CLI `cmd/moa_cli` (built on `client/`): `moa list`, `moa new <project>`
 - opencode / 9router usage (the dashboard API needs a login and is undocumented)
 - `generic` provider from config (any CLI, no code)
-- macOS support + CI builds
+- CI builds (Windows + macOS) and signed, notarised macOS releases
 
 ## Chat view ideas
 - Switch the permission mode without a restart (Shift+Tab, checked on screen)

@@ -155,12 +155,24 @@ func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// macWindowOrigin is what moa's own window sends on macOS: WKWebView serves
+// the app from wails://localhost, where WebView2 on Windows uses
+// wails.localhost. It cannot go in OriginPatterns, which compares hosts and
+// ignores the scheme — "localhost" there would also admit any http://localhost
+// page the user happens to be serving. So this one origin is matched whole.
+const macWindowOrigin = "wails://localhost"
+
 func (s *Server) accept(w http.ResponseWriter, r *http.Request) (*websocket.Conn, error) {
-	patterns := []string{"wails.localhost", "wails.localhost:*"}
-	if s.o.Dev {
-		patterns = append(patterns, "localhost:*", "127.0.0.1:*")
+	opts := &websocket.AcceptOptions{CompressionMode: websocket.CompressionDisabled}
+	if r.Header.Get("Origin") == macWindowOrigin {
+		opts.InsecureSkipVerify = true // the exact match above is the check
+	} else {
+		opts.OriginPatterns = []string{"wails.localhost", "wails.localhost:*"}
+		if s.o.Dev {
+			opts.OriginPatterns = append(opts.OriginPatterns, "localhost:*", "127.0.0.1:*")
+		}
 	}
-	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: patterns, CompressionMode: websocket.CompressionDisabled})
+	c, err := websocket.Accept(w, r, opts)
 	if err != nil {
 		s.o.Log.Warn("ws accept", "origin", r.Header.Get("Origin"), "err", err)
 		return nil, err
@@ -212,12 +224,30 @@ func (s *Server) handleControl(w http.ResponseWriter, r *http.Request) {
 		if json.Unmarshal(data, &req) != nil {
 			continue
 		}
-		if req.Type == "hello" {
-			conn.Send(s.hello(req))
+		if reply, ok := s.builtin(req); ok {
+			conn.Send(reply)
 			continue
 		}
 		go conn.Send(s.o.Router.Dispatch(ctx, conn, req))
 	}
+}
+
+// builtin answers the messages about the daemon itself, which no module
+// owns: the handshake and a stop the window asks for.
+func (s *Server) builtin(req rpc.Envelope) (rpc.Envelope, bool) {
+	switch req.Type {
+	case "hello":
+		return s.hello(req), true
+	case "daemon.shutdown":
+		// The same path as idle shutdown: OnShutdown ends every session
+		// before the process exits, so no agent is left orphaned. The reply
+		// may not make it out before the socket closes; the window treats
+		// the dropped connection as the answer.
+		s.o.Log.Info("shutdown requested by the window")
+		s.Shutdown()
+		return rpc.Envelope{ID: req.ID, Type: req.Type, Data: json.RawMessage(`{}`)}, true
+	}
+	return rpc.Envelope{}, false
 }
 
 func (s *Server) hello(req rpc.Envelope) rpc.Envelope {

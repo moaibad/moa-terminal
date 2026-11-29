@@ -1,9 +1,12 @@
 <script lang="ts">
   // Minimise / maximise / close for moa's frameless window, at the right end
-  // of the tab bar (which is the title bar). Not shown in a plain browser.
+  // of the tab bar (which is the title bar). Not shown in a plain browser,
+  // and not on macOS: there the window keeps its own traffic lights on the
+  // left, so a second set of buttons would be wrong (see TitleBar).
+  import { isMac } from "../../core/platform";
   import { appWindow, inAppWindow } from "../../core/wails";
 
-  const shown = inAppWindow();
+  const shown = inAppWindow() && !isMac;
   let maximised = $state(false);
 
   async function refresh() {

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -114,10 +115,15 @@ func allowReads(base map[string]any, dirs []string) {
 }
 
 // posixRulePath writes an absolute path the way claude's permission rules
-// match it: "//" for an absolute path, and on Windows the drive as a lower
-// case POSIX folder (C:\Users\x becomes //c/Users/x).
+// match it. On Windows that means the drive as a lower case POSIX folder,
+// anchored with "//" (C:\Users\x becomes //c/Users/x). A Unix path is
+// already an absolute POSIX path, so it is used as it is — "//Users/x" would
+// be a different, doubled root.
 func posixRulePath(p string) string {
 	p = filepath.ToSlash(filepath.Clean(p))
+	if runtime.GOOS != "windows" {
+		return p
+	}
 	if len(p) >= 2 && p[1] == ':' {
 		p = "/" + strings.ToLower(p[:1]) + p[2:]
 	}

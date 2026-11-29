@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { modLabel } from "../../core/platform";
   import Icon from "../../core/ui/Icon.svelte";
   import { activeSession, chatBeta, chatSupported, effectiveView, setView } from "../tabs/store.svelte";
 
@@ -12,10 +13,10 @@
 
 {#if s && chatOk}
   <div class="toggle" role="group" aria-label="View">
-    <button class:on={view === "chat"} title={beta ? "Chat (beta: may lag behind or miss parts of the conversation; the terminal is exact) · Ctrl+Shift+M" : "Chat (Ctrl+Shift+M)"} onclick={() => setView(s.id, "chat")}>
+    <button class:on={view === "chat"} title={beta ? `Chat (beta: may lag behind or miss parts of the conversation; the terminal is exact) · ${modLabel}Shift+M` : `Chat (${modLabel}Shift+M)`} onclick={() => setView(s.id, "chat")}>
       <Icon name="message" size={14} /> Chat{#if beta}<span class="beta">beta</span>{/if}
     </button>
-    <button class:on={view === "terminal"} title="Terminal (Ctrl+Shift+M)" onclick={() => setView(s.id, "terminal")}>
+    <button class:on={view === "terminal"} title={`Terminal (${modLabel}Shift+M)`} onclick={() => setView(s.id, "terminal")}>
       <Icon name="terminal" size={14} /> Terminal
     </button>
   </div>

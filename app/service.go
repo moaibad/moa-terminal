@@ -100,8 +100,9 @@ func (s *Service) AddProject() (string, error) {
 	return config.AddProject(s.paths, dir)
 }
 
-// OpenProjectFolder shows a project's folder in Explorer. It takes a project
-// id, not a path, so the window can only open folders the config lists.
+// OpenProjectFolder shows a project's folder in the file manager. It takes a
+// project id, not a path, so the window can only open folders the config
+// lists.
 func (s *Service) OpenProjectFolder(projectID string) error {
 	p, ok := config.Load(s.paths, nil).Project(projectID)
 	if !ok {
@@ -110,14 +111,13 @@ func (s *Service) OpenProjectFolder(projectID string) error {
 	if p.Missing {
 		return fmt.Errorf("folder not found: %s", p.Dir)
 	}
-	// Start, not Run: explorer.exe exits 1 even when it opened the folder.
-	return exec.Command("explorer.exe", p.Dir).Start()
+	return revealFolder(p.Dir)
 }
 
-// OpenConfigFolder shows ~/.moa/config in Explorer.
+// OpenConfigFolder shows ~/.moa/config in the file manager.
 func (s *Service) OpenConfigFolder() error {
 	_ = os.MkdirAll(s.paths.Config(), 0o755)
-	return exec.Command("explorer.exe", s.paths.Config()).Start()
+	return revealFolder(s.paths.Config())
 }
 
 func (s *Service) daemonPath() (string, error) {
@@ -128,9 +128,10 @@ func (s *Service) daemonPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	p := filepath.Join(filepath.Dir(self), "moa_daemon.exe")
+	name := "moa_daemon" + exeExt
+	p := filepath.Join(filepath.Dir(self), name)
 	if _, err := os.Stat(p); err != nil {
-		return "", fmt.Errorf("moa_daemon.exe not found in %s", filepath.Dir(self))
+		return "", fmt.Errorf("%s not found in %s", name, filepath.Dir(self))
 	}
 	return p, nil
 }

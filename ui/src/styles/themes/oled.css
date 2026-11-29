@@ -1,5 +1,6 @@
 /* OLED: pure black, white text, the highest contrast. */
-:root[data-theme="oled"] {
+:root[data-theme="oled"],
+.theme-preview[data-theme="oled"] {
   --app-bg: #000000;
   --bg: #000000;
   --bg-1: #0a0a0a;

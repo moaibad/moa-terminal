@@ -1,4 +1,4 @@
-# moa — Version 0 design (Windows)
+# moa — Version 0 design (Windows, macOS)
 
 > Status: **Version 0 is implemented** (2026-11-28). This document describes what was built and why. Ideas for later live in [IDEAS.md](../IDEAS.md); development rules in [AGENTS.md](../AGENTS.md).
 
@@ -9,18 +9,18 @@
 ### Locked decisions
 | Topic | Decision |
 |---|---|
-| Target OS | **Windows 11 x64 only** (code stays portable Go) |
+| Target OS | **Windows 11 x64** and **macOS 11+** (arm64/amd64). OS-specific code lives in `*_windows.go` / `*_unix.go`; Linux is not a target but is not broken on purpose |
 | Core | Go |
-| Desktop shell | **Wails v3.1.x** (`wails3`), WebView2 |
+| Desktop shell | **Wails v3.1.x** (`wails3`; Homebrew installs it as `wails`), WebView2 on Windows, WKWebView on macOS |
 | UI | **Svelte 5 (runes) + TypeScript + Vite**, no SvelteKit |
 | Terminal | xterm.js: `@xterm/xterm`, `addon-fit`, `addon-webgl`, `addon-web-links` |
 | Chat rendering | `marked` + `dompurify` + `highlight.js` |
-| PTY | `github.com/aymanbagabas/go-pty` (ConPTY) |
+| PTY | `github.com/aymanbagabas/go-pty` (ConPTY on Windows, a Unix PTY on macOS) |
 | Transport | WebSocket on `127.0.0.1`, random port + token (`github.com/coder/websocket`) |
 | Providers | claude, agy, opencode (opencode uses the user's own config, e.g. 9router) |
 | Permissions | per-profile `skipPermissions`, **default true** |
 | moa data | **everything under `~/.moa`**; moa never writes into project folders |
-| Binaries | `moa.exe` (window) + `moa_daemon.exe` (daemon) |
+| Binaries | `moa.exe` + `moa_daemon.exe` on Windows; `moa.app` (with `moa` and `moa_daemon` inside `Contents/MacOS`) on macOS |
 | Language | English everywhere in the product and docs |
 
 ## 2. Features (V0)
@@ -85,7 +85,7 @@
 11. Collapsible sidebar (`Ctrl+Shift+B`, or the toggle on the rail): collapsed, only the icon rail stays; a view icon opens the sidebar on that view.
 12. Terminal: colors, resize, clickable links, Windows Terminal–style copy/paste.
 13. Closing a running tab asks for confirmation. Exited tabs are marked with **Run again** / **Close**.
-14. Dark themes, picked with the palette icon on the sidebar's rail: **Glass** (default: frosted panels), **Graphite** (flat), **Floating** (two soft cards), **OLED** (pure black). Semi-monochrome: providers are told apart by their own logos (Claude, Antigravity, OpenCode) in one color, not by color; red stays for warnings. A theme is CSS tokens (`ui/src/styles/themes/<id>.css`) plus one entry in `ui/src/modules/themes/registry.ts` (which also holds its terminal colors); the pick is kept in `ui.json`. The window is frameless: moa draws its own title bar above both panels (the mark and wordmark, then where you are: the active tab's project › conversation with its agent, model and state; on the right how many sessions run and how many need you (a click shows the first), then minimise / maximise / close; the sidebar toggle sits in the sidebar, next to Add (on the rail when collapsed)); its empty part and the tab bar's move the window, and a double click maximises or restores it. The mark is the pixel head of the owner's manto-nih portfolio in grays (`ui/src/core/ui/MoaMark.svelte`, the same pixels as `build/appicon.png` and `build/windows/icon.ico`, whose small sizes are the bare pixel art at whole-pixel scales).
+14. Dark themes, picked with the palette icon on the sidebar's rail, which opens a dialog with a live miniature of each (a pick applies at once): **Glass** (default: frosted panels over a soft glow), **Frosted** (see-through: the window is always translucent — macOS vibrancy, built with `-tags private_mac_apis`; Windows 11 Acrylic — and only this theme leaves the page clear, so the desktop shows through blurred), **Graphite** (flat), **Floating** (two soft cards), **OLED** (pure black). Semi-monochrome: providers are told apart by their own logos (Claude, Antigravity, OpenCode) in one color, not by color; red stays for warnings. A theme is CSS tokens (`ui/src/styles/themes/<id>.css`) plus one entry in `ui/src/modules/themes/registry.ts` (which also holds its terminal colors); the pick is kept in `ui.json`. The window is frameless: moa draws its own title bar above both panels (the mark and wordmark, then where you are: the active tab's project › conversation with its agent, model and state; on the right how many sessions run and how many need you (a click shows the first), then minimise / maximise / close; the sidebar toggle sits in the sidebar, next to Add (on the rail when collapsed)); its empty part and the tab bar's move the window, and a double click maximises or restores it. The mark is the pixel head of the owner's manto-nih portfolio in grays (`ui/src/core/ui/MoaMark.svelte`, the same pixels as `build/appicon.png` and `build/windows/icon.ico`, whose small sizes are the bare pixel art at whole-pixel scales).
 
 **Resilience**
 15. Sessions keep running when the window closes; tabs and output come back when it reopens.
@@ -207,6 +207,7 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | Message | Request | Reply / event |
 |---|---|---|
 | `hello` | `{protocolVersion, client}` | `{protocolVersion, daemonVersion, dev}` |
+| `daemon.shutdown` | `{}` | `{}` — ends every session, then the daemon exits (the title bar's daemon chip) |
 | `config.get` | – | `{projects, profiles (+ `permissions[]`), ui, terminal, errors, paths}` |
 | `config.removeProject` | `{projectId}` | takes a project out of config.json (not `_scratch`/`_home`); the folder is never touched |
 | `ui.get` / `ui.set` | – / `{sidebarCollapsed, lastProfileId, theme}` | |

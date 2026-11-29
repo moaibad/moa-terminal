@@ -2,6 +2,7 @@
   // The sidebar: an icon rail (views on top; theme, settings and the
   // sidebar toggle at the bottom) and, unless collapsed, the chosen view's
   // panel beside it. Collapsed, only the rail stays.
+  import { modLabel } from "../../core/platform";
   import Icon from "../../core/ui/Icon.svelte";
   import RecentList from "../history/RecentList.svelte";
   import { config } from "../profiles/store.svelte";
@@ -39,7 +40,7 @@
     {#if layout.sidebarCollapsed}<UsageMenu compact />{/if}
     <ThemePicker compact />
     <SettingsMenu />
-    <button class="ghost ic" title={layout.sidebarCollapsed ? "Show sidebar (Ctrl+Shift+B)" : "Hide sidebar (Ctrl+Shift+B)"} aria-label={layout.sidebarCollapsed ? "Show sidebar" : "Hide sidebar"} onclick={toggleSidebar}>
+    <button class="ghost ic" title={`${layout.sidebarCollapsed ? "Show" : "Hide"} sidebar (${modLabel}Shift+B)`} aria-label={layout.sidebarCollapsed ? "Show sidebar" : "Hide sidebar"} onclick={toggleSidebar}>
       <Icon name="sidebar" size={16} />
     </button>
   </nav>

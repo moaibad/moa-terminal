@@ -1,11 +1,16 @@
 package daemon
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/coder/websocket"
 
 	"moa/daemon/rpc"
 )
@@ -50,6 +55,23 @@ func TestIngestReachesSubscribers(t *testing.T) {
 	}
 }
 
+func TestShutdownMessageStopsTheServer(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	s := New(Options{Router: rpc.NewRouter(log), Log: log})
+	reply, ok := s.builtin(rpc.Envelope{ID: "1", Type: "daemon.shutdown"})
+	if !ok || reply.ID != "1" || reply.Error != "" {
+		t.Fatalf("reply %+v ok %v", reply, ok)
+	}
+	select {
+	case <-s.stop:
+	default:
+		t.Fatal("server not stopping")
+	}
+	if _, ok := s.builtin(rpc.Envelope{Type: "session.list"}); ok {
+		t.Fatal("module messages must go to the router")
+	}
+}
+
 type sr struct {
 	s string
 	i int
@@ -65,3 +87,50 @@ func (r *sr) Read(p []byte) (int, error) {
 }
 
 func stringsReader(s string) io.Reader { return &sr{s: s} }
+
+// The window's own page must get through on both platforms, and nothing else:
+// a page on http://localhost shares the host with macOS's wails://localhost,
+// so only a whole-origin match can tell them apart.
+func TestAcceptAllowsOnlyTheAppsOwnOrigin(t *testing.T) {
+	for _, dev := range []bool{false, true} {
+		log := slog.New(slog.NewTextHandler(io.Discard, nil))
+		s := New(Options{Router: rpc.NewRouter(log), Log: log, Dev: dev})
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c, err := s.accept(w, r)
+			if err != nil {
+				return
+			}
+			c.Close(websocket.StatusNormalClosure, "")
+		}))
+
+		for _, tc := range []struct {
+			origin string
+			want   bool
+		}{
+			{"wails://localhost", true},       // macOS, WKWebView
+			{"https://wails.localhost", true}, // Windows, WebView2
+			{"http://wails.localhost", true},  // Windows, over http
+			{"", true},                        // not a browser; the token still applies
+			{"http://localhost:5173", dev},    // a dev server the user happens to run
+			{"http://127.0.0.1:9245", dev},    // the browser-testing setup
+			{"http://localhost", false},       // same host as macOS's origin, other scheme
+			{"https://wails.localhost.evil", false},
+			{"https://evil.example", false},
+		} {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			opts := &websocket.DialOptions{HTTPHeader: http.Header{}}
+			if tc.origin != "" {
+				opts.HTTPHeader.Set("Origin", tc.origin)
+			}
+			c, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http"), opts)
+			if err == nil {
+				c.Close(websocket.StatusNormalClosure, "")
+			}
+			cancel()
+			if got := err == nil; got != tc.want {
+				t.Errorf("dev=%v origin %q: accepted=%v, want %v (%v)", dev, tc.origin, got, tc.want, err)
+			}
+		}
+		srv.Close()
+	}
+}

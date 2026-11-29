@@ -89,7 +89,8 @@ html, body, #app {
   font-size: 13px;
   overflow: hidden;
 }
-html, body { background: var(--app-bg); }
+/* On the html element only: a translucent ground (Frosted) painted on body too would double its tint. */
+html { background: var(--app-bg); }
 
 button {
   font: inherit;

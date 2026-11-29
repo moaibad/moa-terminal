@@ -1,5 +1,6 @@
 /* Floating: the sidebar and the work area as two soft cards. */
-:root[data-theme="floating"] {
+:root[data-theme="floating"],
+.theme-preview[data-theme="floating"] {
   --app-bg: #0c0d10;
   --bg: #17181c;
   --bg-1: #1c1d22;

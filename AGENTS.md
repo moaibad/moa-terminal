@@ -1,24 +1,26 @@
 # AGENTS.md — development rules for moa
 
-`moa` is a lightweight personal desktop app that runs several CLI agent sessions (claude, agy, opencode) in tabs. Each tab shows either a **Chat** view or a **Terminal** view, with one shared chat bar. Sessions are owned by a Go daemon (`moa_daemon.exe`); the window is Wails (`moa.exe`).
+`moa` is a lightweight personal desktop app that runs several CLI agent sessions (claude, agy, opencode) in tabs. Each tab shows either a **Chat** view or a **Terminal** view, with one shared chat bar. Sessions are owned by a Go daemon (`moa_daemon`); the window is Wails (`moa`).
 The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being built yet go in [IDEAS.md](IDEAS.md) — write them down, don't build them.
 
 **Language:** everything in the repo is English — UI text, error messages, comments, docs.
 
 ## Stack (locked)
-- Go (see `go.mod`), **Wails v3.1.x** (`wails3`), WebView2. Target: **Windows 11 x64**.
+- Go (see `go.mod`), **Wails v3.1.x**. Targets: **Windows 11 x64** (WebView2) and **macOS 11+** (WKWebView). Linux is not a target, but don't break its build.
+- The CLI is `wails3` on Windows; Homebrew installs the same v3 binary as `wails`, so on macOS every command below is `wails task …`.
 - UI: **Svelte 5 (runes) + TypeScript + Vite**, no SvelteKit. Terminal: xterm.js (`@xterm/*`). Chat: `marked` + `dompurify` + `highlight.js`.
-- PTY: `github.com/aymanbagabas/go-pty` (ConPTY). WebSocket: `github.com/coder/websocket`.
+- PTY: `github.com/aymanbagabas/go-pty` (ConPTY on Windows, a Unix PTY on macOS). WebSocket: `github.com/coder/websocket`.
 
 ## Commands
 | Command | What it does |
 |---|---|
 | `wails3 task dev` | dev mode (UI hot reload). Data in `~/.moa/dev`, separate daemon from stable |
-| `wails3 task build` | `build/bin/moa.exe` + `build/bin/moa_daemon.exe` |
+| `wails3 task build` | Windows: `build/bin/moa.exe` + `moa_daemon.exe`. macOS: the same two binaries plus `build/bin/moa.app` around them |
 | `wails3 task test` | `go vet` + `go test ./...` + `svelte-check` — **run after every change** |
-| `wails3 task install` | install the stable build to `~/.moa/bin` + Start Menu shortcut |
+| `wails3 task test:windows` | cross type-checks the Windows-only code and its tests from a Mac — **run it too when you touch anything platform-specific** |
+| `wails3 task install` | Windows: `~/.moa/bin` + Start Menu shortcut. macOS: `~/Applications/moa.app` + `~/.moa/bin/moa_daemon` |
 
-**Testing the UI in a browser:** start a dev daemon (`MOA_HOME=<test folder>`, `build/bin/moa_daemon.exe serve --dev`) and `npm --prefix ui run dev`, then open `http://localhost:9245/?daemon=ws://127.0.0.1:<port>&token=<token>` (port and token are in `<MOA_HOME>/state/daemon.json`). Use a test folder whose profiles have `skipPermissions: false`, and **never** answer an agent's safety dialog (bypass warning, folder trust) on the user's behalf.
+**Testing the UI in a browser:** start a dev daemon (`MOA_HOME=<test folder>`, `build/bin/moa_daemon serve --dev`) and `npm --prefix ui run dev`, then open `http://localhost:9245/?daemon=ws://127.0.0.1:<port>&token=<token>` (port and token are in `<MOA_HOME>/state/daemon.json`). Use a test folder whose profiles have `skipPermissions: false`, and **never** answer an agent's safety dialog (bypass warning, folder trust) on the user's behalf.
 
 ## Layout
 ```
@@ -38,7 +40,7 @@ ui/src/core        rpc, stream, base components      ui/src/modules/<domain>   U
 5. **Add a provider** = `core/providers/<name>/` + 1 line in `core/providers/registry/registry.go`. Capabilities (history, usage, transcript, prompts) are optional interfaces.
 
 ## Code rules
-- OS-specific code goes in `*_windows.go` / `*_unix.go`. Files ≤ ~400 lines. No vague names (`utils`, `helpers`, `common`).
+- OS-specific code goes in `*_windows.go` / `*_unix.go`, and its tests likewise (`*_windows_test.go` / `*_unix_test.go`) — never assert Windows paths in a shared test. A `runtime.GOOS` check inside a `_unix.go` file is fine for a one-line difference (macOS vs other Unix). Files ≤ ~400 lines. No vague names (`utils`, `helpers`, `common`).
 - Comments explain **why**, not what.
 - **Svelte 5 runes only:** `$state`, `$derived`, `$effect`, `$props`, `onclick`; shared state in `.svelte.ts` files. **Forbidden:** `export let`, `$:`, `on:click`, `createEventDispatcher`, `writable` stores for new state. Non-UI logic lives in plain `.ts` files.
 - Parsers for internal formats (claude jsonl, agy output, opencode API) **must ignore unknown types/fields**, never crash on them.

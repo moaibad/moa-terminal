@@ -6,6 +6,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { WebglAddon } from "@xterm/addon-webgl";
 import { WebLinksAddon } from "@xterm/addon-web-links";
+import { isWindows } from "../../core/platform";
 import { rpc } from "../../core/rpc";
 import { PtyStream } from "../../core/stream";
 import { openURL } from "../../core/wails";
@@ -23,14 +24,21 @@ const ansi = {
   brightYellow: "#ffc777", brightBlue: "#8db4ff", brightMagenta: "#c9a8ff", brightCyan: "#a4e2ff", brightWhite: "#ffffff",
 };
 
-export interface TerminalColors { background: string; foreground: string; cursor: string; selectionBackground: string; black: string; brightBlack: string }
+export interface TerminalColors {
+  background: string; foreground: string; cursor: string; selectionBackground: string; black: string; brightBlack: string;
+  /** A see-through theme (Frosted): xterm paints no ground of its own, so the
+   *  panel's glass shows behind the text. Off elsewhere, because it costs
+   *  xterm its subpixel text rendering on Windows. */
+  transparent?: boolean;
+}
 
 let colors: TerminalColors = {
   background: "#121215", foreground: "#e4e4e7", cursor: "#e4e4e7", selectionBackground: "#3a3a42", black: "#1f1f23", brightBlack: "#5c5c66",
 };
 
 function theme() {
-  return { ...ansi, ...colors };
+  const { transparent: _, ...ground } = colors;
+  return { ...ansi, ...ground };
 }
 
 function fontFamily(s: TerminalSettings): string {
@@ -45,6 +53,7 @@ class Entry {
   webgl: WebglAddon | null = null;
   lastData = 0;
   opened = false;
+  fitTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(public id: string, s: TerminalSettings) {
     this.term = new Terminal({
@@ -57,8 +66,10 @@ class Entry {
       cursorBlink: true,
       allowProposedApi: true,
       theme: theme(),
+      allowTransparency: !!colors.transparent,
       // ConPTY reflows on its own; telling xterm avoids double-wrapping.
-      windowsPty: { backend: "conpty", buildNumber: 22621 },
+      // A Unix PTY does not, so xterm must keep its own reflow there.
+      ...(isWindows ? { windowsPty: { backend: "conpty" as const, buildNumber: 22621 } } : {}),
     });
     this.term.loadAddon(this.fit);
     this.term.loadAddon(new WebLinksAddon((_e, uri) => openURL(uri)));
@@ -123,12 +134,17 @@ class Entry {
   }
 
   dispose() {
+    clearTimeout(this.fitTimer);
     this.stream.close();
     this.setWebgl(false);
     this.term.dispose();
     this.el.remove();
   }
 }
+
+// Long enough to outlast the gaps between a resize animation's frames, short
+// enough that a finished drag-resize refits without a visible wait.
+const FIT_SETTLE_MS = 90;
 
 const entries = new Map<string, Entry>();
 let settings: TerminalSettings = { fontFamily: "Cascadia Mono", fontSize: 14, scrollback: 10000 };
@@ -180,7 +196,10 @@ export const terminals = {
   /** Ground colors of the UI theme, also for terminals already open. */
   setColors(c: TerminalColors) {
     colors = { ...c };
-    for (const e of entries.values()) e.term.options.theme = theme();
+    for (const e of entries.values()) {
+      e.term.options.allowTransparency = !!c.transparent;
+      e.term.options.theme = theme();
+    }
   },
   /** The element a shown terminal fills, used to size hidden ones. */
   setFrame(el: HTMLElement | null) {
@@ -217,8 +236,15 @@ export const terminals = {
     if (visibleId === id) visibleId = "";
     entries.get(id)?.setWebgl(false);
   },
+  /** Fits a shown terminal once its size stops changing. A window zoom
+   *  animates the frame (dozens of sizes in a few hundred ms); fitting each
+   *  one resized the PTY each time, and the agent cleared and redrew its
+   *  whole screen for every one of them, so the terminal flickered. */
   fit(id: string) {
-    entries.get(id)?.fitNow();
+    const e = entries.get(id);
+    if (!e) return;
+    clearTimeout(e.fitTimer);
+    e.fitTimer = setTimeout(() => e.fitNow(), FIT_SETTLE_MS);
   },
   focus(id: string) {
     entries.get(id)?.term.focus();

@@ -1,15 +1,54 @@
 <script lang="ts">
-  // Title bar chips: how many sessions run, and how many wait on you. A
-  // click on "needs you" shows the first tab that waits.
+  // Title bar chips: how many sessions run (hover lists them), and how many
+  // wait on you. A click on "needs you" shows the first tab that waits.
+  // Hidden while the daemon is not connected: the tabs are then stale.
+  import { connection } from "../connection/store.svelte";
+  import { config, profileById } from "../profiles/store.svelte";
   import { askKind } from "../prompts/store.svelte";
-  import { activate, tabs } from "./store.svelte";
+  import type { Session } from "../../core/types";
+  import Icon from "../../core/ui/Icon.svelte";
+  import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
+  import { activate, HOME_PROJECT, tabs } from "./store.svelte";
 
-  const running = $derived(tabs.sessions.filter((s) => s.state === "running").length);
-  const waiting = $derived(tabs.sessions.filter((s) => s.state === "running" && askKind(s.id)));
+  const live = $derived(connection.status === "connected");
+  const runningList = $derived(tabs.sessions.filter((s) => s.state === "running"));
+  const running = $derived(live ? runningList.length : 0);
+  const waiting = $derived(live ? runningList.filter((s) => askKind(s.id)) : []);
+
+  function row(s: Session) {
+    const shell = s.provider === "shell";
+    return {
+      id: s.id,
+      title: shell ? "Terminal" : s.name || s.title || "New session",
+      project: config.snap?.projects.find((p) => p.id === s.projectId)?.name ?? (s.projectId === HOME_PROJECT ? "Home" : "No project"),
+      provider: s.provider,
+      shell,
+      profile: profileById(s.profileId)?.name ?? s.provider,
+      needs: !!askKind(s.id),
+    };
+  }
+  const rows = $derived(live ? runningList.map(row) : []);
 </script>
 
 {#if running}
-  <span class="chip" title="Sessions running"><span class="dot"></span>{running} running</span>
+  <!-- Our own hover panel, not a title tooltip: WKWebView shows those late
+       or not at all, and a click on a row goes to that tab. -->
+  <span class="hover">
+    <span class="chip"><span class="dot"></span>{running} running</span>
+    <div class="pop" role="menu">
+      <div class="head">{running} running {running === 1 ? "session" : "sessions"}</div>
+      {#each rows as r (r.id)}
+        <button class="ghost row" role="menuitem" onclick={() => activate(r.id)}>
+          <span class="logo">
+            {#if r.shell}<Icon name="terminal" size={13} />{:else}<ProviderLogo provider={r.provider} size={13} title={r.profile} />{/if}
+          </span>
+          <span class="title">{r.title}</span>
+          <span class="meta">{r.project}</span>
+          {#if r.needs}<span class="needs-tag">needs you</span>{/if}
+        </button>
+      {/each}
+    </div>
+  </span>
 {/if}
 {#if waiting.length}
   <button class="chip needs" title="Show the tab that waits for you" onclick={() => activate(waiting[0].id)}>
@@ -18,6 +57,19 @@
 {/if}
 
 <style>
+  .hover { position: relative; display: flex; }
+  /* padding-top bridges the gap so the pointer can travel into the panel. */
+  .pop { display: none; position: absolute; top: 100%; right: 0; z-index: 40; padding-top: 6px; min-width: 240px; max-width: 360px; }
+  .hover:hover .pop, .pop:focus-within { display: block; }
+  .pop::before { content: ""; position: absolute; inset: 6px 0 0; background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow); z-index: -1; }
+  .head { padding: 8px 12px 4px; font-size: 11px; color: var(--text-3); }
+  .logo { flex: none; display: flex; color: var(--text-2); }
+  .row { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px; text-align: left; border-radius: 0; }
+  .row:last-child { margin-bottom: 4px; }
+  .row:hover { background: var(--bg-3); }
+  .title { color: var(--text); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .meta { flex: none; color: var(--text-3); font-size: 11px; white-space: nowrap; margin-left: auto; }
+  .needs-tag { flex: none; font-size: 11px; color: var(--warning); }
   .chip { flex: none; display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; color: var(--text-2); white-space: nowrap; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
   .needs { border-color: transparent; background: var(--bg-3); color: var(--text); font-weight: 600; }

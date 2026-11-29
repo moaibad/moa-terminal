@@ -2,7 +2,6 @@ package claude
 
 import (
 	"strings"
-	"unicode/utf8"
 )
 
 const (
@@ -55,18 +54,15 @@ func inputBoxShown(lines []string) bool {
 	return false
 }
 
-// isRule: a line of "─" only, wide enough not to be a short underline.
+// isRule: a full-width line of "─", wide enough not to be a short
+// underline. Its middle may carry a label: once a conversation has a name,
+// claude draws it into the box's top rule ("──── my session ─").
 func isRule(l string) bool {
 	l = strings.TrimSpace(l)
-	if utf8.RuneCountInString(l) < 20 {
+	if !strings.HasPrefix(l, "─") || !strings.HasSuffix(l, "─") {
 		return false
 	}
-	for _, r := range l {
-		if r != '─' {
-			return false
-		}
-	}
-	return true
+	return strings.Count(l, "─") >= 20
 }
 
 // isPromptLine: the box's first line, "❯" (or "!" in bash mode).

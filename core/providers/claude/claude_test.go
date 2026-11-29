@@ -90,15 +90,32 @@ func TestSettingsMerge(t *testing.T) {
 	dir := t.TempDir()
 	base := filepath.Join(dir, "base.json")
 	_ = os.WriteFile(base, []byte(`{"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"mine"}]}]}}`), 0o644)
-	out, err := writeSettings(base, dir, `C:\Users\me\.moa\bin\moa_daemon.exe`, nil)
+	// A native path with no space in it: hooks then carry it with forward
+	// slashes, which is what the shell claude runs them with needs.
+	exe := filepath.Join(dir, "bin", "moa_daemon")
+	out, err := writeSettings(base, dir, exe, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(out)
 	s := string(b)
-	for _, want := range []string{`"model": "opus"`, `"command": "mine"`, `C:/Users/me/.moa/bin/moa_daemon.exe hook`, `moa_daemon.exe statusline`, `SessionStart`} {
+	slashed := filepath.ToSlash(exe)
+	for _, want := range []string{`"model": "opus"`, `"command": "mine"`, slashed + ` hook`, slashed + ` statusline`, `SessionStart`} {
 		if !strings.Contains(s, want) {
 			t.Fatalf("missing %q in %s", want, s)
 		}
+	}
+}
+
+// A path with a space has to reach the shell quoted, or the hook would run
+// the first word and pass the rest as arguments.
+func TestCommandPathQuotesSpaces(t *testing.T) {
+	exe := filepath.Join(t.TempDir(), "a b", "moa_daemon")
+	if got, want := commandPath(exe), `"`+filepath.ToSlash(exe)+`"`; got != want {
+		t.Errorf("commandPath = %s, want %s", got, want)
+	}
+	plain := filepath.Join(t.TempDir(), "bin", "moa_daemon")
+	if got, want := commandPath(plain), filepath.ToSlash(plain); got != want {
+		t.Errorf("commandPath = %s, want %s", got, want)
 	}
 }

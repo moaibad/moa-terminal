@@ -1,0 +1,58 @@
+/* Frosted: real glass. The page is see-through and the window's own
+   vibrancy (macOS) or Acrylic (Windows) blurs the desktop behind it, so the
+   wallpaper shows through every panel. The tints are kept light on
+   purpose: the native blur (the HUD material on macOS) already darkens it
+   enough to read. CSS blur on the panels would have nothing to frost (the
+   page under them is empty), so it is off. */
+:root[data-theme="frosted"],
+.theme-preview[data-theme="frosted"] {
+  --app-bg: rgba(10, 12, 18, 0.06);
+  --bg: #10121a;
+  --bg-1: rgba(255, 255, 255, 0.06);
+  --bg-2: rgba(255, 255, 255, 0.10);
+  --bg-3: rgba(255, 255, 255, 0.15);
+  /* See-through too: xterm paints no ground in this theme (registry.ts). */
+  --term-bg: rgba(6, 8, 12, 0.18);
+  --border: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --text: #f4f6fa;
+  --text-2: #c3c8d3;
+  --text-3: #9ca3b2;
+  --accent: #eef0f5;
+  --accent-bg: rgba(255, 255, 255, 0.14);
+
+  --shell-pad: 10px;
+  --shell-gap: 10px;
+  --panel-radius: 16px;
+  --panel-border: rgba(255, 255, 255, 0.18);
+  --side-border-width: 1px;
+  --work-border-width: 1px;
+  --side-bg: rgba(255, 255, 255, 0.035);
+  --work-bg: rgba(8, 10, 16, 0.10);
+  --panel-blur: none;
+  /* A bright top edge and a faint inner rim: what reads as a glass pane. */
+  --panel-shadow: 0 16px 48px rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+
+  --titlebar-bg: transparent;
+  --titlebar-border: transparent;
+
+  --tabbar-bg: transparent;
+  --tabbar-pad: 0 0 0 6px;
+  --tab-gap: 4px;
+  --tab-radius: 9px;
+  --tab-margin: 5px 0;
+  --tab-sep: 0;
+  --tab-active-bg: rgba(255, 255, 255, 0.14);
+  --tab-active-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+
+  /* Menus float over the UI itself, so a CSS blur has content to frost. */
+  --pop-bg: rgba(20, 22, 30, 0.62);
+  --pop-blur: blur(32px) saturate(180%);
+  --pop-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+
+  --primary-bg: #eef0f5;
+  --primary-fg: #0b0d12;
+  --primary-border: #eef0f5;
+  --input-bg: rgba(6, 8, 14, 0.22);
+  --usage-bar: rgba(255, 255, 255, 0.65);
+}

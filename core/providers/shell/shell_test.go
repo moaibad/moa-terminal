@@ -1,7 +1,6 @@
 package shell
 
 import (
-	"context"
 	"errors"
 	"testing"
 
@@ -9,23 +8,26 @@ import (
 	"moa/core/providers"
 )
 
-func TestLaunchPrefersPwshThenWindowsPowerShell(t *testing.T) {
-	have := map[string]bool{"powershell": true, "cmd": true}
-	p := New(providers.Deps{Resolve: func(name string) (launcher.Command, error) {
+// fake resolves only the shells in have, the way a machine with some of them
+// installed would.
+func fake(have map[string]bool) *Provider {
+	return New(providers.Deps{Resolve: func(name string) (launcher.Command, error) {
 		if have[name] {
-			return launcher.Command{Path: name + ".exe"}, nil
+			return launcher.Command{Path: name}, nil
 		}
 		return launcher.Command{}, errors.New("not found")
 	}})
-	spec, err := p.Launch(context.Background(), providers.LaunchRequest{})
-	if err != nil || spec.Binary.Path != "powershell.exe" || len(spec.Args) != 1 || spec.Args[0] != "-NoLogo" {
-		t.Fatalf("got %+v %v", spec, err)
-	}
-	have["pwsh"] = true
-	if spec, _ = p.Launch(context.Background(), providers.LaunchRequest{}); spec.Binary.Path != "pwsh.exe" {
-		t.Fatalf("pwsh not preferred: %+v", spec)
-	}
+}
+
+func TestNoAgentCapabilities(t *testing.T) {
+	p := fake(nil)
 	if c := providers.Capabilities(p); c.Transcript || c.History || c.Models || c.Commands {
 		t.Fatalf("a plain terminal has no agent capabilities: %+v", c)
+	}
+}
+
+func TestFindReportsTheFirstErrorWhenNothingIsInstalled(t *testing.T) {
+	if _, _, err := fake(nil).find(); err == nil {
+		t.Fatal("want an error when no shell resolves")
 	}
 }

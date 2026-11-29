@@ -6,7 +6,12 @@ export const connection = $state({
   error: "",
   dev: false,
   version: "",
+  // True after the user stopped the daemon from the title bar: the dropped
+  // connection is then expected, and the way back is Start, not Reconnect.
+  stopped: false,
 });
+
+let stopping = false;
 
 const onReady: Array<() => void> = [];
 
@@ -18,6 +23,8 @@ export function onConnected(fn: () => void) {
 export async function connect() {
   connection.status = "connecting";
   connection.error = "";
+  connection.stopped = false;
+  stopping = false;
   try {
     const info = await appInfo().catch(() => null);
     if (info) {
@@ -44,6 +51,23 @@ export async function connect() {
 export function initConnection() {
   rpc.onClose(() => {
     connection.status = "disconnected";
-    connection.error = "The daemon connection dropped.";
+    connection.stopped = stopping;
+    connection.error = stopping ? "" : "The daemon connection dropped.";
   });
+}
+
+/** Asks the daemon to end every session and exit. It stays stopped until
+ *  connect() starts a new one. */
+export async function stopDaemon() {
+  stopping = true;
+  try {
+    await rpc.call("daemon.shutdown", {});
+  } catch (e) {
+    // A dropped socket is the expected answer (onClose settles the state);
+    // an error while still connected means it refused, e.g. an older daemon.
+    if (rpc.connected) {
+      stopping = false;
+      throw e;
+    }
+  }
 }

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import Icon from "./core/ui/Icon.svelte";
   import { modules } from "./core/modules";
+  import { appMod } from "./core/platform";
   import ChatView from "./modules/chat/ChatView.svelte";
   import ChatBar from "./modules/chatbar/ChatBar.svelte";
   import AskCard from "./modules/prompts/AskCard.svelte";
@@ -44,16 +45,18 @@
     if (session) terminals.ensure(session.id);
   });
 
-  // App shortcuts. Capture phase so the terminal never sees them.
+  // App shortcuts. Capture phase so the terminal never sees them. The
+  // modifier is ⌘ on macOS and Ctrl elsewhere (appMod), except tab cycling:
+  // ⌘Tab belongs to the OS, so that one stays on Ctrl everywhere.
   function onkeydown(e: KeyboardEvent) {
     const k = e.key.toLowerCase();
     if (e.ctrlKey && k === "tab") {
       e.preventDefault();
       cycleTab(e.shiftKey ? -1 : 1);
-    } else if (e.ctrlKey && e.shiftKey && k === "b") {
+    } else if (appMod(e) && e.shiftKey && k === "b") {
       e.preventDefault();
       toggleSidebar();
-    } else if (e.ctrlKey && e.shiftKey && k === "m" && session && chatOk) {
+    } else if (appMod(e) && e.shiftKey && k === "m" && session && chatOk) {
       e.preventDefault();
       toggleView(session.id);
     }

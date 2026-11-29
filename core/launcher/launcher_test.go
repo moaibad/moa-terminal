@@ -124,13 +124,11 @@ func TestOverrideAndNotFound(t *testing.T) {
 	}
 }
 
-func TestEnvCaseInsensitive(t *testing.T) {
-	e := NewEnv([]string{"Path=a", "=C:=C:\\"})
-	if e.Get("PATH") != "a" {
-		t.Fatal("case-insensitive get")
-	}
-	e.Set("PATH", "b")
-	if l := e.List(); len(l) != 1 || l[0] != "Path=b" {
+// A nameless entry is skipped on every platform: Windows puts pseudo
+// variables like "=C:=C:\" in a process environment.
+func TestEnvSkipsNamelessEntries(t *testing.T) {
+	e := NewEnv([]string{"PATH=a", "=C:=C:\\", "novalue"})
+	if l := e.List(); len(l) != 1 || l[0] != "PATH=a" {
 		t.Fatalf("list: %v", l)
 	}
 }
