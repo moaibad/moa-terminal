@@ -24,8 +24,13 @@
     { value: "phone", label: "Phone", hint: "390" },
   ];
 
+  // The pane is keyed by the session, so its id never changes; the session
+  // object does (every session.updated replaces it). Effects follow id, not
+  // session: following the object hid and re-showed the page on each
+  // update, which made it blink now and then.
+  const id = $derived(session.id);
   // The pane renders only once togglePane made its state, so p is live state.
-  const p = $derived(paneOf(session.id));
+  const p = $derived(paneOf(id));
   let slot = $state<HTMLDivElement>();
   let covered = $state(false);
   let addr = $state("");
@@ -52,16 +57,17 @@
 
   // The session's dev server ports, while the pane shows.
   $effect(() => {
-    const s = session;
-    void refreshPorts(s);
-    const t = setInterval(() => void refreshPorts(s), 2000);
+    void id;
+    const current = () => untrack(() => session);
+    void refreshPorts(current());
+    const t = setInterval(() => void refreshPorts(current()), 2000);
     return () => clearInterval(t);
   });
 
   $effect(() => {
     if (!slot) return;
     const el = slot;
-    const id = session.id;
+    const sid = id;
     let stopped = false;
     let stop = () => {};
     // Holes are measured from the view, which a device width narrows.
@@ -72,14 +78,14 @@
     void api.cutsHoles().then((cuts) => {
       if (stopped) return;
       stop = watchOverlays(view, (holes) => {
-        if (cuts) void api.setHoles(id, holes);
+        if (cuts) void api.setHoles(sid, holes);
         else covered = holes.length > 0;
       });
     });
     return () => {
       stopped = true;
       stop();
-      void api.setHoles(id, []);
+      void api.setHoles(sid, []);
     };
   });
 
@@ -93,9 +99,9 @@
   }
 
   $effect(() => {
-    const id = session.id;
+    const sid = id;
     if (!visible || !slot) {
-      void api.hide(id);
+      void api.hide(sid);
       return;
     }
     void p.width;
@@ -105,7 +111,7 @@
     const url = untrack(() => p.url);
     const update = () => {
       const r = place();
-      if (r && r.width > 0 && r.height > 0) api.show(id, r, url).catch((e) => (p.error = e instanceof Error ? e.message : String(e)));
+      if (r && r.width > 0 && r.height > 0) api.show(sid, r, url).catch((e) => (p.error = e instanceof Error ? e.message : String(e)));
     };
     update();
     const ro = new ResizeObserver(update);
@@ -114,7 +120,7 @@
     return () => {
       ro.disconnect();
       removeEventListener("resize", update);
-      void api.hide(id);
+      void api.hide(sid);
     };
   });
 

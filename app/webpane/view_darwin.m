@@ -6,6 +6,7 @@
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
+#import <objc/runtime.h>
 
 #include "view_darwin.h"
 #include "_cgo_export.h"
@@ -35,17 +36,117 @@ static NSString *const kPaneID = @"moa.webpane";
 	[super dealloc];
 }
 
-- (NSView *)hitTest:(NSPoint)point {
-	if (holes.count > 0) {
-		NSPoint p = [self convertPoint:point fromView:self.superview];
-		for (NSValue *h in holes) {
-			if (NSPointInRect(p, h.rectValue)) return nil;
-		}
+// inHole: p is in the view's own coordinates.
+- (BOOL)inHole:(NSPoint)p {
+	for (NSValue *h in holes) {
+		if (NSPointInRect(p, h.rectValue)) return YES;
 	}
+	return NO;
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+	if (holes.count > 0 && [self inHole:[self convertPoint:point fromView:self.superview]]) return nil;
 	return [super hitTest:point];
 }
 
 @end
+
+// ---- one web view under the mouse ----
+//
+// Mouse moves don't go through hitTest: WebKit's tracking area (owned by a
+// WKMouseTrackingObserver, not the view) hands every move inside a web view
+// to it, whatever covers it. With the pane over moa's page both got each
+// move, both set hover and both asked for their own cursor, so the cursor
+// flipped between the page's (a link's pointer) and moa's (an arrow). These
+// keep each move for the one view the mouse is really over: the pane,
+// except in its holes, where moa's page is. A view that stops getting moves
+// is told the mouse left, so its hover doesn't stay stuck.
+
+static IMP moaOrigMoved, moaOrigEntered, moaOrigExited;
+static char kObservedView, kMouseAway;
+
+// moaObservedView finds the web view a tracking observer works for: moa's
+// page or a pane, both direct subviews of the window's content view.
+static NSView *moaObservedView(id observer, NSWindow *window) {
+	NSView *cached = objc_getAssociatedObject(observer, &kObservedView);
+	if (cached != nil) return cached;
+	for (NSView *v in window.contentView.subviews) {
+		if (![v isKindOfClass:[WKWebView class]]) continue;
+		for (NSTrackingArea *a in v.trackingAreas) {
+			if (a.owner == observer) {
+				// Assign, not retain: the view owns its observer, and both go together.
+				objc_setAssociatedObject(observer, &kObservedView, v, OBJC_ASSOCIATION_ASSIGN);
+				return v;
+			}
+		}
+	}
+	return nil;
+}
+
+// moaMouseElsewhere: the mouse is over some other web view than view.
+static BOOL moaMouseElsewhere(NSView *view, NSEvent *e) {
+	if (view == nil || view.window == nil) return NO;
+	if ([view isKindOfClass:[MoaWebView class]]) {
+		return [(MoaWebView *)view inHole:[view convertPoint:e.locationInWindow fromView:nil]];
+	}
+	NSView *content = view.window.contentView;
+	NSPoint p = [content convertPoint:e.locationInWindow fromView:nil];
+	for (NSView *v in content.subviews) {
+		if (v == view || v.hidden || ![v isKindOfClass:[MoaWebView class]] || !NSPointInRect(p, v.frame)) continue;
+		if (![(MoaWebView *)v inHole:[v convertPoint:e.locationInWindow fromView:nil]]) return YES;
+	}
+	return NO;
+}
+
+static NSEvent *moaEnterExit(NSEventType type, NSEvent *e) {
+	return [NSEvent enterExitEventWithType:type location:e.locationInWindow modifierFlags:e.modifierFlags
+	                             timestamp:e.timestamp windowNumber:e.windowNumber context:nil
+	                           eventNumber:0 trackingNumber:0 userData:NULL];
+}
+
+static void moaMouseMoved(id self, SEL _cmd, NSEvent *e) {
+	NSView *view = moaObservedView(self, e.window);
+	BOOL away = [objc_getAssociatedObject(self, &kMouseAway) boolValue];
+	if (moaMouseElsewhere(view, e)) {
+		if (!away) {
+			objc_setAssociatedObject(self, &kMouseAway, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+			((void (*)(id, SEL, NSEvent *))moaOrigExited)(self, @selector(mouseExited:), moaEnterExit(NSEventTypeMouseExited, e));
+		}
+		return;
+	}
+	if (away) {
+		objc_setAssociatedObject(self, &kMouseAway, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		((void (*)(id, SEL, NSEvent *))moaOrigEntered)(self, @selector(mouseEntered:), moaEnterExit(NSEventTypeMouseEntered, e));
+	}
+	((void (*)(id, SEL, NSEvent *))moaOrigMoved)(self, _cmd, e);
+}
+
+// An entry straight into a part another view owns counts as already away.
+static void moaMouseEntered(id self, SEL _cmd, NSEvent *e) {
+	if (moaMouseElsewhere(moaObservedView(self, e.window), e)) {
+		objc_setAssociatedObject(self, &kMouseAway, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+		return;
+	}
+	objc_setAssociatedObject(self, &kMouseAway, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+	((void (*)(id, SEL, NSEvent *))moaOrigEntered)(self, _cmd, e);
+}
+
+// moaRouteMouse installs the above once. WKMouseTrackingObserver is
+// WebKit's own; if a macOS without it (or with other methods) comes, moves
+// simply go on reaching both views, as before.
+static void moaRouteMouse(void) {
+	static dispatch_once_t once;
+	dispatch_once(&once, ^{
+		Class c = NSClassFromString(@"WKMouseTrackingObserver");
+		Method moved = c ? class_getInstanceMethod(c, @selector(mouseMoved:)) : NULL;
+		Method entered = c ? class_getInstanceMethod(c, @selector(mouseEntered:)) : NULL;
+		Method exited = c ? class_getInstanceMethod(c, @selector(mouseExited:)) : NULL;
+		if (moved == NULL || entered == NULL || exited == NULL) return;
+		moaOrigExited = method_getImplementation(exited);
+		moaOrigEntered = method_setImplementation(entered, (IMP)moaMouseEntered);
+		moaOrigMoved = method_setImplementation(moved, (IMP)moaMouseMoved);
+	});
+}
 
 static CGPathRef moaHolePath(NSRect r, CGFloat radius) {
 	CGFloat rad = MAX(0, MIN(radius, MIN(r.size.width, r.size.height) / 2));
@@ -241,6 +342,7 @@ void *moaPaneCreate(uintptr_t nsWindow, uintptr_t handle, const char *script, co
 		// before the user ever shows the pane, and a 0×0 viewport lays out
 		// nothing useful.
 		WKWebView *host = moaHostWebView(content);
+		moaRouteMouse();
 		WKWebView *wv = [[MoaWebView alloc] initWithFrame:(host != nil ? host.frame : content.bounds) configuration:config];
 		pane->webView = wv; // the +1 from alloc is the pane's
 		wv.identifier = kPaneID;
