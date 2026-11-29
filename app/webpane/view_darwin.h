@@ -16,6 +16,12 @@ void *moaPaneCreate(uintptr_t nsWindow, uintptr_t handle, const char *script, co
 // moaPaneSetFrame places the pane at a rectangle in CSS pixels of moa's page.
 void moaPaneSetFrame(void *pane, double x, double y, double width, double height);
 void moaPaneSetHidden(void *pane, int hidden);
+
+// moaPaneSetHoles cuts n holes out of the pane, each five doubles (x, y,
+// width, height, corner radius) in CSS pixels from its top left. Through a
+// hole moa's own page shows and takes the mouse; n = 0 fills them again.
+void moaPaneSetHoles(void *pane, const double *holes, int n);
+
 void moaPaneLoad(void *pane, const char *url);
 void moaPaneEval(void *pane, const char *js);
 

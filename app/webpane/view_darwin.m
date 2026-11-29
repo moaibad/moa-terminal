@@ -4,6 +4,7 @@
 // everything else made here is autoreleased.
 
 #import <Cocoa/Cocoa.h>
+#import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
 
 #include "view_darwin.h"
@@ -12,6 +13,97 @@
 // Marks moa's pane views, to tell them from Wails' WKWebView among the
 // content view's subviews.
 static NSString *const kPaneID = @"moa.webpane";
+
+// MoaWebView is the pane's WKWebView with holes cut out of it where moa's
+// menus and dialogs reach over the pane: a native view draws above all of
+// moa's page, so without them a menu would open under the page. A mask
+// takes the page's pixels out of a hole and hitTest hands its clicks on to
+// moa's page below; the page itself keeps running and stays on screen,
+// where hiding it while a menu was open made it blink.
+@interface MoaWebView : WKWebView {
+@public
+	NSArray *holes;   // NSValue rects, in the view's own (flipped) points; owned
+	NSArray *radii;   // NSNumber corner radius per hole, in points; owned
+}
+@end
+
+@implementation MoaWebView
+
+- (void)dealloc {
+	[holes release];
+	[radii release];
+	[super dealloc];
+}
+
+- (NSView *)hitTest:(NSPoint)point {
+	if (holes.count > 0) {
+		NSPoint p = [self convertPoint:point fromView:self.superview];
+		for (NSValue *h in holes) {
+			if (NSPointInRect(p, h.rectValue)) return nil;
+		}
+	}
+	return [super hitTest:point];
+}
+
+@end
+
+static CGPathRef moaHolePath(NSRect r, CGFloat radius) {
+	CGFloat rad = MAX(0, MIN(radius, MIN(r.size.width, r.size.height) / 2));
+	return rad > 0 ? CGPathCreateWithRoundedRect(NSRectToCGRect(r), rad, rad, NULL) : CGPathCreateWithRect(NSRectToCGRect(r), NULL);
+}
+
+// moaApplyMask rebuilds the mask from the holes and the view's current
+// size; called when either changes. A flipped layer (WKWebView's) counts a
+// mask's y from the top, like CSS.
+static void moaApplyMask(MoaWebView *wv) {
+	[CATransaction begin];
+	[CATransaction setDisableActions:YES]; // no fade: the mask must follow the menu at once
+	if (wv->holes.count == 0) {
+		wv.layer.mask = nil;
+		[CATransaction commit];
+		return;
+	}
+	wv.wantsLayer = YES;
+	CGRect b = wv.layer.bounds;
+	NSMutableArray *paths = [NSMutableArray array];
+	for (NSUInteger i = 0; i < wv->holes.count; i++) {
+		NSRect r = [wv->holes[i] rectValue];
+		if (!wv.layer.geometryFlipped) r.origin.y = b.size.height - NSMaxY(r);
+		CGPathRef p = moaHolePath(r, [wv->radii[i] doubleValue]);
+		[paths addObject:(id)p];
+		CGPathRelease(p);
+	}
+	CGPathRef mask = NULL;
+#if __MAC_OS_X_VERSION_MAX_ALLOWED >= 140000
+	if (@available(macOS 14.0, *)) {
+		// Subtracted one by one, so holes that overlap (a submenu beside
+		// its menu) stay open where they meet.
+		mask = CGPathCreateWithRect(b, NULL);
+		for (id p in paths) {
+			CGPathRef next = CGPathCreateCopyBySubtractingPath(mask, (CGPathRef)p, false);
+			CGPathRelease(mask);
+			mask = next;
+		}
+	}
+#endif
+	CAShapeLayer *shape = [CAShapeLayer layer];
+	shape.frame = b;
+	if (mask != NULL) {
+		shape.path = mask;
+		CGPathRelease(mask);
+	} else {
+		// Before macOS 14 there is no path subtraction: even-odd filling
+		// cuts the holes, but reopens any place where two of them overlap.
+		CGMutablePathRef p = CGPathCreateMutable();
+		CGPathAddRect(p, NULL, b);
+		for (id h in paths) CGPathAddPath(p, NULL, (CGPathRef)h);
+		shape.path = p;
+		shape.fillRule = kCAFillRuleEvenOdd;
+		CGPathRelease(p);
+	}
+	wv.layer.mask = shape;
+	[CATransaction commit];
+}
 
 // The pane is its view's script handler and delegates. Callbacks go to Go
 // only while handle is set: Close clears it first, so a late WebKit event
@@ -149,7 +241,7 @@ void *moaPaneCreate(uintptr_t nsWindow, uintptr_t handle, const char *script, co
 		// before the user ever shows the pane, and a 0×0 viewport lays out
 		// nothing useful.
 		WKWebView *host = moaHostWebView(content);
-		WKWebView *wv = [[WKWebView alloc] initWithFrame:(host != nil ? host.frame : content.bounds) configuration:config];
+		WKWebView *wv = [[MoaWebView alloc] initWithFrame:(host != nil ? host.frame : content.bounds) configuration:config];
 		pane->webView = wv; // the +1 from alloc is the pane's
 		wv.identifier = kPaneID;
 		// The UI sends new bounds on every layout change; resizing with the
@@ -182,6 +274,31 @@ void moaPaneSetFrame(void *p, double x, double y, double width, double height) {
 		// from the bottom.
 		r.origin.y = content.isFlipped ? NSMinY(page) + y * z : NSMaxY(page) - (y + height) * z;
 		wv.frame = r;
+		moaApplyMask((MoaWebView *)wv);
+	}
+}
+
+void moaPaneSetHoles(void *p, const double *v, int n) {
+	@autoreleasepool {
+		MoaWebView *wv = (MoaWebView *)((MoaPane *)p)->webView;
+		CGFloat z = moaHostZoom(moaHostWebView(wv.superview));
+		NSMutableArray *holes = [NSMutableArray array];
+		NSMutableArray *radii = [NSMutableArray array];
+		for (int i = 0; i < n; i++) {
+			const double *h = v + 5 * i;
+			// Whole, not cut to the view: a menu that starts in moa's toolbar
+			// above the pane has its rounded corners up there, and rounding
+			// the part inside the view let the page show at the view's edge.
+			NSRect r = NSMakeRect(h[0] * z, h[1] * z, h[2] * z, h[3] * z);
+			if (!NSIntersectsRect(r, wv.bounds)) continue;
+			[holes addObject:[NSValue valueWithRect:r]];
+			[radii addObject:@(h[4] * z)];
+		}
+		[wv->holes release];
+		[wv->radii release];
+		wv->holes = [holes copy];
+		wv->radii = [radii copy];
+		moaApplyMask(wv);
 	}
 }
 

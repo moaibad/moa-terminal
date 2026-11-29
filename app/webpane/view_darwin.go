@@ -7,7 +7,7 @@ package webpane
 
 /*
 #cgo CFLAGS: -mmacosx-version-min=10.13 -x objective-c
-#cgo LDFLAGS: -framework Cocoa -framework WebKit
+#cgo LDFLAGS: -framework Cocoa -framework WebKit -framework QuartzCore
 #include <stdlib.h>
 #include "view_darwin.h"
 */
@@ -76,6 +76,21 @@ func (v *macView) Eval(js string) {
 	cs := C.CString(js)
 	defer C.free(unsafe.Pointer(cs))
 	C.moaPaneEval(v.pane, cs)
+}
+
+const cutsHoles = true
+
+func (v *macView) SetHoles(holes []Hole) {
+	// Five numbers a hole, as C reads them.
+	flat := make([]C.double, 0, 5*len(holes))
+	for _, h := range holes {
+		flat = append(flat, C.double(h.X), C.double(h.Y), C.double(h.Width), C.double(h.Height), C.double(h.Radius))
+	}
+	var p *C.double
+	if len(flat) > 0 {
+		p = &flat[0]
+	}
+	C.moaPaneSetHoles(v.pane, p, C.int(len(holes)))
 }
 
 // DevTools does nothing: WebKit has no public call to open Web Inspector.

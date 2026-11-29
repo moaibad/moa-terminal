@@ -2,6 +2,7 @@
 // app/browser.go); these call it through the Wails runtime. In a plain
 // browser tab (the vite dev server, ?daemon=…) there is no native side.
 import { Call, Events } from "@wailsio/runtime";
+import type { Hole } from "./overlays";
 
 const svc = "moa/app.Service.";
 
@@ -25,6 +26,11 @@ export const close = (id: string) => call("BrowserClose", id).catch(() => {});
 export const has = (id: string) => call<boolean>("BrowserHas", id).catch(() => false);
 export const run = (id: string, action: string, args: string[] = []) => call<string>("BrowserRun", id, action, args);
 export const screenshot = (id: string) => call<string>("BrowserScreenshot", id);
+export const setHoles = (id: string, holes: Hole[]) => call("BrowserHoles", id, holes).catch(() => {});
+
+/** Whether pages can let moa's menus show through them (asked once). */
+let cuts: Promise<boolean> | null = null;
+export const cutsHoles = () => (cuts ??= call<boolean>("BrowserCutsHoles").catch(() => false));
 
 /** What pages report: "nav" {url, title}, "console" {level, text, url},
  *  "pick" {url, selector, html, styles, png?} or {cancelled}, "loaded" {url},

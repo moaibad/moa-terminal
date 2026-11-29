@@ -44,11 +44,19 @@ type view interface {
 	Navigate(url string)
 	Eval(js string)
 	DevTools()
+	// SetHoles cuts parts out of the view, where moa's own menus and
+	// dialogs reach over it: there the page neither draws nor takes the
+	// mouse, so moa's page below shows and is clicked. None: the whole view.
+	SetHoles(holes []Hole)
 	// Screenshot captures what the page shows (its viewport, in device
 	// pixels) as a PNG. Cropping is the Manager's, the same everywhere.
 	Screenshot(done func(png []byte, err error))
 	Close()
 }
+
+// Hole is a part of the view, in CSS pixels from its top left corner, with
+// the corner radius of what shows through it.
+type Hole struct{ X, Y, Width, Height, Radius float64 }
 
 // Rect is a part of the page in CSS pixels.
 type Rect struct{ X, Y, Width, Height float64 }
@@ -152,6 +160,15 @@ func (m *Manager) Go(sessionID, how string) {
 	if js != "" {
 		m.with(sessionID, func(v view) { v.Eval(js) })
 	}
+}
+
+// CutsHoles reports whether views can have holes (SetHoles). Where they
+// can't, the UI hides the view while a menu of moa's is over it.
+func CutsHoles() bool { return cutsHoles }
+
+// SetHoles cuts the parts of the session's view that moa's menus cover.
+func (m *Manager) SetHoles(sessionID string, holes []Hole) {
+	m.with(sessionID, func(v view) { v.SetHoles(holes) })
 }
 
 // DevTools opens the page's developer tools in their own window.

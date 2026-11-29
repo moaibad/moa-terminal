@@ -79,6 +79,18 @@ func (s *Service) BrowserHideAll() {
 	}
 }
 
+// BrowserCutsHoles reports whether pages can let moa's menus show through
+// them (BrowserHoles); where not, the UI hides a page under a menu.
+func (s *Service) BrowserCutsHoles() bool { return webpane.CutsHoles() }
+
+// BrowserHoles cuts the parts of the session's page that moa's menus and
+// dialogs reach over (CSS pixels from the page's top left; none: whole).
+func (s *Service) BrowserHoles(sessionID string, holes []webpane.Hole) {
+	if m, err := s.panes(); err == nil {
+		m.SetHoles(sessionID, holes)
+	}
+}
+
 // BrowserNavigate loads url in the session's page (made hidden if new).
 func (s *Service) BrowserNavigate(sessionID, url string) error {
 	m, err := s.panes()

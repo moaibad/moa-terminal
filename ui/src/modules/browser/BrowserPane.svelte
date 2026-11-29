@@ -1,8 +1,10 @@
 <script lang="ts">
   // The Browser pane next to a session's chat or terminal: a toolbar, and a
   // spot of the page left empty for the native web view, which the Go app
-  // places over it (api.ts). The view is taken off screen while moa's own
-  // menus or dialogs reach over it, or the pane has nothing to show.
+  // places over it (api.ts). Where moa's own menus or dialogs reach over
+  // it, holes are cut in the view so they show through (overlays.ts); a
+  // platform that can't do that takes the view off screen instead. It is
+  // also off screen while the pane has nothing to show.
   import { untrack } from "svelte";
   import Icon from "../../core/ui/Icon.svelte";
   import Select from "../../core/ui/Select.svelte";
@@ -59,7 +61,26 @@
   $effect(() => {
     if (!slot) return;
     const el = slot;
-    return watchOverlays(() => el.getBoundingClientRect(), (c) => (covered = c));
+    const id = session.id;
+    let stopped = false;
+    let stop = () => {};
+    // Holes are measured from the view, which a device width narrows.
+    const view = () => {
+      const r = place();
+      return r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height } : el.getBoundingClientRect();
+    };
+    void api.cutsHoles().then((cuts) => {
+      if (stopped) return;
+      stop = watchOverlays(view, (holes) => {
+        if (cuts) void api.setHoles(id, holes);
+        else covered = holes.length > 0;
+      });
+    });
+    return () => {
+      stopped = true;
+      stop();
+      void api.setHoles(id, []);
+    };
   });
 
   // Where the native view goes: the slot, narrowed to a device width when

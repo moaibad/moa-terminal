@@ -85,6 +85,13 @@ func (v *winView) Navigate(url string) { v.c.Navigate(url) }
 func (v *winView) Eval(js string)      { v.c.Eval(js) }
 func (v *winView) DevTools()           { v.c.OpenDevToolsWindow() }
 
+// SetHoles does nothing yet: WebView2 draws in a child window, which would
+// need a window region (SetWindowRgn) that nobody has tried on it. The UI
+// hides the view under moa's menus instead (cutsHoles).
+func (v *winView) SetHoles([]Hole) {}
+
+const cutsHoles = false
+
 func (v *winView) Close() {
 	v.c.ShuttingDown()
 	// ICoreWebView2Controller::Close ends the page and its browser process;
