@@ -21,7 +21,10 @@ func TestListOwnListener(t *testing.T) {
 	defer ln.Close()
 	port := ln.Addr().(*net.TCPAddr).Port
 
-	got, err := List(context.Background(), os.Getpid(), nil, false)
+	// This process plays a dev server under a session whose root (the agent
+	// or shell) is its parent: the root's own sockets are left out, so the
+	// test's own pid can't be the root. Found through ps, not a job list.
+	got, err := List(context.Background(), os.Getppid(), nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}
