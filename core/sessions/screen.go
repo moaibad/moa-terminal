@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -80,6 +81,39 @@ func (s *screen) lines(n int) ([]string, bool) {
 	return out, true
 }
 
+// linesWithBg is lines(n) plus each line's background colour at column col
+// ("#rrggbb", "" for the terminal's default): a TUI's highlighted list row
+// is drawn with a background only, no text marks it.
+func (s *screen) linesWithBg(n, col int) ([]string, []string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.dead {
+		return nil, nil, false
+	}
+	all := strings.Split(s.emu.String(), "\n")
+	var out, bgs []string
+	for y := len(all) - 1; y >= 0 && len(out) < n; y-- {
+		if l := strings.TrimRight(all[y], " \t\r"); strings.TrimSpace(l) != "" {
+			out = append(out, l)
+			bgs = append(bgs, cellBg(s.emu, col, y))
+		}
+	}
+	for i, j := 0, len(out)-1; i < j; i, j = i+1, j-1 {
+		out[i], out[j] = out[j], out[i]
+		bgs[i], bgs[j] = bgs[j], bgs[i]
+	}
+	return out, bgs, true
+}
+
+func cellBg(e *vt.Emulator, x, y int) string {
+	c := e.CellAt(x, y)
+	if c == nil || c.Style.Bg == nil {
+		return ""
+	}
+	r, g, b, _ := c.Style.Bg.RGBA()
+	return fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8)
+}
+
 func (s *screen) close() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -93,4 +127,12 @@ func (s *Session) Screen(n int) ([]string, bool) {
 		return nil, false
 	}
 	return s.scr.lines(n)
+}
+
+// ScreenBg is Screen plus each line's background colour at column col.
+func (s *Session) ScreenBg(n, col int) ([]string, []string, bool) {
+	if s.scr == nil {
+		return nil, nil, false
+	}
+	return s.scr.linesWithBg(n, col)
 }

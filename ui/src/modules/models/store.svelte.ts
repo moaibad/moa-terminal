@@ -7,7 +7,7 @@ import { canonical, effortForModel } from "./efforts";
 export interface Choice { model: string; effort: string; permission?: string }
 
 interface ListState {
-  models: ModelsReply["models"]; efforts: string[]; resumeKeepsModel: boolean; perModelEfforts: boolean;
+  models: ModelsReply["models"]; efforts: string[]; resumeKeepsModel: boolean; switchesInPlace: boolean; perModelEfforts: boolean;
   loading: boolean; error: string;
 }
 
@@ -42,21 +42,21 @@ export function loadModels(profileId: string, force = false) {
   const cur = models.lists[profileId];
   if (cur && !force && (cur.loading || !cur.error)) return;
   models.lists[profileId] = {
-    models: cur?.models ?? [], efforts: cur?.efforts ?? [], resumeKeepsModel: cur?.resumeKeepsModel ?? false,
+    models: cur?.models ?? [], efforts: cur?.efforts ?? [], resumeKeepsModel: cur?.resumeKeepsModel ?? false, switchesInPlace: cur?.switchesInPlace ?? false,
     perModelEfforts: cur?.perModelEfforts ?? false, loading: true, error: "",
   };
   rpc
     .call<ModelsReply>("models.list", { profileId })
     .then((r) => {
       models.lists[profileId] = {
-        models: r.models ?? [], efforts: r.efforts ?? [], resumeKeepsModel: !!r.resumeKeepsModel,
+        models: r.models ?? [], efforts: r.efforts ?? [], resumeKeepsModel: !!r.resumeKeepsModel, switchesInPlace: !!r.switchesInPlace,
         perModelEfforts: !!r.perModelEfforts, loading: false, error: "",
       };
       fixRemembered(profileId);
     })
     .catch((e) => {
       models.lists[profileId] = {
-        models: [], efforts: [], resumeKeepsModel: false, perModelEfforts: false, loading: false,
+        models: [], efforts: [], resumeKeepsModel: false, switchesInPlace: false, perModelEfforts: false, loading: false,
         error: e instanceof Error ? e.message : String(e),
       };
     });

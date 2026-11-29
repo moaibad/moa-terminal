@@ -69,6 +69,9 @@ type SessionRef struct {
 	TranscriptPath string
 	Meta           map[string]string
 	StartedAt      time.Time
+	// ModelSetAt is when moa last switched the running session's model
+	// (ModelSwitcher): only replies after it show the model in use.
+	ModelSetAt time.Time
 	// Taken holds the agent session ids other running tabs are bound to, so
 	// a resolver never binds two tabs to one conversation. Filled by the
 	// session manager's resolve loop on every attempt; nil elsewhere.
@@ -216,6 +219,25 @@ type ModelLister interface {
 // model whatever --model says.
 type ModelSticky interface {
 	ResumeKeepsModel() bool
+}
+
+// Terminal is a running session's terminal as a provider may drive it: its
+// ref, its screen as drawn now (the last n non-blank lines; ScreenBg adds
+// each line's background colour at column col, "#rrggbb" or "" for the
+// default, since a highlighted list row has no text mark), and its input.
+type Terminal interface {
+	Ref() SessionRef
+	Screen(n int) ([]string, bool)
+	ScreenBg(n, col int) ([]string, []string, bool)
+	Write(b []byte) error
+}
+
+// ModelSwitcher switches a running session's model in the agent's own TUI,
+// for an agent whose resumed conversation ignores --model (opencode). The
+// caller holds the session's input lock and has checked that no dialog is
+// open; the switcher must only press Enter on the option it verified.
+type ModelSwitcher interface {
+	SwitchModel(ctx context.Context, t Terminal, model string) error
 }
 
 // ModelReporter reads the model an agent says it is using from its

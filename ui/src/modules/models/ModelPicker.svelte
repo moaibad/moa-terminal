@@ -1,12 +1,13 @@
 <script lang="ts">
   // The model chip in the chat bar. A pick is drafted, then Apply restarts
-  // the tab with --model (see restart.ts). The effort has its own chip; a
+  // the tab with --model, or switches it in place for an agent whose resumed
+  // conversation keeps its model (see restart.ts). The effort has its own chip; a
   // new model keeps the tab's effort only if it takes it.
   import Icon from "../../core/ui/Icon.svelte";
   import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import type { Session } from "../../core/types";
   import { canonical, effortForModel } from "./efforts";
-  import { applyPick, restartNote, restartState } from "./restart";
+  import { applyPick, restartNote, restartState, switchInPlace } from "./restart";
   import { loadModels, modelLabel, models } from "./store.svelte";
 
   let { session }: { session: Session } = $props();
@@ -16,12 +17,15 @@
   let draft = $state("");
   let root = $state<HTMLDivElement>();
   let search = $state<HTMLInputElement>();
+  let switching = $state(false);
+  let failed = $state("");
 
   const list = $derived(models.lists[session.profileId]);
-  const restart = $derived(restartState(session));
+  const restart = $derived(restartState(session, true));
   // An older pick may name a model's variant; the list names the model.
   const current = $derived(canonical(list, session.model ?? "", session.effort ?? ""));
-  const changed = $derived(draft !== current.model);
+  // In place there is no "Default" to go back to: the agent's picker names a model.
+  const changed = $derived(draft !== current.model && !(restart.inPlace && draft === ""));
   const label = $derived(modelLabel(session.profileId, session.model ?? "", session.modelName));
   const shown = $derived.by(() => {
     const q = query.trim().toLowerCase();
@@ -33,16 +37,32 @@
     open = !open;
     if (open) {
       query = "";
+      failed = "";
       draft = current.model;
       loadModels(session.profileId);
       queueMicrotask(() => search?.focus());
     }
   }
 
-  function apply() {
-    if (!changed || restart.blocked) return;
-    open = false;
-    applyPick(session, restart.started, draft, effortForModel(list, draft, current.effort));
+  async function apply() {
+    if (!changed || restart.blocked || switching) return;
+    const effort = effortForModel(list, draft, current.effort);
+    if (!restart.inPlace) {
+      open = false;
+      applyPick(session, restart.started, draft, effort);
+      return;
+    }
+    // Stays open until the agent confirms, so a refusal shows here.
+    switching = true;
+    failed = "";
+    try {
+      await switchInPlace(session, draft, effort);
+      open = false;
+    } catch (e) {
+      failed = e instanceof Error ? e.message : String(e);
+    } finally {
+      switching = false;
+    }
   }
 
   function onwindowclick(e: MouseEvent) {
@@ -62,7 +82,7 @@
         <input bind:this={search} class="search" placeholder="Search models" bind:value={query} />
       {/if}
       <div class="list">
-        {#if !query}
+        {#if !query && !restart.inPlace}
           <button class="ghost opt" class:on={draft === ""} onclick={() => (draft = "")}>
             <span>Default</span><span class="faint">the agent's own setting</span>
           </button>
@@ -81,8 +101,14 @@
         {/if}
       </div>
       <div class="foot">
-        <span class="faint">{restartNote(restart)}</span>
-        <button class="primary" disabled={!changed || !!restart.blocked} onclick={apply}>Apply</button>
+        {#if failed}
+          <span class="err">{failed}</span>
+        {:else}
+          <span class="faint">{switching ? "Switching in the agent's own model picker…" : restartNote(restart)}</span>
+        {/if}
+        <button class="primary" disabled={!changed || !!restart.blocked || switching} onclick={() => void apply()}>
+          {#if switching}<Icon name="loader" size={12} spin />{/if}Apply
+        </button>
       </div>
     </div>
   {/if}
@@ -104,5 +130,5 @@
   .note { padding: 6px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
   .err { color: var(--danger); }
   .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 11.5px; border-top: 1px solid var(--border); padding-top: 6px; }
-  .foot button { padding: 3px 12px; flex: none; }
+  .foot button { display: flex; align-items: center; gap: 5px; padding: 3px 12px; flex: none; }
 </style>

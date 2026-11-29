@@ -69,6 +69,9 @@ func (m *Module) List(ctx context.Context, profileID string) (proto.ModelsReply,
 	if ms, ok := prov.(providers.ModelSticky); ok {
 		reply.ResumeKeepsModel = ms.ResumeKeepsModel()
 	}
+	if _, ok := prov.(providers.ModelSwitcher); ok {
+		reply.SwitchesInPlace = true
+	}
 	if pm, ok := prov.(perModelEfforts); ok {
 		reply.PerModelEfforts = pm.PerModelEfforts()
 	}

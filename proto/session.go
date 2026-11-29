@@ -66,6 +66,13 @@ type SessionScreenReply struct {
 	OK    bool     `json:"ok"` // false: the screen couldn't be read
 }
 
+// SessionSwitchModel switches a running session's model in place, through
+// the agent's own model picker (ModelsReply.SwitchesInPlace).
+type SessionSwitchModel struct {
+	ID    string `json:"id"`
+	Model string `json:"model"` // a ModelOption.ID
+}
+
 // StreamResize is the only JSON (text) frame a client sends on /ws/session.
 type StreamResize struct {
 	Type string `json:"type"` // "resize"

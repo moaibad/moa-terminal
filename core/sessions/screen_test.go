@@ -19,6 +19,20 @@ func TestScreenShowsTheCurrentDrawing(t *testing.T) {
 	}
 }
 
+// A highlighted list row has only its background to tell it apart.
+func TestScreenReadsRowBackgrounds(t *testing.T) {
+	s := newScreen(40, 6)
+	defer s.close()
+	s.write([]byte("  first\r\n\x1b[48;2;138;173;244m  second  \x1b[0m\r\n  third"))
+	lines, bgs, ok := s.linesWithBg(6, 1)
+	if !ok || len(lines) != 3 || len(bgs) != 3 {
+		t.Fatalf("lines %q bgs %q ok=%v", lines, bgs, ok)
+	}
+	if bgs[0] != "" || bgs[1] != "#8aadf4" || bgs[2] != "" {
+		t.Fatalf("bgs %q", bgs)
+	}
+}
+
 // A query the agent sends (cursor position) gets an answer from the
 // emulator; nobody reads it, so Write must not block on it.
 func TestScreenDoesNotBlockOnQueries(t *testing.T) {

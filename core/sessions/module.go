@@ -76,6 +76,13 @@ func (m *Manager) Register(r *rpc.Router) {
 		}
 		return proto.SessionScreenReply{Lines: lines, OK: ok}, nil
 	})
+	r.Handle("session.switchModel", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
+		req, err := rpc.Decode[proto.SessionSwitchModel](data)
+		if err != nil {
+			return nil, err
+		}
+		return nil, m.SwitchModel(ctx, req.ID, req.Model)
+	})
 	r.Handle("input.keys", func(ctx context.Context, c *rpc.Conn, data json.RawMessage) (any, error) {
 		req, err := rpc.Decode[proto.InputKeys](data)
 		if err != nil {

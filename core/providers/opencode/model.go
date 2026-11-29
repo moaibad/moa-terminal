@@ -7,8 +7,8 @@ import (
 	"moa/core/providers"
 )
 
-// ModelInUse is the model of the last reply since this session started
-// (fromConversation). Otherwise it is the model of an earlier reply, else the
+// ModelInUse is the model of the last reply since this session started, or
+// since moa last switched its model (fromConversation). Otherwise it is the model of an earlier reply, else the
 // config's default (GET /config "model"): what the session most likely uses
 // when moa did not ask for one. Names are provider/model like the TUI shows.
 func (p *Provider) ModelInUse(ctx context.Context, ref providers.SessionRef) (string, bool, error) {
@@ -26,7 +26,13 @@ func (p *Provider) ModelInUse(ctx context.Context, ref providers.SessionRef) (st
 			if in.ProviderID != "" {
 				name = in.ProviderID + "/" + in.ModelID
 			}
-			return name, !time.UnixMilli(in.Time.Created).Before(ref.StartedAt), nil
+			// After moa switched the model in place, only a reply since
+			// then shows the model in use.
+			since := ref.StartedAt
+			if ref.ModelSetAt.After(since) {
+				since = ref.ModelSetAt
+			}
+			return name, !time.UnixMilli(in.Time.Created).Before(since), nil
 		}
 	}
 	var cfg struct {

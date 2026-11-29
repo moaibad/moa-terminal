@@ -30,6 +30,10 @@ type ModelsReply struct {
 	// ResumeKeepsModel: resuming a conversation ignores --model (opencode),
 	// so only the agent's own picker switches a started one.
 	ResumeKeepsModel bool `json:"resumeKeepsModel,omitempty"`
+	// SwitchesInPlace: a running session's model can be switched without a
+	// restart (session.switchModel), which a started opencode conversation
+	// needs since it keeps its model on resume.
+	SwitchesInPlace bool `json:"switchesInPlace,omitempty"`
 	// PerModelEfforts: each ModelOption lists its own efforts.
 	PerModelEfforts bool `json:"perModelEfforts,omitempty"`
 	// Permissions are the modes a session can start in, default first.

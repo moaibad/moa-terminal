@@ -29,7 +29,7 @@ export interface SessionCreateReply { session: Session; alreadyOpen: boolean }
 export interface ModelOption { id: string; name: string; efforts?: string[] }
 export interface PermissionOption { id: string; name: string; note?: string; bypass?: boolean }
 export interface ModelsReply {
-  profileId: string; models: ModelOption[]; efforts: string[]; resumeKeepsModel?: boolean;
+  profileId: string; models: ModelOption[]; efforts: string[]; resumeKeepsModel?: boolean; switchesInPlace?: boolean;
   perModelEfforts?: boolean; permissions?: PermissionOption[];
 }
 export interface CommandOption { name: string; description?: string; source?: string }
