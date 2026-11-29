@@ -8,7 +8,7 @@ The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being bui
 ## Stack (locked)
 - Go (see `go.mod`), **Wails v3.1.x**. Targets: **Windows 11 x64** (WebView2) and **macOS 11+** (WKWebView). Linux is not a target, but don't break its build.
 - The CLI is `wails3` on Windows; Homebrew installs the same v3 binary as `wails`, so on macOS every command below is `wails task …`.
-- UI: **Svelte 5 (runes) + TypeScript + Vite**, no SvelteKit. Terminal: xterm.js (`@xterm/*`). Chat: `marked` + `dompurify` + `highlight.js`.
+- UI: **Svelte 5 (runes) + TypeScript + Vite**, no SvelteKit. Terminal: xterm.js (`@xterm/*`). Chat: `marked` + `dompurify` + `highlight.js`. Icons: `@lucide/svelte` (one import per icon, mapped by name in `ui/src/core/ui/Icon.svelte`; provider logos are moa's own).
 - PTY: `github.com/aymanbagabas/go-pty` (ConPTY on Windows, a Unix PTY on macOS). WebSocket: `github.com/coder/websocket`.
 - Browser pane (a second native web view in moa's window, `app/webpane`): `github.com/wailsapp/go-webview2` on Windows (Wails' own binding is internal); WebKit through cgo on macOS.
 - Daemon screen: `github.com/charmbracelet/x/vt` (a headless terminal, for dialog and input-box checks).

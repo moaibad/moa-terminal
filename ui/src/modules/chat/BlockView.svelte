@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Block } from "../../core/types";
+  import Icon from "../../core/ui/Icon.svelte";
   import ChatImage from "./ChatImage.svelte";
   import Markdown from "./Markdown.svelte";
   import Notice from "./Notice.svelte";
@@ -14,7 +15,7 @@
 {#if block.kind === "text" && block.text}
   <Markdown text={block.text} />
 {:else if block.kind === "thinking" && block.text}
-  <button class="thinking ghost" onclick={() => (thinkingOpen = !thinkingOpen)}>{thinkingOpen ? "▾" : "▸"} Thinking</button>
+  <button class="thinking ghost" onclick={() => (thinkingOpen = !thinkingOpen)}><Icon name={thinkingOpen ? "chevron-down" : "chevron-right"} size={13} /> Thinking</button>
   {#if thinkingOpen}<div class="thought">{block.text}</div>{/if}
 {:else if block.kind === "notice"}
   <Notice {block} inline />
@@ -27,6 +28,6 @@
 {/if}
 
 <style>
-  .thinking { align-self: flex-start; border: 0; color: var(--text-3); padding: 2px 0; font-size: 12px; }
+  .thinking { display: flex; align-items: center; gap: 4px; align-self: flex-start; border: 0; color: var(--text-3); padding: 2px 0; font-size: 12px; }
   .thought { color: var(--text-3); white-space: pre-wrap; font-size: 12px; border-left: 2px solid var(--border); padding-left: 8px; margin: 2px 0 6px; }
 </style>
