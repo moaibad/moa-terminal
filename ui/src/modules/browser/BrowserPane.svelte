@@ -114,7 +114,7 @@
     <button class="ghost ic" title="Forward" onclick={() => api.go(session.id, "forward")} disabled={!p.url}><Icon name="arrow-right" size={14} /></button>
     <button class="ghost ic" title="Reload" onclick={() => api.go(session.id, "reload")} disabled={!p.url}><Icon name="refresh" size={14} /></button>
     <form class="addr" onsubmit={submit}>
-      <input bind:value={addr} onfocus={() => (editing = true)} onblur={() => (editing = false)} placeholder="/path, localhost:3000 or an address" aria-label="Address" spellcheck="false" />
+      <input bind:value={addr} onfocus={() => (editing = true)} onblur={() => (editing = false)} placeholder="Type a URL" aria-label="Address" spellcheck="false" />
     </form>
     <button class="ghost ic" title="Close the Browser" onclick={() => togglePane(session)}><Icon name="x" size={14} /></button>
   </div>
@@ -164,8 +164,11 @@
     {#if !api.nativePane}
       <div class="note faint">The Browser shows pages in moa's own window, not in a web browser tab.</div>
     {:else if !p.url}
-      <div class="note faint">
-        Nothing to show yet. Start a dev server in this session (<code>npm run dev</code>) and it opens here, or type an address above.
+      <!-- A dev server the session starts opens here by itself. -->
+      <div class="note empty">
+        <Icon name="globe" size={30} />
+        <div class="t">Browse the web</div>
+        <div class="faint">Type a URL to open a site.</div>
       </div>
     {:else if covered}
       <div class="note faint">The page is behind moa's menu.</div>
@@ -191,6 +194,8 @@
   .err { font-size: 12px; color: var(--danger); padding: 4px 10px; border-bottom: 1px solid var(--border); }
   .slot { flex: 1; min-height: 0; position: relative; }
   .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 13px; line-height: 1.5; }
+  .empty { flex-direction: column; gap: 6px; color: var(--text-3); }
+  .empty .t { margin-top: 8px; font-size: 14px; color: var(--text); }
   .con { position: relative; display: flex; }
   .console {
     position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; width: 380px; max-width: 80vw;
