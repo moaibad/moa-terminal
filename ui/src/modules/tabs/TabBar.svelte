@@ -125,7 +125,8 @@
   .active .label { color: var(--text); }
   .exited .label { color: var(--text-3); }
   .name { overflow: hidden; text-overflow: ellipsis; }
-  .x { border: 0; padding: 2px 6px; margin-right: 6px; color: var(--text-3); }
+  /* flex: inline, the icon sat on the text baseline, below the label's middle. */
+  .x { display: flex; align-items: center; justify-content: center; border: 0; padding: 4px; margin-right: 6px; color: var(--text-3); }
   /* One shape: the tab is highlighted as a whole, never its label or ×
      alone (the global button hover drew a second block inside it). */
   .label:hover, .x:hover { background: transparent; }

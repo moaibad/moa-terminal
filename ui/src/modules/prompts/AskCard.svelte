@@ -71,9 +71,10 @@
 
 <style>
   .card { border: 1px solid var(--border-strong); background: var(--bg-2); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-  .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .title { font-weight: 600; }
-  .x { padding: 2px 4px; }
+  /* flex: inline, the icon sat on the text baseline, off its middle. */
+  .x { display: flex; align-items: center; justify-content: center; padding: 3px; }
   .body { margin: 0; background: var(--term-bg); border-radius: var(--radius); padding: 6px 8px; font-size: 12px; white-space: pre-wrap; max-height: 160px; overflow: auto; color: var(--text-2); }
   .options { display: flex; flex-direction: column; gap: 4px; }
   .options.row { flex-direction: row; flex-wrap: wrap; }

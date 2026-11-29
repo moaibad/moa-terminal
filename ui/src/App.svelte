@@ -138,5 +138,5 @@
   .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--text-2); }
   .title { font-size: 15px; font-weight: 600; color: var(--text); }
   .error { margin: 8px 14px 0; padding: 6px 10px; border-radius: var(--radius); background: var(--danger-bg); color: var(--danger); display: flex; justify-content: space-between; align-items: center; }
-  .x { padding: 0 4px; color: var(--danger); }
+  .x { display: flex; align-items: center; justify-content: center; padding: 2px 4px; color: var(--danger); }
 </style>
