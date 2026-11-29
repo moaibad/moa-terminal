@@ -74,6 +74,20 @@ func (p *Process) Resize(cols, rows int) error {
 
 func (p *Process) Pid() int { return p.cmd.Process.Pid }
 
+// JobPids lists every process in the session's job: the program and all it
+// started, including children whose parent already exited (a dev server
+// started with "npm run dev" outlives npm's shim). ok is false where there
+// is no job (other OSes, or creating it failed) and after Close; callers
+// then walk the tree down from Pid.
+func (p *Process) JobPids() (pids []int, ok bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed {
+		return nil, false
+	}
+	return p.tree.pids()
+}
+
 func (p *Process) isClosed() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()

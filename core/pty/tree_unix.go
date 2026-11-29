@@ -15,3 +15,7 @@ func (t *processTree) kill() {
 }
 
 func (t *processTree) close() { t.pid = 0 }
+
+// pids: there is no job here; the process group would miss children a
+// shell moved to their own group, so callers walk parent PIDs instead.
+func (t *processTree) pids() ([]int, bool) { return nil, false }

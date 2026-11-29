@@ -64,6 +64,7 @@ func main() {
 		URL:              "/",
 	}))
 	platformAfterCreate(win)
+	svc.AttachWindow(win)
 
 	if err := a.Run(); err != nil {
 		log.Fatal(err)

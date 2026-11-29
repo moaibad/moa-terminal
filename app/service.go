@@ -23,9 +23,10 @@ import (
 )
 
 type Service struct {
-	paths home.Paths
-	dev   bool
-	log   *slog.Logger
+	paths   home.Paths
+	dev     bool
+	log     *slog.Logger
+	browser browserState // the Browser pane's views (browser.go)
 }
 
 func NewService(paths home.Paths, dev bool, log *slog.Logger) *Service {

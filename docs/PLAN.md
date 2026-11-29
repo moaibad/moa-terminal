@@ -189,6 +189,41 @@ moa/
 
 Launcher: `device.json` override → `LookPath` with the user's fresh environment (`Token.Environ(false)`, so nothing leaks from the daemon's parent) → npm `.cmd` shims are followed to their real `.exe` (or `node <script>`).
 
+## 6b. Browser pane
+
+A session's pages, next to its chat or terminal (**Browser** in the tab bar, or Ctrl/⌘+Shift+P). The pane can be resized, and its width is remembered.
+
+**The native view** (`app/webpane`): a second native web view placed inside moa's window, one per session. It lives as long as the session, so switching tabs keeps the page and its state.
+- **Windows:** a WebView2 controller, a child of moa's HWND, made with `go-webview2` (Wails' own binding is internal). It uses its own environment and profile in `~/.moa/browser`, so pages get no Wails bridge and no daemon token. go-webview2 wraps neither `CallDevToolsProtocolMethod` nor the controller's `Close`, so they are called through the WebView2 COM vtable (slots documented in `view_windows.go`). A screenshot is `Page.captureScreenshot`. A hidden WebView2 stops drawing and its capture never finishes, so a capture of an unshown page (an agent's) briefly shows it outside the window's client area.
+- **macOS:** a WKWebView added over Wails' view (cgo, `view_darwin.m`). Untested so far: written on Windows, it still needs a first build and run on a Mac. WebKit has no public way to pick its data folder: on macOS 14+ the pane has its own data store (`dataStoreForIdentifier:`), which lives under `~/Library/WebKit`; older macOS shares the app's store.
+- **Placement:** the UI leaves an empty spot and sends its rectangle (CSS pixels plus devicePixelRatio) on every layout change, and the view is placed there. A native view draws over the whole page, so while one of moa's menus, dialogs or popovers reaches into the pane, the view is taken off screen (`overlays.ts`).
+
+**Ports:** `ports.list` lists the TCP ports the session's processes listen on.
+- Windows: the session's Job Object members, then `GetExtendedTcpTable`.
+- macOS: the process tree, then `lsof`.
+
+The pane loads the first port by itself (or the one remembered with "Always" for the project) and polls every 2 s while it shows.
+
+**Toolbar:**
+- back, forward, reload;
+- an address bar: a path of the page's site, `localhost:3000`, a host, a URL, or words to search;
+- the dev server port;
+- width (Fit, Laptop 1280, Tablet 768, Phone 390, centered);
+- **pick an element**: `page.js` outlines it, then the chat bar gets its selector, HTML, main computed styles and a cropped picture, not sent;
+- a **screenshot** into the chat bar;
+- **console** warnings and errors, with "Errors to the chat bar";
+- DevTools; open in the system browser.
+
+**Page script:** `page.js` is injected at document start in every page. It reports the address and title, captures console errors, and answers snapshot, click, fill and pick, all by `postMessage` (chrome.webview on Windows, a "moa" message handler on macOS).
+
+**Agents drive it:** `moa_daemon browser [--session ID] open URL | snapshot | click REF | fill REF TEXT | screenshot [FILE] | back | forward | reload`.
+- The session defaults to `$MOA_SESSION_ID`, set in every tab.
+- The command calls `browser.act`. The daemon broadcasts `browser.request`, and the window acts and answers with `browser.reply` (30 s timeout, an error at once when no window is connected).
+- `snapshot` numbers the page's controls for `click` and `fill`.
+- An agent's path goes to the session's dev server.
+- The page never opens or moves for an agent: a dot on the Browser button tells the user.
+- Under Git Bash (claude's Bash tool on Windows), MSYS rewrites a `/path` argument to `C:/Program Files/Git/path`; the command turns it back with `cygpath -u`.
+
 ## 7. Sessions & daemon
 - Each session runs in ConPTY inside a Job Object (kill-on-close); the daemon itself sits in a kill-on-close job, so agents never outlive it. Helper processes (`agy acp`, `agy models`, `agy -p /usage`, `opencode models`, a temporary `opencode serve`) run in their own kill-on-close jobs with a `WaitDelay`.
 - Closing a tab waits for its agent to exit before its state is deleted; a history delete stops if the open tab's agent didn't exit.
@@ -222,6 +257,9 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | `usage.get` / `usage.refresh` | – / `{profileId}` | `[{profileId, windows[], updatedAt, error?}]` |
 | `transcript.subscribe` / `unsubscribe` | `{sessionId}` | first event is a full reset |
 | `transcript.image` | `{sessionId, imageId}` | `{mime, data (base64)}`: an image a chat block names (`Block.image`, `ToolBlock.images`) |
+| `ports.list` | `{sessionId}` | `[{port, pid, process?, address?}]` the session's processes listen on |
+| `browser.act` | `{sessionId, action, args?}` (from `moa_daemon browser`) | `{text?, data?, mime?}` once the window answered |
+| `browser.request` (event) / `browser.reply` | `{id, sessionId, action, args?}` / `{id, text?, data?, mime?, error?}` | the window acts on its Browser pane for an agent |
 | `prompts.get` / `prompts.answer` / `prompts.dismiss` | `{id}` / `{sessionId, promptId, optionId?, text?}` / `{id}` | |
 | events | | `session.created/updated/removed`, `usage.updated`, `transcript.update`, `prompts.update` |
 

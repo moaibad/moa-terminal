@@ -51,3 +51,35 @@ func (t *processTree) close() {
 		t.job = 0
 	}
 }
+
+// pids asks the job for its members. The list is sized from the job's own
+// count and retried once more processes appear between the two calls.
+func (t *processTree) pids() ([]int, bool) {
+	if t.job == 0 {
+		return nil, false
+	}
+	// JOBOBJECT_BASIC_PROCESS_ID_LIST: two DWORD counts, then ULONG_PTR ids.
+	const ptr = unsafe.Sizeof(uintptr(0))
+	header := int(8 / ptr)
+	n := 64
+	for range 4 {
+		buf := make([]uintptr, header+n)
+		err := windows.QueryInformationJobObject(t.job, windows.JobObjectBasicProcessIdList,
+			uintptr(unsafe.Pointer(&buf[0])), uint32(uintptr(len(buf))*ptr), nil)
+		counts := (*[2]uint32)(unsafe.Pointer(&buf[0]))
+		if err == windows.ERROR_MORE_DATA {
+			n = int(counts[0]) + 16
+			continue
+		}
+		if err != nil {
+			return nil, false
+		}
+		inList := min(int(counts[1]), n)
+		out := make([]int, 0, inList)
+		for _, id := range buf[header : header+inList] {
+			out = append(out, int(id))
+		}
+		return out, true
+	}
+	return nil, false
+}

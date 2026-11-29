@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"moa/core/attachments"
+	"moa/core/browser"
 	"moa/core/commands"
 	"moa/core/config"
 	"moa/core/files"
@@ -12,6 +13,7 @@ import (
 	"moa/core/home"
 	"moa/core/launcher"
 	"moa/core/models"
+	"moa/core/ports"
 	"moa/core/prompts"
 	"moa/core/providers"
 	"moa/core/providers/registry"
@@ -78,6 +80,8 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 			commands.New(sess, log),
 			files.New(sess, log),
 			attachments.New(paths, log),
+			ports.New(sess),
+			browser.New(func(id string) bool { _, ok := sess.Get(id); return ok }, log),
 		},
 	}
 }

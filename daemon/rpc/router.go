@@ -149,6 +149,14 @@ func (r *Router) Broadcast(typ string, data any) {
 	}
 }
 
+// ConnCount is how many control connections are attached right now, so a
+// module can tell at once that nobody is there to answer an event.
+func (r *Router) ConnCount() int {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return len(r.conns)
+}
+
 // Attach registers a connection; Detach removes it and runs its close hooks.
 func (r *Router) Attach(c *Conn) {
 	r.mu.Lock()

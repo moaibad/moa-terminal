@@ -3,6 +3,7 @@
 //	moa_daemon [serve] [--dev] [--debug]   run the daemon
 //	moa_daemon hook                        forward a claude hook payload (stdin)
 //	moa_daemon statusline                  forward claude statusLine JSON, print a line
+//	moa_daemon browser ACTION [ARGS]       drive the tab's Browser pane (see --help)
 package main
 
 import (
@@ -25,7 +26,7 @@ import (
 func main() {
 	args := os.Args[1:]
 	cmd := "serve"
-	if len(args) > 0 && (args[0] == "serve" || args[0] == "hook" || args[0] == "statusline") {
+	if len(args) > 0 && (args[0] == "serve" || args[0] == "hook" || args[0] == "statusline" || args[0] == "browser") {
 		cmd, args = args[0], args[1:]
 	}
 	switch cmd {
@@ -33,6 +34,8 @@ func main() {
 		os.Exit(runIngest("hook", false))
 	case "statusline":
 		os.Exit(runIngest("statusline", true))
+	case "browser":
+		os.Exit(runBrowser(args))
 	default:
 		os.Exit(serve(args))
 	}

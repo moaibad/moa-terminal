@@ -9,6 +9,7 @@ import { initPrompts } from "../modules/prompts/store.svelte";
 import { initTerminals } from "../modules/terminal/terminal";
 import { initDrafts } from "../modules/chatbar/drafts";
 import { initThemes } from "../modules/themes/store.svelte";
+import { initBrowser } from "../modules/browser/store.svelte";
 
 export const modules: Array<() => void> = [
   initThemes,
@@ -20,4 +21,5 @@ export const modules: Array<() => void> = [
   initChat,
   initPrompts,
   initDrafts,
+  initBrowser,
 ];

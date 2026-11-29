@@ -1,0 +1,29 @@
+// The Objective-C side of the macOS Browser pane (view_darwin.m), seen from
+// Go as plain C so the cgo preamble needs no Objective-C. A pane is an
+// opaque, retained MoaPane*; every function runs on the main thread.
+
+#ifndef MOA_WEBPANE_VIEW_DARWIN_H
+#define MOA_WEBPANE_VIEW_DARWIN_H
+
+#include <stdint.h>
+
+// moaPaneCreate makes a hidden WKWebView over moa's own in nsWindow's
+// content view. handle routes its callbacks to the Go view; storeID is a
+// UUID string naming its data store. NULL when the window has no content
+// view.
+void *moaPaneCreate(uintptr_t nsWindow, uintptr_t handle, const char *script, const char *storeID);
+
+// moaPaneSetFrame places the pane at a rectangle in CSS pixels of moa's page.
+void moaPaneSetFrame(void *pane, double x, double y, double width, double height);
+void moaPaneSetHidden(void *pane, int hidden);
+void moaPaneLoad(void *pane, const char *url);
+void moaPaneEval(void *pane, const char *js);
+
+// moaPaneSnapshot answers once, through goPaneSnapshot with the same handle.
+void moaPaneSnapshot(void *pane, uintptr_t handle);
+
+// moaPaneClose takes the pane off the window and releases it; no callback
+// reaches Go for it afterwards (a pending snapshot still answers).
+void moaPaneClose(void *pane);
+
+#endif

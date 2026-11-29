@@ -1,0 +1,201 @@
+<script lang="ts">
+  // The Browser pane next to a session's chat or terminal: a toolbar, and a
+  // spot of the page left empty for the native web view, which the Go app
+  // places over it (api.ts). The view is taken off screen while moa's own
+  // menus or dialogs reach over it, or the pane has nothing to show.
+  import Icon from "../../core/ui/Icon.svelte";
+  import type { Session } from "../../core/types";
+  import { openURL } from "../../core/wails";
+  import * as api from "./api";
+  import { watchOverlays } from "./overlays";
+  import { browser, consoleToChat, openAddress, paneOf, refreshPorts, rememberedPort, rememberPort, screenshotToChat, togglePane, togglePick, WIDTHS, type Width } from "./store.svelte";
+
+  let { session }: { session: Session } = $props();
+
+  // The pane renders only once togglePane made its state, so p is live state.
+  const p = $derived(paneOf(session.id));
+  let slot = $state<HTMLDivElement>();
+  let covered = $state(false);
+  let addr = $state("");
+  let editing = $state(false);
+  let showConsole = $state(false);
+  let busy = $state("");
+
+  const errors = $derived(p.console.filter((c) => c.level === "error").length);
+  const remembered = $derived(rememberedPort(session.projectId));
+  const visible = $derived(api.nativePane && p.open && !!p.url && !covered);
+
+  // The address bar follows the page unless the user is typing in it.
+  $effect(() => {
+    if (!editing) addr = p.url;
+  });
+
+  // The session's dev server ports, while the pane shows.
+  $effect(() => {
+    const s = session;
+    void refreshPorts(s);
+    const t = setInterval(() => void refreshPorts(s), 2000);
+    return () => clearInterval(t);
+  });
+
+  $effect(() => {
+    if (!slot) return;
+    const el = slot;
+    return watchOverlays(() => el.getBoundingClientRect(), (c) => (covered = c));
+  });
+
+  // Where the native view goes: the slot, narrowed to a device width when
+  // one is picked (centered).
+  function place() {
+    if (!slot) return null;
+    const r = slot.getBoundingClientRect();
+    const w = WIDTHS[p.width] ? Math.min(WIDTHS[p.width], r.width) : r.width;
+    return { x: r.left + (r.width - w) / 2, y: r.top, width: w, height: r.height };
+  }
+
+  $effect(() => {
+    const id = session.id;
+    if (!visible || !slot) {
+      void api.hide(id);
+      return;
+    }
+    void p.width;
+    const url = p.url;
+    const update = () => {
+      const r = place();
+      if (r && r.width > 0 && r.height > 0) api.show(id, r, url).catch((e) => (p.error = e instanceof Error ? e.message : String(e)));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(slot);
+    addEventListener("resize", update);
+    return () => {
+      ro.disconnect();
+      removeEventListener("resize", update);
+      void api.hide(id);
+    };
+  });
+
+  async function submit(e: Event) {
+    e.preventDefault();
+    editing = false;
+    (document.activeElement as HTMLElement | null)?.blur();
+    try {
+      await openAddress(session, addr);
+    } catch (err) {
+      p.error = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  async function choosePort(port: number) {
+    if (!port) return;
+    await openAddress(session, `http://localhost:${port}`).catch((e) => (p.error = String(e)));
+  }
+
+  async function shot() {
+    busy = "shot";
+    try {
+      await screenshotToChat(session.id);
+    } catch (e) {
+      p.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      busy = "";
+    }
+  }
+</script>
+
+<div class="pane" style="width:{browser.panelWidth}px">
+  <div class="bar">
+    <button class="ghost ic" title="Back" onclick={() => api.go(session.id, "back")} disabled={!p.url}><Icon name="arrow-left" size={14} /></button>
+    <button class="ghost ic" title="Forward" onclick={() => api.go(session.id, "forward")} disabled={!p.url}><Icon name="arrow-right" size={14} /></button>
+    <button class="ghost ic" title="Reload" onclick={() => api.go(session.id, "reload")} disabled={!p.url}><Icon name="refresh" size={14} /></button>
+    <form class="addr" onsubmit={submit}>
+      <input bind:value={addr} onfocus={() => (editing = true)} onblur={() => (editing = false)} placeholder="/path, localhost:3000 or an address" aria-label="Address" spellcheck="false" />
+    </form>
+    <button class="ghost ic" title="Close the Browser" onclick={() => togglePane(session)}><Icon name="x" size={14} /></button>
+  </div>
+  <div class="bar second">
+    {#if p.ports.length}
+      <select title="Dev server port" value={p.port} onchange={(e) => void choosePort(Number(e.currentTarget.value))}>
+        {#if !p.ports.some((x) => x.port === p.port)}<option value={0}>Port…</option>{/if}
+        {#each p.ports as x (x.port)}<option value={x.port}>:{x.port}{x.process ? ` ${x.process}` : ""}</option>{/each}
+      </select>
+      {#if p.port}
+        <label class="keep" title="Load this port first in this project's sessions">
+          <input type="checkbox" checked={remembered === p.port} onchange={(e) => rememberPort(session.projectId, e.currentTarget.checked ? p.port : 0)} /> Always
+        </label>
+      {/if}
+    {:else}
+      <span class="faint small">No dev server</span>
+    {/if}
+    <span class="grow"></span>
+    <select title="Page width" bind:value={p.width}>
+      <option value="fit">Fit</option><option value="laptop">Laptop</option><option value="tablet">Tablet</option><option value="phone">Phone</option>
+    </select>
+    <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="crosshair" size={14} /></button>
+    <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={14} spin={busy === "shot"} /></button>
+    <span class="con">
+      <button class="ghost ic" class:bad={errors > 0} title="Console errors" onclick={() => (showConsole = !showConsole)} disabled={!p.console.length}>
+        <Icon name="alert" size={14} />{#if errors}<span class="n">{errors}</span>{/if}
+      </button>
+      {#if showConsole}
+        <div class="console moa-pop" role="dialog" aria-label="Console">
+          <div class="list">
+            {#each p.console.slice().reverse() as c (c.at + c.text)}
+              <div class="line" class:err={c.level === "error"}>{c.text}</div>
+            {/each}
+          </div>
+          <div class="acts">
+            <button onclick={() => (p.console = [])}>Clear</button>
+            <button onclick={() => { consoleToChat(session.id); showConsole = false; }} disabled={!errors}>Errors to the chat bar</button>
+          </div>
+        </div>
+      {/if}
+    </span>
+    <button class="ghost ic" title="Developer tools" onclick={() => api.devTools(session.id)} disabled={!p.url}><Icon name="code" size={14} /></button>
+    <button class="ghost ic" title="Open in your browser" onclick={() => p.url && openURL(p.url)} disabled={!p.url}><Icon name="external" size={14} /></button>
+  </div>
+  {#if p.error}<div class="err">{p.error}</div>{/if}
+  <div class="slot" bind:this={slot}>
+    {#if !api.nativePane}
+      <div class="note faint">The Browser shows pages in moa's own window, not in a web browser tab.</div>
+    {:else if !p.url}
+      <div class="note faint">
+        Nothing to show yet. Start a dev server in this session (<code>npm run dev</code>) and it opens here, or type an address above.
+      </div>
+    {:else if covered}
+      <div class="note faint">The page is behind moa's menu.</div>
+    {/if}
+  </div>
+</div>
+
+<style>
+  .pane { flex: none; display: flex; flex-direction: column; min-width: 280px; max-width: 75%; border-left: 1px solid var(--border); background: var(--work-bg); }
+  .bar { display: flex; align-items: center; gap: 2px; padding: 5px 6px; }
+  .bar.second { padding-top: 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .ic { display: flex; align-items: center; gap: 2px; padding: 4px; border: 0; color: var(--text-2); }
+  .ic:hover:not(:disabled) { color: var(--text); }
+  .ic.on { color: var(--accent); background: var(--bg-3); }
+  .ic.bad { color: var(--danger); }
+  .n { font-size: 10px; font-weight: 700; }
+  .addr { flex: 1; min-width: 0; display: flex; }
+  .addr input { flex: 1; min-width: 0; padding: 4px 8px; font-size: 12px; border-radius: 999px; }
+  select { font-size: 12px; padding: 2px 4px; max-width: 160px; }
+  .keep { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--text-2); margin-left: 4px; }
+  .grow { flex: 1; }
+  .small { font-size: 12px; padding: 0 4px; }
+  .err { font-size: 12px; color: var(--danger); padding: 4px 10px; border-bottom: 1px solid var(--border); }
+  .slot { flex: 1; min-height: 0; position: relative; }
+  .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 13px; line-height: 1.5; }
+  .con { position: relative; display: flex; }
+  .console {
+    position: absolute; right: 0; top: calc(100% + 4px); z-index: 40; width: 380px; max-width: 80vw;
+    background: var(--pop-bg); backdrop-filter: var(--pop-blur); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: var(--pop-shadow);
+    display: flex; flex-direction: column;
+  }
+  .list { max-height: 280px; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+  .line { font-family: var(--mono, monospace); font-size: 11px; white-space: pre-wrap; word-break: break-word; color: var(--warning); padding: 3px 5px; border-radius: 4px; background: var(--bg-2); }
+  .line.err { color: var(--danger); }
+  .acts { display: flex; justify-content: flex-end; gap: 6px; padding: 6px; border-top: 1px solid var(--border); }
+  .acts button { font-size: 12px; }
+</style>

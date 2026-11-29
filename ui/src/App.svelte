@@ -17,6 +17,9 @@
   import { activeSession, chatSupported, cycleTab, effectiveView as viewShown, setView, tabs, toggleView } from "./modules/tabs/store.svelte";
   import TerminalView from "./modules/terminal/TerminalView.svelte";
   import TitleBar from "./modules/window/TitleBar.svelte";
+  import BrowserPane from "./modules/browser/BrowserPane.svelte";
+  import Resizer from "./modules/browser/Resizer.svelte";
+  import { paneOf, togglePane } from "./modules/browser/store.svelte";
   import { terminals } from "./modules/terminal/terminal";
 
   for (const init of modules) init();
@@ -56,6 +59,9 @@
     } else if (appMod(e) && e.shiftKey && k === "b") {
       e.preventDefault();
       toggleSidebar();
+    } else if (appMod(e) && e.shiftKey && k === "p" && session) {
+      e.preventDefault();
+      togglePane(session);
     } else if (appMod(e) && e.shiftKey && k === "m" && session && chatOk) {
       e.preventDefault();
       toggleView(session.id);
@@ -79,6 +85,7 @@
         {#if session.state === "exited"}<ExitedNotice {session} />{/if}
         <!-- Chat: conversation + the chat bar. Terminal: the terminal alone,
              typed into directly. -->
+        <div class="split">
         <div class="stage" bind:this={stage}>
           <ChatView sessionId={session.id} visible={effectiveView === "chat"} />
           <TerminalView sessionId={session.id} visible={effectiveView === "terminal"} />
@@ -92,6 +99,11 @@
                  sent in) another tab. Drafts are kept per tab instead. -->
             {#key session.id}<ChatBar {session} />{/key}
           {/if}
+        </div>
+        {#if paneOf(session.id).open}
+          <Resizer />
+          {#key session.id}<BrowserPane {session} />{/key}
+        {/if}
         </div>
       {:else}
         <div class="empty">
@@ -113,7 +125,8 @@
   .main { flex: 1; display: flex; min-height: 0; padding: 0 var(--shell-pad) var(--shell-pad); gap: var(--shell-gap); }
   /* overflow: the terminal and tab bar must not paint past rounded corners */
   .work { flex: 1; display: flex; flex-direction: column; min-width: 0; background: var(--work-bg); border-width: var(--work-border-width); overflow: hidden; }
-  .stage { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .split { flex: 1; display: flex; min-height: 0; }
+  .stage { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .dock { flex: none; width: 100%; max-width: 888px; margin: 0 auto; padding: 0 14px; max-height: 50vh; overflow: auto; }
   .dock:empty { display: none; }
   .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--text-2); }
