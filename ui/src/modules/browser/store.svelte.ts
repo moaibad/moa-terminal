@@ -3,7 +3,7 @@
 // itself is the Go app's (api.ts); this keeps the UI's side of it.
 import { rpc } from "../../core/rpc";
 import type { Session } from "../../core/types";
-import { addElement, addFiles } from "../attachments/store.svelte";
+import { addElement, addFiles, type PickedElement } from "../attachments/store.svelte";
 import { handBack } from "../chatbar/handback.svelte";
 import { onSessionRemoved, tabs } from "../tabs/store.svelte";
 import * as api from "./api";
@@ -26,7 +26,7 @@ export interface Pane {
   agentMark: boolean; // an agent used the page while it wasn't shown
   error: string; // the last action that failed (a screenshot, a pick)
   loadError: { url: string; code: string } | null; // the page didn't load: moa's own screen shows instead
-  full: boolean; // fills the whole work area (tabs, chat and terminal stay laid out beneath)
+  full: boolean; // covers the chat and terminal below the tab bar (they stay laid out beneath)
 }
 
 export const browser = $state({
@@ -162,34 +162,41 @@ function stamp() {
 // then says what to change.
 function handPick(sessionId: string, d: Record<string, unknown>) {
   const html = String(d.html ?? "");
-  const tag = /^<([a-z][\w-]*)/i.exec(html)?.[1]?.toLowerCase() ?? "element";
-  let host = "";
-  try {
-    host = new URL(String(d.url)).host;
-  } catch {
-    /* no host to show */
-  }
-  const styles = d.styles && typeof d.styles === "object" ? Object.entries(d.styles as Record<string, string>).filter(([, v]) => v && v !== "none" && v !== "normal" && v !== "auto") : [];
+  const tag = typeof d.tag === "string" && d.tag ? d.tag : (/^<([a-z][\w-]*)/i.exec(html)?.[1]?.toLowerCase() ?? "element");
+  const attributes: Record<string, string> =
+    d.attributes && typeof d.attributes === "object" ? Object.fromEntries(Object.entries(d.attributes as Record<string, unknown>).map(([k, v]) => [k, String(v)])) : {};
+  const styles: [string, string][] =
+    d.styles && typeof d.styles === "object" ? Object.entries(d.styles as Record<string, string>).filter(([, v]) => v && v !== "none" && v !== "normal" && v !== "auto") : [];
+  const text = String(d.text ?? "");
+  const siblings = String(d.siblings ?? "");
+  // The chip reads like the element's opening tag, as Claude Code shows it.
+  const named = attributes.class ? ` class="${attributes.class}"` : attributes.id ? ` id="${attributes.id}"` : "";
+  const element: PickedElement = { label: `<${tag}${named}>`, url: String(d.url ?? ""), selector: String(d.selector ?? ""), text, attributes, styles, html, siblings };
   const details = [
     "# Element picked in moa's Browser",
     "",
-    `Page: ${d.url}`,
-    `Selector: \`${d.selector}\``,
+    `Page: ${element.url}`,
+    `Selector: \`${element.selector}\``,
+    ...(text ? ["", "## Text", text] : []),
+    ...(Object.keys(attributes).length ? ["", "## Attributes", ...Object.entries(attributes).map(([k, v]) => `- ${k}: ${v}`)] : []),
     "",
     "## HTML",
     "```html",
     html,
     "```",
+    ...(siblings ? ["", "## Siblings", "```html", siblings, "```"] : []),
     ...(styles.length ? ["", "## Computed styles", ...styles.map(([k, v]) => `- ${k}: ${v}`)] : []),
     "",
   ].join("\n");
   const picture = typeof d.png === "string" && d.png ? pngFile(d.png, `element-${stamp()}.png`) : undefined;
-  addElement(sessionId, host ? `<${tag}> · ${host}` : `<${tag}>`, details, picture);
+  addElement(sessionId, element, details, picture);
 }
 
-/** A screenshot of the page into the session's chat bar. */
+/** A screenshot of the page into the session's chat bar. Fullscreen ends,
+ *  so the chat bar it lands in shows. */
 export async function screenshotToChat(sessionId: string) {
   const b64 = await api.screenshot(sessionId);
+  paneFor(sessionId).full = false;
   addFiles(sessionId, [pngFile(b64, `browser-${stamp()}.png`)], false);
 }
 
@@ -204,6 +211,8 @@ export function consoleToChat(sessionId: string) {
 export async function togglePick(sessionId: string) {
   const p = paneFor(sessionId);
   const on = !p.picking;
+  // The picked element lands in the chat bar, which fullscreen covers.
+  if (on) p.full = false;
   try {
     await api.run(sessionId, on ? "pickStart" : "pickStop");
     p.picking = on;

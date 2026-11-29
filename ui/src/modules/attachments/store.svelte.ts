@@ -7,6 +7,18 @@ import type { AttachmentReply } from "../../core/types";
 import { onSessionRemoved } from "../tabs/store.svelte";
 import { MAX_UPLOAD_BYTES, attachmentName, base64, formatSize } from "./attach";
 
+/** An element picked in the Browser, for the chip's detail popup. */
+export interface PickedElement {
+  label: string; // its opening tag, as `<div class="x">`
+  url: string;
+  selector: string;
+  text: string;
+  attributes: Record<string, string>;
+  styles: [string, string][];
+  html: string;
+  siblings: string;
+}
+
 export interface Attachment {
   id: number;
   name: string;
@@ -18,6 +30,7 @@ export interface Attachment {
   // details (selector, HTML, styles) and its picture.
   kind?: "element";
   paths?: string[];
+  element?: PickedElement;
 }
 
 const lists: Record<string, Attachment[]> = $state({});
@@ -92,10 +105,10 @@ export function donePaths(sessionId: string): string[] {
 /** An element picked in the Browser, as Claude Code shows one: a chip in
  *  the chat bar, its details and picture sent as files the agent reads, not
  *  pasted into the message. */
-export function addElement(sessionId: string, label: string, details: string, picture?: File) {
+export function addElement(sessionId: string, element: PickedElement, details: string, picture?: File) {
   hook();
   const list = listFor(sessionId);
-  list.push({ id: ++nextId, name: label, state: "uploading", kind: "element", thumb: picture ? URL.createObjectURL(picture) : undefined });
+  list.push({ id: ++nextId, name: element.label, state: "uploading", kind: "element", element, thumb: picture ? URL.createObjectURL(picture) : undefined });
   const a = list[list.length - 1];
   void (async () => {
     try {

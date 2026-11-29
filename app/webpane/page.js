@@ -150,6 +150,21 @@
     }
     return parts.join(" > ");
   };
+  // An element's opening tag alone, as "<div class=\"x\" />".
+  const shallow = (e) => {
+    const attrs = [...e.attributes].filter((a) => a.name !== "style").slice(0, 4).map((a) => ` ${a.name}="${clip(a.value, 60)}"`).join("");
+    return `<${e.tagName.toLowerCase()}${attrs} />`;
+  };
+  // The picked element among its neighbours (two each side), marked, so the
+  // agent can tell where it sits.
+  const siblingsOf = (el) => {
+    const all = el.parentElement ? [...el.parentElement.children] : [el];
+    const i = all.indexOf(el);
+    return all
+      .slice(Math.max(0, i - 2), i + 3)
+      .map((e) => (e === el ? `<!-- SELECTED -->${clip(e.outerHTML, 600)}` : shallow(e)))
+      .join("\n");
+  };
   const STYLES = ["display", "position", "width", "height", "margin", "padding", "color", "background-color", "font-family", "font-size", "font-weight", "line-height", "border", "border-radius", "gap", "flex-direction", "justify-content", "align-items"];
   function pickStart() {
     if (picking) return "picking";
@@ -168,8 +183,14 @@
       const cs = getComputedStyle(el);
       const styles = {};
       for (const k of STYLES) styles[k] = cs.getPropertyValue(k);
+      const attributes = {};
+      for (const a of el.attributes) if (a.name !== "style") attributes[a.name] = clip(a.value, 300);
       pickStop();
-      send({ t: "pick", url: location.href, selector: cssPath(el), html: clip(el.outerHTML, 4000), styles, rect: { x: r.left, y: r.top, width: r.width, height: r.height }, dpr: devicePixelRatio });
+      send({
+        t: "pick", url: location.href, selector: cssPath(el), tag: el.tagName.toLowerCase(), attributes,
+        text: clip((el.innerText || el.textContent || "").trim(), 600), html: clip(el.outerHTML, 4000), siblings: siblingsOf(el),
+        styles, rect: { x: r.left, y: r.top, width: r.width, height: r.height }, dpr: devicePixelRatio,
+      });
     };
     const key = (e) => {
       if (e.key === "Escape") {

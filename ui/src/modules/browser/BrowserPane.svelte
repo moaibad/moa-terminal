@@ -116,9 +116,9 @@
   }
 </script>
 
-<!-- Fullscreen covers the work area instead of replacing what's in it: the
-     tabs and the session's terminal keep their size beneath, so the agent's
-     terminal is never resized by it. -->
+<!-- Fullscreen covers the chat and terminal below the tab bar instead of
+     replacing them: they keep their size beneath, so the agent's terminal is
+     never resized by it. -->
 <div class="pane" class:full={p.full} style={p.full ? "" : `width:${browser.panelWidth}px`}>
   <div class="bar">
     <button class="ghost ic" title="Back" onclick={() => api.go(session.id, "back")} disabled={!p.url}><Icon name="arrow-left" size={17} /></button>
@@ -148,7 +148,7 @@
     <select title="Page width" bind:value={p.width}>
       <option value="fit">Fit</option><option value="laptop">Laptop</option><option value="tablet">Tablet</option><option value="phone">Phone</option>
     </select>
-    <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="crosshair" size={17} /></button>
+    <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="pointer" size={17} /></button>
     <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={17} spin={busy === "shot"} /></button>
     <span class="con">
       <button class="ghost ic" class:bad={errors > 0} title="Console errors" onclick={() => (showConsole = !showConsole)} disabled={!p.console.length}>
