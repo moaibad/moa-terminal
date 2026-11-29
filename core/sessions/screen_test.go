@@ -33,6 +33,21 @@ func TestScreenReadsRowBackgrounds(t *testing.T) {
 	}
 }
 
+// A wide glyph takes two columns; the lines keep one rune per column so
+// what follows it stays at its column.
+func TestScreenBgLinesKeepColumns(t *testing.T) {
+	s := newScreen(40, 4)
+	defer s.close()
+	s.write([]byte("界x\r\n  x"))
+	lines, _, ok := s.linesWithBg(4, 0)
+	if !ok || len(lines) != 2 {
+		t.Fatalf("lines %q", lines)
+	}
+	if a, b := strings.IndexRune(lines[0], 'x'), strings.IndexRune(lines[1], 'x'); len([]rune(lines[0][:a])) != len([]rune(lines[1][:b])) {
+		t.Fatalf("x at %d and %d runes: %q", len([]rune(lines[0][:a])), len([]rune(lines[1][:b])), lines)
+	}
+}
+
 // A query the agent sends (cursor position) gets an answer from the
 // emulator; nobody reads it, so Write must not block on it.
 func TestScreenDoesNotBlockOnQueries(t *testing.T) {

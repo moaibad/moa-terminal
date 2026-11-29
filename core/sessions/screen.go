@@ -5,6 +5,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/vt"
 )
@@ -83,14 +84,22 @@ func (s *screen) lines(n int) ([]string, bool) {
 
 // linesWithBg is lines(n) plus each line's background colour at column col
 // ("#rrggbb", "" for the terminal's default): a TUI's highlighted list row
-// is drawn with a background only, no text marks it.
+// is drawn with a background only, no text marks it. Its lines hold one
+// rune per terminal column, so a rune index is a column: a wide glyph's
+// second cell reads as a space (in String() it is missing, which shifted
+// everything after it by one), and a grapheme of several runes keeps only
+// its first.
 func (s *screen) linesWithBg(n, col int) ([]string, []string, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.dead {
 		return nil, nil, false
 	}
-	all := strings.Split(s.emu.String(), "\n")
+	w, h := s.emu.Width(), s.emu.Height()
+	all := make([]string, h)
+	for y := range h {
+		all[y] = cellLine(s.emu, y, w)
+	}
 	var out, bgs []string
 	for y := len(all) - 1; y >= 0 && len(out) < n; y-- {
 		if l := strings.TrimRight(all[y], " \t\r"); strings.TrimSpace(l) != "" {
@@ -103,6 +112,20 @@ func (s *screen) linesWithBg(n, col int) ([]string, []string, bool) {
 		bgs[i], bgs[j] = bgs[j], bgs[i]
 	}
 	return out, bgs, true
+}
+
+func cellLine(e *vt.Emulator, y, w int) string {
+	var b strings.Builder
+	for x := range w {
+		c := e.CellAt(x, y)
+		if c == nil || c.Content == "" {
+			b.WriteByte(' ')
+			continue
+		}
+		r, _ := utf8.DecodeRuneInString(c.Content)
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 func cellBg(e *vt.Emulator, x, y int) string {

@@ -27,6 +27,7 @@ var (
 		`                                  thirty/claude-opus-5`,
 		`                       ┃  Buil  ● thirty/deepseek-v4.1-flash`,
 		`                       ╹▀▀▀▀▀▀    thirty/glm-5.1                                          ▀▀▀▀▀▀▀▀`,
+		`                                  Connect provider ctrl+a  Favorite ctrl+f`,
 	}
 	screenSearched = []string{
 		`                                  Select model                                     esc`,
@@ -40,6 +41,39 @@ var (
 		`                       ┃  Build · thirty/glm-5.3-flash-mod 9router`,
 	}
 )
+
+// Over a conversation the dialog's blank rows aren't blank screen lines: the
+// scrollbar and the text behind show beside them (154 columns, seen in a
+// real tab, 2026-11-29). "▣" is wide: ScreenBg gives its second column as a
+// space.
+var screenOverConversation = []string{
+	`     ▣   Build · thirty/thirty/qwen3.8-flash · 5    Select model                                     esc      █`,
+	`                                                                                                              █`,
+	`                                                    thirty/deepseek-v4.1-flash-1017                           █`,
+	`                                                                                                              █`,
+	`                                                    thirty/deepseek-v4.1-flash-1017              9router      █`,
+	`                                                    thirty/thirty/deepseek-v4.1-flash-1017       9router      █`,
+	`                                                                                                              █`,
+	`                                                    Connect provider ctrl+a  Favorite ctrl+f                  █`,
+	`     the conversation goes on below the dialog                                                               █`,
+}
+
+func TestFindDialogOverAConversation(t *testing.T) {
+	bgs := []string{dialogBg, dialogBg, dialogBg, dialogBg, hlBg, dialogBg, dialogBg, dialogBg, ""}
+	d, ok := parseDialog(screenOverConversation, bgs)
+	if !ok || d.search != "thirty/deepseek-v4.1-flash-1017" || len(d.rows) != 2 {
+		t.Fatalf("dialog %+v %v", d, ok)
+	}
+	if d.find("thirty/deepseek-v4.1-flash-1017", "9router") != 0 || d.highlighted() != 0 {
+		t.Fatalf("find %d highlighted %d", d.find("thirty/deepseek-v4.1-flash-1017", "9router"), d.highlighted())
+	}
+	// Cut off before its footer: the rows can't be told from the screen
+	// behind, so none are taken.
+	d, _ = parseDialog(screenOverConversation[:6], bgs[:6])
+	if len(d.rows) != 0 {
+		t.Fatalf("rows without a footer: %+v", d.rows)
+	}
+}
 
 func TestFindDialog(t *testing.T) {
 	if _, ok := findDialog(screenMain); ok {
@@ -84,6 +118,18 @@ func TestFooterShows(t *testing.T) {
 	}
 	if footerShows(screenSwitched, "thirty/glm-5.3-flash", "9router") {
 		t.Fatal("a longer name read as a shorter one")
+	}
+	// Over a conversation: a reply's header names a model without its
+	// provider, and the footer has the folder at its right.
+	conv := []string{
+		`     ▣  Build · thirty/deepseek-v4.1-flash-1017 · 5.2s                                                       █`,
+		`   ┃  Build · thirty/thirty/qwen3.8-flash 9router                                          /D:\Code\moa:main`,
+	}
+	if footerShows(conv, "thirty/deepseek-v4.1-flash-1017", "9router") {
+		t.Fatal("a reply's header read as the footer")
+	}
+	if !footerShows(conv, "thirty/thirty/qwen3.8-flash", "9router") {
+		t.Fatal("footer with the folder at its right not read")
 	}
 }
 

@@ -4,9 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"moa/core/providers"
 )
@@ -165,7 +167,7 @@ func waitScreen(ctx context.Context, t providers.Terminal, ok func([]string) boo
 // readDialog reads the dialog with its rows' backgrounds, measured at the
 // dialog's own left column.
 func readDialog(t providers.Terminal) (dialogView, bool) {
-	lines, ok := t.Screen(switchLines)
+	lines, _, ok := t.ScreenBg(switchLines, 0)
 	if !ok {
 		return dialogView{}, false
 	}
@@ -285,38 +287,48 @@ func findDialog(lines []string) (dialogView, bool) {
 
 func parseDialog(lines, bgs []string) (dialogView, bool) {
 	for i, l := range lines {
-		r := []rune(l)
-		at := runeIndex(r, dialogTitle)
+		// Columns come from ScreenBg's lines, one rune per terminal column:
+		// a wide glyph behind the dialog ("▣") takes two.
+		at := runeAt(l, strings.Index(l, dialogTitle))
 		if at < 0 {
 			continue
 		}
-		end := len(r)
-		if e := runeLastIndex(r, "esc"); e > at {
+		end := math.MaxInt
+		if e := runeAt(l, strings.LastIndex(l, "esc")); e > at {
 			end = e + len("esc")
 		}
-		cut := func(j int) string {
-			rr := []rune(lines[j])
-			if at >= len(rr) {
-				return ""
-			}
-			return strings.TrimSpace(string(rr[at:min(end, len(rr))]))
-		}
+		cut := func(j int) string { return strings.TrimSpace(cutCells(lines[j], at, end)) }
 		bg := func(j int) string {
 			if j < len(bgs) {
 				return bgs[j]
 			}
 			return ""
 		}
+		// The dialog's blank rows are blank only within its columns: over a
+		// conversation, the scrollbar and the text behind it keep the
+		// screen line itself non-blank. So rows blank in the dialog are
+		// skipped rather than taken as its end, and the matches count only
+		// once its footer hint closes them.
 		d := dialogView{col: at, bg: bg(i)}
-		if i+1 < len(lines) {
-			d.search = cut(i + 1)
+		j := i + 1
+		for ; j < len(lines) && d.search == ""; j++ {
+			d.search = cut(j)
 		}
-		for j := i + 2; j < len(lines); j++ {
+		var rows []dialogRow
+		closed := false
+		for ; j < len(lines); j++ {
 			text := cut(j)
-			if text == "" || strings.HasPrefix(text, dialogFooter) {
+			if text == "" {
+				continue
+			}
+			if strings.HasPrefix(text, dialogFooter) {
+				closed = true
 				break
 			}
-			d.rows = append(d.rows, dialogRow{text: text, bg: bg(j)})
+			rows = append(rows, dialogRow{text: text, bg: bg(j)})
+		}
+		if closed {
+			d.rows = rows
 		}
 		return d, true
 	}
@@ -345,8 +357,19 @@ func footerShows(lines []string, name, provider string) bool {
 		if !ok {
 			continue
 		}
+		// The footer is "<model> <provider>", then a gap before what sits at
+		// its right ("/D:\Code\moa:main"). A reply's header in the
+		// conversation ("▣ Build · <model> · 5s") names a model too, but
+		// never its provider.
 		after = strings.TrimSpace(after)
-		if after == name || strings.HasPrefix(after, name+" ") || sameName(strings.TrimSuffix(after, " "+provider), name) {
+		if i := strings.Index(after, "  "); i >= 0 {
+			after = after[:i]
+		}
+		shown, ok := strings.CutSuffix(after, " "+provider)
+		if provider == "" {
+			shown, ok = after, true
+		}
+		if ok && sameName(shown, name) {
 			return true
 		}
 	}
@@ -361,18 +384,20 @@ func sameName(shown, name string) bool {
 	return ok && len(cut) >= 8 && strings.HasPrefix(name, cut)
 }
 
-func runeIndex(r []rune, sub string) int {
-	i := strings.Index(string(r), sub)
-	if i < 0 {
+// runeAt turns a byte offset in a ScreenBg line (-1: not found) into its
+// column: those lines hold one rune per column.
+func runeAt(line string, byteAt int) int {
+	if byteAt < 0 {
 		return -1
 	}
-	return len([]rune(string(r)[:i]))
+	return utf8.RuneCountInString(line[:byteAt])
 }
 
-func runeLastIndex(r []rune, sub string) int {
-	i := strings.LastIndex(string(r), sub)
-	if i < 0 {
-		return -1
+// cutCells is the part of a ScreenBg line drawn in columns [from, to).
+func cutCells(line string, from, to int) string {
+	r := []rune(line)
+	if from >= len(r) {
+		return ""
 	}
-	return len([]rune(string(r)[:i]))
+	return string(r[from:min(to, len(r))])
 }

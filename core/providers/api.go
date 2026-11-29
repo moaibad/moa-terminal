@@ -224,7 +224,8 @@ type ModelSticky interface {
 // Terminal is a running session's terminal as a provider may drive it: its
 // ref, its screen as drawn now (the last n non-blank lines; ScreenBg adds
 // each line's background colour at column col, "#rrggbb" or "" for the
-// default, since a highlighted list row has no text mark), and its input.
+// default, since a highlighted list row has no text mark, and its lines hold
+// one rune per terminal column), and its input.
 type Terminal interface {
 	Ref() SessionRef
 	Screen(n int) ([]string, bool)
