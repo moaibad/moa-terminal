@@ -4,6 +4,7 @@ import (
 	"log/slog"
 	"time"
 
+	"moa/core/agentkit"
 	"moa/core/attachments"
 	"moa/core/browser"
 	"moa/core/commands"
@@ -48,7 +49,12 @@ func wire(paths home.Paths, daemonExe string, dev bool, log *slog.Logger) wiring
 	}
 	reg := registry.New(deps)
 	cfg = config.NewService(paths, func() func(string) string { return launcher.UserEnv().Get }, reg.Capabilities).WithPermissions(reg.Permissions)
-	sess := sessions.NewManager(cfg, reg, launcher.UserEnv, log)
+	// moa's agent kit: the commands moa itself gives an agent, rendered
+	// once into the instructions every session is launched with. Adding a
+	// tool is one more entry here; removing one takes its line.
+	kit := agentkit.New(browser.Tool())
+	sess := sessions.NewManager(cfg, reg, launcher.UserEnv, log).
+		WithInstructions(kit.Instructions(daemonExe))
 	prm := prompts.New(sess, log)
 
 	return wiring{

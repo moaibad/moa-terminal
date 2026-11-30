@@ -1,12 +1,12 @@
 # AGENTS.md — development rules for moa
 
-`moa` is a lightweight personal desktop app that runs several CLI agent sessions (claude, agy, opencode) in tabs. Each tab shows either a **Chat** view or a **Terminal** view, with one shared chat bar. Sessions are owned by a Go daemon (`moa_daemon`); the window is Wails (`moa`).
+`moa` is a lightweight personal desktop app that runs several CLI agent sessions (claude, agy, opencode) in tabs, plus plain shell tabs. Each tab shows a **Chat** view or a **Terminal** view, with one shared chat bar, and can open a **Browser** pane beside it. Sessions are owned by a Go daemon (`moa_daemon`); the window is Wails (`moa`).
 The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being built yet go in [IDEAS.md](IDEAS.md) — write them down, don't build them.
 
 **Language:** everything in the repo is English — UI text, error messages, comments, docs.
 
 ## Stack (locked)
-- Go (see `go.mod`), **Wails v3.1.x**. Targets: **Windows 11 x64** (WebView2) and **macOS 11+** (WKWebView). Linux is not a target, but don't break its build.
+- Go 1.26 (see `go.mod`), **Wails v3.1.x**. Targets: **Windows 11 x64** (WebView2) and **macOS 11+** (WKWebView). Linux is not a target, but don't break its build.
 - The CLI is `wails3` on Windows; Homebrew installs the same v3 binary as `wails`, so on macOS every command below is `wails task …`.
 - UI: **Svelte 5 (runes) + TypeScript + Vite**, no SvelteKit. Terminal: xterm.js (`@xterm/*`). Chat: `marked` + `dompurify` + `highlight.js`. Icons: `@lucide/svelte` (one import per icon, mapped by name in `ui/src/core/ui/Icon.svelte`; provider logos are moa's own).
 - PTY: `github.com/aymanbagabas/go-pty` (ConPTY on Windows, a Unix PTY on macOS). WebSocket: `github.com/coder/websocket`.
@@ -18,7 +18,7 @@ The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being bui
 |---|---|
 | `wails3 task dev` | dev mode (UI hot reload). Data in `~/.moa/dev`, separate daemon from stable |
 | `wails3 task build` | Windows: `build/bin/moa.exe` + `moa_daemon.exe`. macOS: the same two binaries plus `build/bin/moa.app` around them |
-| `wails3 task test` | `go vet` + `go test ./...` + `svelte-check` — **run after every change** |
+| `wails3 task test` | `go vet` + `go test ./...` + `svelte-check` + the UI unit tests in `ui/tests/` — **run after every change** |
 | `wails3 task test:windows` | cross type-checks the Windows-only code and its tests from a Mac — **run it too when you touch anything platform-specific** |
 | `wails3 task install` | Windows: `~/.moa/bin` + Start Menu shortcut. macOS: `~/Applications/moa.app` + `~/.moa/bin/moa_daemon` |
 
@@ -26,30 +26,34 @@ The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being bui
 
 ## Layout
 ```
-cmd/moa            Wails app (thin)            cmd/moa_daemon   daemon + hook/statusline subcommands
+cmd/moa            Wails app (thin)            cmd/moa_daemon   daemon + hook/statusline/browser subcommands
 core/<domain>      logic, one folder per domain (config, launcher, providers, sessions, history,
-                   usage, models, commands, files, attachments, transcript, prompts, discord, acp, pty, home, logging)
+                   usage, models, commands, files, attachments, transcript, prompts, ports,
+                   browser, discord, agentkit, acp, pty, home, logging)
 daemon/ (+rpc/)    transport: HTTP/WS, token, lifecycle, module router
-client/            daemon client      app/   Wails service      proto/   daemon ↔ UI contract
+client/            daemon client      app/   Wails service + webpane      proto/   daemon ↔ UI contract
 ui/src/core        rpc, stream, base components      ui/src/modules/<domain>   UI per domain
+ui/tests           UI unit tests (node test runner)   scripts/   install + macOS bundling
 ```
 
 ## Modularity rules
-1. **One domain = one folder** in `core/`, plus `proto/<domain>.go` and `ui/src/modules/<domain>/` when it has UI.
-2. Go modules implement `rpc.Module` (`Name()`, `Register(*rpc.Router)`). Message names are prefixed with the domain (`session.create`, `history.list`).
-3. Dependencies point one way: `transcript/prompts/history/usage/models/commands/files/attachments/discord/sessions → providers → acp/pty/launcher/config → home/logging`. `daemon/` and `proto/` **must not** import `core/`.
+1. **One domain = one folder** in `core/`, plus `proto/<domain>.go` and `ui/src/modules/<domain>/` when it has UI. A UI-only concern (chatbar, layout, window, themes…) is a `ui/src/modules/` folder with no `core/` twin.
+2. A domain the UI talks to implements `rpc.Module` (`Name()`, `Register(*rpc.Router)`), and its message names are prefixed with the domain (`session.create`, `history.list`). A domain nothing calls over the wire (`agentkit`, `launcher`, `home`, `logging`) is a plain package, used from the inside and absent from the module list.
+3. Dependencies point one way: `transcript/prompts/history/usage/models/commands/files/attachments/ports/browser/discord/sessions → providers → acp/pty/launcher/config → agentkit/home/logging`. `daemon/` and `proto/` **must not** import `core/`.
 4. **Add a feature** = new folder + 1 line in `cmd/moa_daemon/modules.go` (+ `ui/src/core/modules.ts`). **Remove a feature** = delete the folder and that line.
-5. **Add a provider** = `core/providers/<name>/` + 1 line in `core/providers/registry/registry.go`. Capabilities (history, usage, transcript, prompts) are optional interfaces.
+5. **Add a provider** = `core/providers/<name>/` + 1 line in `core/providers/registry/registry.go`. Capabilities (history, usage, transcript, prompts, models, permissions, commands) are optional interfaces; `shell` implements none of them and is a plain terminal tab.
+6. **Add something agents can use** = the domain exposes `Tool() agentkit.Tool` + 1 line in the `agentkit.New(…)` call in `cmd/moa_daemon/modules.go`. An agent only knows about a tool moa tells it about, and `core/agentkit` is the one place that tells it: the catalogue is rendered into every session's system prompt at launch. Write the help once, as `Tool.Usage` — `moa_daemon <name> --help` and the agent read the same text.
 
 ## Code rules
 - OS-specific code goes in `*_windows.go` / `*_unix.go`, and its tests likewise (`*_windows_test.go` / `*_unix_test.go`) — never assert Windows paths in a shared test. A `runtime.GOOS` check inside a `_unix.go` file is fine for a one-line difference (macOS vs other Unix). Files ≤ ~400 lines. No vague names (`utils`, `helpers`, `common`).
 - Comments explain **why**, not what.
 - **Svelte 5 runes only:** `$state`, `$derived`, `$effect`, `$props`, `onclick`; shared state in `.svelte.ts` files. **Forbidden:** `export let`, `$:`, `on:click`, `createEventDispatcher`, `writable` stores for new state. Non-UI logic lives in plain `.ts` files.
 - Parsers for internal formats (claude jsonl, agy output, opencode API) **must ignore unknown types/fields**, never crash on them.
+- A provider that merges moa's own settings into the user's (claude's `settings.json`, opencode's `OPENCODE_CONFIG_CONTENT`) **merges, never replaces**: the user's keys and their order survive.
 - Views: **Terminal** is the terminal alone (typed into directly); **Chat** is the conversation plus the chat bar, its only text input. A provider whose chat is rebuilt from a lagging source implements `providers.BetaTranscript`: its tabs open in Terminal and its Chat is labelled beta. What the agent waits on shows as a card docked above the chat bar, never as an extra input. moa never answers a prompt (folder trust included) on the user's behalf.
 
 ## Never
-- moa **never writes files into the user's project folders**. All moa data lives in `~/.moa` (or `MOA_HOME`).
+- moa **never writes files into the user's project folders**. All moa data lives in `~/.moa` (or `MOA_HOME`) — a session's generated settings and instructions go in `~/.moa/state/sessions/<id>/`, never in an `AGENTS.md` of the user's.
 - The daemon ↔ UI protocol is **additive only**: never change or remove an existing message or field.
 - No API keys in moa's config files. Use `${env:NAME}`.
 - Dangerous UI actions (closing a running tab, killing) require confirmation.

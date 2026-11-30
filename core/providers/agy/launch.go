@@ -117,6 +117,10 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if f := filepath.Join(p.deps.Paths.ProviderConfig("agy"), "settings.json"); fileExists(f) {
 		args = append(args, "--settings", f)
 	}
+	// req.Instructions (moa's agent kit) is dropped here: agy has no
+	// verified way to take an extra system prompt, and guessing a flag
+	// would fail the launch. Wire it the day one is confirmed, as
+	// claude and opencode do.
 	model, passEffort, err := p.launchModel(ctx, req.Model, req.Effort)
 	if err != nil {
 		p.Forget(req.MoaSessionID)

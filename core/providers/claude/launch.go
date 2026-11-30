@@ -69,8 +69,12 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if f := filepath.Join(cfgDir, "mcp.json"); fileExists(f) {
 		args = append(args, "--mcp-config", f)
 	}
-	if f := filepath.Join(cfgDir, "append-prompt.md"); fileExists(f) {
-		args = append(args, "--append-system-prompt-file", f)
+	prompt, err := appendPrompt(req.StateDir, cfgDir, req.Instructions)
+	if err != nil {
+		return providers.LaunchSpec{}, fmt.Errorf("claude system prompt: %w", err)
+	}
+	if prompt != "" {
+		args = append(args, "--append-system-prompt-file", prompt)
 	}
 	if req.Model != "" {
 		args = append(args, "--model", req.Model)

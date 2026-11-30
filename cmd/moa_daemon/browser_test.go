@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"moa/core/browser"
 )
 
 func envWith(id string) func(string) string {
@@ -72,7 +74,7 @@ func TestParseBrowserArgs(t *testing.T) {
 
 func TestUsageNamesEveryAction(t *testing.T) {
 	for _, a := range []string{"open URL", "snapshot", "click REF", "fill REF TEXT", "screenshot [FILE]", "back", "forward", "reload", "MOA_SESSION_ID", "--session"} {
-		if !strings.Contains(browserUsage, a) {
+		if !strings.Contains(browser.Tool().Help(), a) {
 			t.Errorf("usage does not mention %q", a)
 		}
 	}

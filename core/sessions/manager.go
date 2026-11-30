@@ -55,6 +55,10 @@ type Manager struct {
 	env  func() launcher.Env
 	emit func(typ string, data any)
 
+	// instructions is moa's agent kit as markdown, the same for every
+	// session: what moa itself lets an agent do (see core/agentkit).
+	instructions string
+
 	emitMu sync.Mutex // orders session events; guards Session.removed
 
 	mu       sync.Mutex
@@ -64,6 +68,13 @@ type Manager struct {
 
 func NewManager(cfg *config.Service, reg *registry.Registry, env func() launcher.Env, log *slog.Logger) *Manager {
 	return &Manager{cfg: cfg, reg: reg, env: env, log: log, sessions: map[string]*Session{}, emit: func(string, any) {}}
+}
+
+// WithInstructions gives the manager moa's agent kit, rendered once by the
+// wiring. Every session the manager starts hands it to its provider.
+func (m *Manager) WithInstructions(text string) *Manager {
+	m.instructions = text
+	return m
 }
 
 func (m *Manager) Get(id string) (*Session, bool) {
@@ -148,11 +159,17 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	env.Set("MOA_HOME", m.cfg.Paths().Root)
 	env.Set("TERM", "xterm-256color")
 	env.Set("COLORTERM", "truecolor")
+	// moa's own commands (moa_daemon browser …) are on PATH when moa is
+	// installed, so an agent can run what its instructions name. The
+	// instructions also carry the full path, for a profile that rebuilds
+	// PATH or a build that was never installed.
+	addMoaBin(&env, m.cfg.Paths().Bin())
 
 	spec, err := prov.Launch(ctx, providers.LaunchRequest{
 		Project: project, Profile: profile, Mode: req.Mode, ResumeID: req.ResumeID,
 		MoaSessionID: id, Env: env, StateDir: stateDir, Model: req.Model, Effort: req.Effort,
 		Permission: req.Permission, AddDirs: []string{m.cfg.Paths().Attachments()},
+		Instructions: m.instructions,
 	})
 	if err != nil {
 		_ = os.RemoveAll(stateDir)

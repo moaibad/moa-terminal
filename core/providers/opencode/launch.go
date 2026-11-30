@@ -87,6 +87,17 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 		env.Set("OPENCODE_CONFIG_CONTENT", merged)
 	}
 
+	// moa's agent kit: what moa itself lets this tab's agent do.
+	if f, err := providers.WriteInstructions(req.StateDir, req.Instructions); err != nil {
+		return providers.LaunchSpec{}, fmt.Errorf("opencode instructions: %w", err)
+	} else if f != "" {
+		merged, err := withInstructions(env.Get("OPENCODE_CONFIG_CONTENT"), f)
+		if err != nil {
+			return providers.LaunchSpec{}, err
+		}
+		env.Set("OPENCODE_CONFIG_CONTENT", merged)
+	}
+
 	// Attachments folder: opencode asks before reading outside the project.
 	if len(req.AddDirs) > 0 {
 		merged, err := withExternalDirs(env.Get("OPENCODE_CONFIG_CONTENT"), req.AddDirs)

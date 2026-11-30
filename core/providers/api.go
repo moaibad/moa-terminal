@@ -39,6 +39,11 @@ type LaunchRequest struct {
 	Effort       string       // "" = the agent's default; ignored without an effort setting
 	Permission   string       // a PermissionOption.ID; "" = the profile's default; validated by the caller
 	AddDirs      []string     // folders outside the project the agent may read (attachments)
+	// Instructions is moa's own agent kit rendered as markdown (agentkit):
+	// what moa lets this tab's agent do. "" when there is nothing to say.
+	// Every provider delivers it however its CLI can; one that cannot
+	// ignores it, as agy ignores AddDirs.
+	Instructions string
 }
 
 // LaunchSpec is what the session manager runs: Binary + Args in Project.Dir.

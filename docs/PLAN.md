@@ -225,6 +225,21 @@ The pane loads the first port by itself (or the one remembered with "Always" for
 - An agent's path goes to the session's dev server.
 - The page never opens or moves for an agent: a dot on the Browser button tells the user.
 - Under Git Bash (claude's Bash tool on Windows), MSYS rewrites a `/path` argument to `C:/Program Files/Git/path`; the command turns it back with `cygpath -u`.
+- The agent is told the command exists by the agent kit (6c); without that it never looks for it.
+
+## 6c. Agent kit
+
+An agent only uses what it was told about: `moa_daemon browser …` existed for a while before any agent knew of it. `core/agentkit` is the one catalogue of what moa itself lets a session's agent do, and the one place that tells it.
+
+- A domain describes itself once: `browser.Tool()` returns `agentkit.Tool{Name, Summary, Usage, NeedsWindow}`. `Tool.Help()` is what both `moa_daemon browser --help` and the agent read, so the two can never drift apart.
+- The catalogue is assembled in `cmd/moa_daemon/modules.go` (`agentkit.New(browser.Tool())`), so agentkit imports no domain and a deleted folder takes its line with it.
+- `Kit.Instructions(daemonExe)` renders it as markdown: what moa is, that `$MOA_SESSION_ID` is already set, the full path of `moa_daemon`, then one section per tool. It is rendered once at daemon start and handed to the session manager (`WithInstructions`), which passes it to every launch as `providers.LaunchRequest.Instructions`.
+- Each provider delivers it however its CLI can, writing `~/.moa/state/sessions/<id>/moa-instructions.md` (`providers.WriteInstructions`):
+  - **claude:** merged with the user's `~/.moa/config/claude/append-prompt.md` into that one file, passed as `--append-system-prompt-file`. moa's text first, the user's after it; a second flag is undocumented, so there is one file.
+  - **opencode:** the file's path is appended to `instructions` in `OPENCODE_CONFIG_CONTENT`, keeping the user's own entries and their order. opencode has no `--append-system-prompt`.
+  - **agy:** dropped for now — no verified flag for an extra system prompt, and a guessed one would fail the launch.
+  - **shell:** a terminal tab with no agent; nothing to tell.
+- `~/.moa/bin` goes first on every session's PATH when it exists, so `moa_daemon` runs by name. The instructions carry the absolute path too, for a profile that rebuilds PATH or a build that was never installed.
 
 ## 6d. Discord presence
 

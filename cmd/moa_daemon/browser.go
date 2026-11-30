@@ -18,30 +18,6 @@ import (
 	"moa/proto"
 )
 
-// Agents read this to learn the command, so it says what each action does
-// and what comes back, not just the syntax.
-const browserUsage = `moa_daemon browser: drive this tab's Browser pane in moa's window.
-
-Usage: moa_daemon browser [--session ID] ACTION [ARGS]
-
-Actions:
-  open URL           load a URL, a host (example.com) or a path on the tab's
-                     dev server (/settings)
-  snapshot           print the page's title, address, text and its controls,
-                     each with a number to use as REF
-  click REF          click a control: its number from snapshot, or a CSS selector
-  fill REF TEXT      put TEXT into a field (REF as for click); the words after
-                     REF are joined, so quoting TEXT is optional
-  screenshot [FILE]  save a PNG of the page to FILE, or to moa's attachments
-                     folder, and print the file's path (open it to look)
-  back, forward      move through the pane's history
-  reload             reload the page
-
-The session is $MOA_SESSION_ID, set in every moa tab; --session ID overrides it.
-moa's window must be open: the Browser pane lives there. Run snapshot before
-click or fill to get the numbers.
-`
-
 type browserArgs struct {
 	help    bool
 	session string
@@ -120,7 +96,7 @@ func runBrowser(argv []string) int {
 		return 1
 	}
 	if a.help {
-		fmt.Print(browserUsage)
+		fmt.Println(browser.Tool().Help())
 		return 0
 	}
 	if err := browserAct(a, os.Stdout); err != nil {
