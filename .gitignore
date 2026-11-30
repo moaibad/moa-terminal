@@ -10,3 +10,4 @@ ui/bindings/
 .env*
 .claude/settings.local.json
 scratch/
+.DS_Store
