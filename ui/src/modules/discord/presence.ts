@@ -1,7 +1,7 @@
 // The Discord presence as the daemon describes it (proto/discord.go), and
 // the text the settings dialog shows for it.
 
-export type DiscordShow = "project" | "title" | "none";
+export type DiscordShow = "project" | "title" | "custom" | "none";
 export type DiscordProvider = "claude" | "opencode" | "agy" | "shell";
 
 /** The harnesses Discord has a logo for, as the daemon names them. */
@@ -19,8 +19,10 @@ export interface DiscordSettings {
   elapsedOffset?: number;
   /** Replacements: "" keeps the session's own. provider "none" shows no logo. */
   modelName?: string; provider?: "" | DiscordProvider | "none"; harnessName?: string;
-  /** "": the harness is named in the logo's tooltip; "status": in the status line too. */
-  harnessIn?: "" | "status";
+  /** "": the harness is named in the logo's tooltip; "status": in the status line too; "hidden": nowhere. */
+  harnessIn?: "" | "status" | "hidden";
+  /** The first line when show is "custom". */
+  detailsText?: string;
   /** Keep a presence while the window is open and no session runs. */
   showIdle?: boolean;
   hiddenProjects: string[]; buttons: DiscordButton[];

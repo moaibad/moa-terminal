@@ -10,7 +10,7 @@ import (
 // normalize fills what a missing or older discord.json leaves out.
 func normalize(s proto.DiscordSettings) proto.DiscordSettings {
 	switch s.Show {
-	case ShowProject, ShowTitle, ShowNone:
+	case ShowProject, ShowTitle, ShowNone, ShowCustom:
 	default:
 		s.Show = ShowProject
 	}
@@ -23,9 +23,10 @@ func normalize(s proto.DiscordSettings) proto.DiscordSettings {
 	if s.ModelIn != InStatus {
 		s.ModelIn = ""
 	}
-	if s.HarnessIn != InStatus {
+	if s.HarnessIn != InStatus && s.HarnessIn != Hidden {
 		s.HarnessIn = ""
 	}
+	s.DetailsText = clip(s.DetailsText, maxText)
 	if _, ok := assetKeys[s.Provider]; !ok && s.Provider != ProviderNone {
 		s.Provider = ""
 	}
@@ -46,12 +47,17 @@ func normalize(s proto.DiscordSettings) proto.DiscordSettings {
 // nor a link is an unused slot and is dropped.
 func validate(s proto.DiscordSettings) (proto.DiscordSettings, error) {
 	switch s.Show {
-	case ShowProject, ShowTitle, ShowNone:
+	case ShowProject, ShowTitle, ShowNone, ShowCustom:
 	default:
-		return s, errors.New("show must be project, title or none")
+		return s, errors.New("show must be project, title, custom or none")
 	}
-	if s.ModelIn != "" && s.ModelIn != InStatus || s.HarnessIn != "" && s.HarnessIn != InStatus {
-		return s, errors.New(`the model and harness go in the tooltip ("") or the status line ("status")`)
+	if s.ModelIn != "" && s.ModelIn != InStatus {
+		return s, errors.New(`the model goes in the tooltip ("") or the status line ("status")`)
+	}
+	switch s.HarnessIn {
+	case "", InStatus, Hidden:
+	default:
+		return s, errors.New(`the harness goes in the tooltip (""), the status line ("status") or nowhere ("hidden")`)
 	}
 	if _, ok := assetKeys[s.Provider]; !ok && s.Provider != "" && s.Provider != ProviderNone {
 		return s, errors.New("unknown harness: " + s.Provider)

@@ -50,6 +50,7 @@ const (
 	ShowProject = "project"
 	ShowTitle   = "title"
 	ShowNone    = "none"
+	ShowCustom  = "custom"
 )
 
 // Choices of proto.DiscordSettings' ModelIn, HarnessIn, Provider and
@@ -57,6 +58,7 @@ const (
 // real number).
 const (
 	InStatus       = "status" // ModelIn, HarnessIn: in the status line
+	Hidden         = "hidden" // HarnessIn: named nowhere
 	ModelInStatus  = InStatus
 	ProviderNone   = "none"
 	SessionsFixed  = "fixed"
@@ -130,6 +132,9 @@ func BuildIdle(since time.Time, s proto.DiscordSettings) *proto.DiscordPreview {
 		return nil
 	}
 	p := &proto.DiscordPreview{Details: "Using moa"}
+	if t := clip(s.DetailsText, maxText); s.Show == ShowCustom && t != "" {
+		p.Details = t
+	}
 	describe(p, StateIdle, "", "", 0, since, s)
 	return p
 }
@@ -147,6 +152,9 @@ func describe(p *proto.DiscordPreview, state AgentState, provider, model string,
 	harness := providerNames[provider]
 	if s.HarnessName != "" {
 		harness = s.HarnessName
+	}
+	if s.HarnessIn == Hidden {
+		harness = ""
 	}
 	if s.ModelName != "" {
 		model = s.ModelName
@@ -182,7 +190,10 @@ func describe(p *proto.DiscordPreview, state AgentState, provider, model string,
 
 	if _, ok := assetKeys[provider]; ok && s.Provider != ProviderNone {
 		p.Provider = provider
-		tip := []string{harness}
+		var tip []string
+		if harness != "" {
+			tip = append(tip, harness)
+		}
 		if model != "" && s.ModelIn != InStatus {
 			tip = append(tip, model)
 		}
@@ -206,6 +217,11 @@ func sessionCount(real int, s proto.DiscordSettings) (int, bool) {
 }
 
 func details(t Tab, s proto.DiscordSettings) string {
+	// The user's own words name no project, so the hidden list has nothing
+	// to guard here.
+	if t := clip(s.DetailsText, maxText); s.Show == ShowCustom && t != "" {
+		return t
+	}
 	if slices.Contains(s.HiddenProjects, t.ProjectID) {
 		return "Using moa"
 	}

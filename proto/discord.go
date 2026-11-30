@@ -7,8 +7,11 @@ package proto
 type DiscordSettings struct {
 	Enabled bool `json:"enabled"`
 	// Show is how much a session reveals: "project" (its project's name),
-	// "title" (its conversation's title) or "none" (just "Using moa").
+	// "title" (its conversation's title), "custom" (DetailsText) or "none"
+	// (just "Using moa").
 	Show string `json:"show"`
+	// DetailsText is the first line when Show is "custom".
+	DetailsText string `json:"detailsText,omitempty"`
 	// HideModel and HideState leave the model and the agent's state
 	// ("Working", "Waiting for you") out. Negated so a missing field keeps
 	// them on.
@@ -32,7 +35,7 @@ type DiscordSettings struct {
 	// HarnessName replaces the harness's name ("Claude Code"…; "" keeps it).
 	HarnessName string `json:"harnessName,omitempty"`
 	// HarnessIn is where that name shows: "" (the logo's tooltip, with the
-	// model) or "status" (in the status line too).
+	// model), "status" (in the status line too) or "hidden" (nowhere).
 	HarnessIn string `json:"harnessIn,omitempty"`
 	// ShowIdle keeps a presence while the window is open and no session
 	// runs; its timer starts when the window opened.

@@ -27,7 +27,7 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | `browser.act` | `{sessionId, action, args?}` (from `moa_daemon browser`) | `{text?, data?, mime?}` once the window answered |
 | `browser.request` (event) / `browser.reply` | `{id, sessionId, action, args?}` / `{id, text?, data?, mime?, error?}` | the window acts on its Browser pane for an agent |
 | `prompts.get` / `prompts.answer` / `prompts.dismiss` | `{id}` / `{sessionId, promptId, optionId?, text?, answers?}` / `{id}` | A prompt with `questions` (a form) is answered whole with `answers`: per question, the option labels picked and any typed text |
-| `discord.get` / `discord.set` | – / `{enabled, show, hideModel?, hideState?, modelIn?, sessions?, sessionCount?, elapsedOffset?, modelName?, provider?, harnessName?, harnessIn?, showIdle?, hiddenProjects[], buttons[{label, url}]}` | `{settings, status{state, user?, error?}, preview?}` |
+| `discord.get` / `discord.set` | – / `{enabled, show, hideModel?, hideState?, modelIn?, sessions?, sessionCount?, elapsedOffset?, modelName?, provider?, harnessName?, harnessIn?, showIdle?, detailsText?, hiddenProjects[], buttons[{label, url}]}` | `{settings, status{state, user?, error?}, preview?}` |
 | `discord.focus` | `{sessionId}` (the tab on screen, "" for none) | – |
 | events | | `session.created/updated/removed`, `usage.updated`, `transcript.update`, `prompts.update`, `discord.updated` |
 

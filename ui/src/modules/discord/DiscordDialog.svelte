@@ -29,6 +29,7 @@
   let offM = $state(0);
   let modelName = $state("");
   let harnessName = $state("");
+  let detailsText = $state("");
   let error = $state("");
   let now = $state(Date.now());
 
@@ -40,6 +41,7 @@
       ({ h: offH, m: offM } = offsetParts(settings.elapsedOffset));
       modelName = settings.modelName ?? "";
       harnessName = settings.harnessName ?? "";
+      detailsText = settings.detailsText ?? "";
       filled = true;
     }
   });
@@ -96,11 +98,13 @@
   const shows: { id: DiscordShow; label: string }[] = [
     { id: "project", label: "Project name" },
     { id: "title", label: "Conversation title" },
+    { id: "custom", label: "Custom" },
     { id: "none", label: "Nothing" },
   ];
-  const places: { id: "status" | ""; label: string }[] = [
+  const places: { id: "status" | "" | "hidden"; label: string }[] = [
     { id: "status", label: "Status line" },
     { id: "", label: "Logo tooltip" },
+    { id: "hidden", label: "Hidden" },
   ];
   const modelPlaces: { id: ModelPlace; label: string }[] = [
     { id: "status", label: "Status line" },
@@ -156,7 +160,9 @@
               </div>
             {/if}
           </div>
-          <div class="tip">{preview.smallText ? `On hover over the logo: ${preview.smallText}` : "No logo, so nothing shows on hover."}</div>
+          <div class="tip">
+            {preview.smallText ? `On hover over the logo: ${preview.smallText}` : preview.provider ? "Nothing shows on hover over the logo." : "No logo, so nothing shows on hover."}
+          </div>
         {:else}
           <p class="empty">Nothing shows: no session is running{settings.showIdle ? "" : ", and the presence is not kept while idle"}.</p>
         {/if}
@@ -173,7 +179,11 @@
               <button class="ghost" role="radio" aria-checked={settings.show === s.id} class:on={settings.show === s.id} onclick={() => save({ show: s.id })}>{s.label}</button>
             {/each}
           </div>
-          {#if projects.length && settings.show !== "none"}
+          {#if settings.show === "custom"}
+            <span class="name">Text</span>
+            <input class="text" placeholder="Using moa" maxlength="128" bind:value={detailsText} onchange={() => save({ detailsText: detailsText.trim() })} aria-label="First line text" />
+          {/if}
+          {#if projects.length && (settings.show === "project" || settings.show === "title")}
             <span class="name">Never name</span>
             <div class="chips">
               {#each projects as p (p.id)}
@@ -205,8 +215,10 @@
               {/each}
             </div>
           </div>
-          <span class="name">Harness name</span>
-          <input class="text" placeholder={harnessPlaceholder} maxlength="128" bind:value={harnessName} onchange={() => save({ harnessName: harnessName.trim() })} aria-label="Harness name" spellcheck="false" />
+          {#if settings.harnessIn !== "hidden"}
+            <span class="name">Harness name</span>
+            <input class="text" placeholder={harnessPlaceholder} maxlength="128" bind:value={harnessName} onchange={() => save({ harnessName: harnessName.trim() })} aria-label="Harness name" spellcheck="false" />
+          {/if}
 
           <span class="name">Model</span>
           <div class="seg" role="radiogroup" aria-label="Where the model shows">

@@ -220,3 +220,33 @@ func TestBuildIdle(t *testing.T) {
 		t.Fatalf("%+v", p)
 	}
 }
+
+func TestBuildHiddenHarness(t *testing.T) {
+	p := Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.HarnessIn = Hidden }))
+	if p.Provider != "claude" || p.SmallText != "Opus 5.5" || strings.Contains(p.State, "Claude") {
+		t.Fatalf("the logo stays, its tooltip only the model: %+v", p)
+	}
+	p = Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.HarnessIn, s.HideModel = Hidden, true }))
+	if p.Provider != "claude" || p.SmallText != "" {
+		t.Fatalf("nothing to name: %+v", p)
+	}
+}
+
+func TestBuildCustomFirstLine(t *testing.T) {
+	custom := func(text string) func(*proto.DiscordSettings) {
+		return func(s *proto.DiscordSettings) {
+			s.Show, s.DetailsText, s.HiddenProjects = ShowCustom, text, []string{"p1"}
+		}
+	}
+	if p := Build(sample(), "a", settings(custom("Building something big"))); p.Details != "Building something big" {
+		t.Fatalf("details = %q", p.Details)
+	}
+	if p := Build(sample(), "a", settings(custom(" "))); p.Details != "Using moa" {
+		t.Fatalf("an empty custom line: %q", p.Details)
+	}
+	idle := custom("Thinking")
+	p := BuildIdle(t0, settings(func(s *proto.DiscordSettings) { idle(s); s.ShowIdle = true }))
+	if p.Details != "Thinking" {
+		t.Fatalf("idle details = %q", p.Details)
+	}
+}
