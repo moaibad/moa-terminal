@@ -1,4 +1,4 @@
-# moa — Version 0 design (Windows, macOS)
+# moa — overview
 
 > Status: **Version 0 is implemented** (2026-11-28). This file is the summary and the decisions that hold; how each part works is in the topic docs listed in [README.md](README.md). Ideas for later live in [IDEAS.md](../IDEAS.md); development rules in [AGENTS.md](../AGENTS.md).
 

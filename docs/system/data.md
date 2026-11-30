@@ -12,7 +12,7 @@ Everything moa keeps, and the config file. What moa places outside this folder i
 │   └── opencode\   opencode.json                               (optional; default: the user's own config)
 ├── device.json     { "codeRoot": "D:\\Code", "binaries": { "claude": "", "agy": "", "opencode": "" } }
 ├── state\          daemon.json, daemon.log, ui.json, usage.json, discord.json, sessions\<id>\, webview\,
-│                   footprint.json (what moa placed outside .moa, see docs/agents.md), agy-plugin\
+│                   footprint.json (what moa placed outside .moa, see docs/system/agents.md), agy-plugin\
 └── dev\            same layout, used by `wails3 task dev`
 ```
 

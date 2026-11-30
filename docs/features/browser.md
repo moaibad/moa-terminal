@@ -33,4 +33,4 @@ The pane loads the first port by itself (or the one remembered with "Always" for
 - An agent's path goes to the session's dev server.
 - The page never opens or moves for an agent: a dot on the Browser button tells the user.
 - Under Git Bash (claude's Bash tool on Windows), MSYS rewrites a `/path` argument to `C:/Program Files/Git/path`; the command turns it back with `cygpath -u`.
-- The agent is told the command exists by the agent kit ([agents.md](agents.md)); without that it never looks for it.
+- The agent is told the command exists by the agent kit ([agents.md](../system/agents.md)); without that it never looks for it.

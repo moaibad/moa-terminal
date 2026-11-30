@@ -1,7 +1,7 @@
 // Package footprint records what moa places outside its own folder
 // (~/.moa, or MOA_HOME), so `moa_daemon uninstall` can take each thing away
 // and nothing is left behind. Whatever moa puts elsewhere is recorded here
-// the moment it is placed; docs/agents.md lists every kind.
+// the moment it is placed; docs/system/agents.md lists every kind.
 package footprint
 
 import (

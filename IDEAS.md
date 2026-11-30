@@ -17,7 +17,7 @@ Ideas that are **not** being built yet. Write them down here first; don't implem
 
 ## agy and moa's agent kit: from plugin to flag
 
-Built 2026-11-30 as an agy plugin whose rule points at `moa_daemon guide` (docs/agents.md). The research before it, in short: agy has no flag (`--append-system-prompt[-file]`), no settings key and no env var for an extra system prompt; `--add-dir` would bring rules but files the conversation under `~/.moa`; a `SessionStart` hook in `~/.gemini/config/hooks.json` printing `injectSteps` would be conditional in code rather than in the rule's words, but whether agy's hook inherits the tab's environment was never checked.
+Built 2026-11-30 as an agy plugin whose rule points at `moa_daemon guide` (docs/system/agents.md). The research before it, in short: agy has no flag (`--append-system-prompt[-file]`), no settings key and no env var for an extra system prompt; `--add-dir` would bring rules but files the conversation under `~/.moa`; a `SessionStart` hook in `~/.gemini/config/hooks.json` printing `injectSteps` would be conditional in code rather than in the rule's words, but whether agy's hook inherits the tab's environment was never checked.
 
 If google-antigravity/antigravity-cli#892 lands (`--append-system-prompt[-file]` or `AGY_APPEND_RULES`), switch agy to it like claude, drop the plugin, and keep `moa_daemon uninstall` removing an old one.
 

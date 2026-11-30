@@ -52,7 +52,7 @@ Principles:
 ```
 moa/
 ├── AGENTS.md  CLAUDE.md  IDEAS.md  Taskfile.yml  go.mod
-├── docs/                  README.md (index), PLAN.md (summary), one file per topic
+├── docs/                  README.md (index), overview.md, system/ features/ dev/
 ├── cmd/moa/                 Wails app
 ├── cmd/moa_daemon/          main.go (serve | hook | statusline), modules.go (← active modules)
 ├── core/
