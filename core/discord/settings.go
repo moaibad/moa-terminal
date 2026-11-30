@@ -20,9 +20,17 @@ func normalize(s proto.DiscordSettings) proto.DiscordSettings {
 	if s.Buttons == nil {
 		s.Buttons = []proto.DiscordButton{}
 	}
-	if s.ModelIn != ModelInStatus {
+	if s.ModelIn != InStatus {
 		s.ModelIn = ""
 	}
+	if s.HarnessIn != InStatus {
+		s.HarnessIn = ""
+	}
+	if _, ok := assetKeys[s.Provider]; !ok && s.Provider != ProviderNone {
+		s.Provider = ""
+	}
+	s.ModelName = clip(s.ModelName, maxText)
+	s.HarnessName = clip(s.HarnessName, maxText)
 	switch s.Sessions {
 	case SessionsFixed:
 		s.SessionCount = min(max(s.SessionCount, 1), maxSessions)
@@ -42,10 +50,11 @@ func validate(s proto.DiscordSettings) (proto.DiscordSettings, error) {
 	default:
 		return s, errors.New("show must be project, title or none")
 	}
-	switch s.ModelIn {
-	case "", ModelInStatus:
-	default:
-		return s, errors.New(`the model goes in the tooltip ("") or the status line ("status")`)
+	if s.ModelIn != "" && s.ModelIn != InStatus || s.HarnessIn != "" && s.HarnessIn != InStatus {
+		return s, errors.New(`the model and harness go in the tooltip ("") or the status line ("status")`)
+	}
+	if _, ok := assetKeys[s.Provider]; !ok && s.Provider != "" && s.Provider != ProviderNone {
+		return s, errors.New("unknown harness: " + s.Provider)
 	}
 	switch s.Sessions {
 	case "", SessionsHidden:

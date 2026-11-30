@@ -56,6 +56,9 @@ type Module struct {
 	status   proto.DiscordStatus
 	preview  *proto.DiscordPreview
 	focus    string
+	// windowSince is when a window connected, zero while none is: an idle
+	// presence shows only while moa is open, timed from then.
+	windowSince time.Time
 }
 
 func New(o Options) *Module {
@@ -115,9 +118,18 @@ func (m *Module) Register(r *rpc.Router) {
 	// With the window closed, the tab it showed means nothing: the presence
 	// falls back to the session that printed last.
 	r.OnConnCount(func(n int) {
+		m.mu.Lock()
+		switch {
+		case n == 0:
+			m.windowSince = time.Time{}
+		case m.windowSince.IsZero():
+			m.windowSince = time.Now()
+		}
+		m.mu.Unlock()
 		if n == 0 {
 			m.setFocus("")
 		}
+		m.poke()
 	})
 	go m.run()
 }
@@ -247,9 +259,12 @@ func (m *Module) run() {
 // minInterval, and retries quietly while Discord is closed.
 func (m *Module) step(l *link, now time.Time, tabs []Tab) {
 	m.mu.Lock()
-	s, focus := m.settings, m.focus
+	s, focus, since := m.settings, m.focus, m.windowSince
 	m.mu.Unlock()
 	preview := Build(tabs, focus, s)
+	if preview == nil {
+		preview = BuildIdle(since, s)
+	}
 	m.setPreview(preview)
 
 	if !s.Enabled || m.opt.Dev {

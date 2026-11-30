@@ -181,3 +181,42 @@ func TestBuildElapsedOffset(t *testing.T) {
 		t.Fatalf("start = %d, want %d", p.Start, want)
 	}
 }
+
+func TestBuildHarnessAndModelOverrides(t *testing.T) {
+	p := Build(sample(), "a", settings(func(s *proto.DiscordSettings) {
+		s.HarnessIn, s.ModelIn, s.Provider, s.ModelName = InStatus, InStatus, "opencode", "GPT-9"
+	}))
+	if p.State != "Working · OpenCode · GPT-9 · 3 sessions" || p.Provider != "opencode" || p.SmallText != "OpenCode" {
+		t.Fatalf("%+v", p)
+	}
+	p = Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.HarnessName = "My Agent" }))
+	if p.SmallText != "My Agent · Opus 5.5" || p.Provider != "claude" {
+		t.Fatalf("a renamed harness keeps its logo: %+v", p)
+	}
+	// No logo: nothing to hover, but the line can still name the harness.
+	p = Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.Provider, s.HarnessIn = ProviderNone, InStatus }))
+	if p.Provider != "" || p.SmallText != "" || p.State != "Working · Claude Code · 3 sessions" {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestBuildIdle(t *testing.T) {
+	if p := BuildIdle(t0, settings(nil)); p != nil {
+		t.Fatalf("idle presence without asking: %+v", p)
+	}
+	on := func(s *proto.DiscordSettings) { s.ShowIdle = true }
+	if p := BuildIdle(time.Time{}, settings(on)); p != nil {
+		t.Fatalf("idle presence with no window: %+v", p)
+	}
+	p := BuildIdle(t0, settings(on))
+	if p.Details != "Using moa" || p.State != "Idle" || p.Start != t0.Unix() || p.Provider != "" {
+		t.Fatalf("%+v", p)
+	}
+	p = BuildIdle(t0, settings(func(s *proto.DiscordSettings) {
+		on(s)
+		s.Provider, s.ModelName, s.ModelIn, s.Sessions, s.SessionCount, s.ElapsedOffset = "claude", "Opus 5.5", InStatus, SessionsFixed, 4, 60
+	}))
+	if p.State != "Idle · Opus 5.5 · 4 sessions" || p.Provider != "claude" || p.SmallText != "Claude Code" || p.Start != t0.Add(-time.Hour).Unix() {
+		t.Fatalf("%+v", p)
+	}
+}

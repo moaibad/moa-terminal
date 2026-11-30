@@ -24,6 +24,19 @@ type DiscordSettings struct {
 	// ElapsedOffset is minutes added to the "elapsed" timer, which starts
 	// at the oldest running session.
 	ElapsedOffset int `json:"elapsedOffset,omitempty"`
+	// ModelName replaces the session's model ("" keeps it).
+	ModelName string `json:"modelName,omitempty"`
+	// Provider replaces the session's harness, for its logo and name: ""
+	// keeps it; "claude", "opencode", "agy", "shell"; "none" shows no logo.
+	Provider string `json:"provider,omitempty"`
+	// HarnessName replaces the harness's name ("Claude Code"…; "" keeps it).
+	HarnessName string `json:"harnessName,omitempty"`
+	// HarnessIn is where that name shows: "" (the logo's tooltip, with the
+	// model) or "status" (in the status line too).
+	HarnessIn string `json:"harnessIn,omitempty"`
+	// ShowIdle keeps a presence while the window is open and no session
+	// runs; its timer starts when the window opened.
+	ShowIdle bool `json:"showIdle,omitempty"`
 	// HiddenProjects are project ids whose sessions are never named.
 	HiddenProjects []string        `json:"hiddenProjects"`
 	Buttons        []DiscordButton `json:"buttons"`

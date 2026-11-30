@@ -2,6 +2,12 @@
 // the text the settings dialog shows for it.
 
 export type DiscordShow = "project" | "title" | "none";
+export type DiscordProvider = "claude" | "opencode" | "agy" | "shell";
+
+/** The harnesses Discord has a logo for, as the daemon names them. */
+export const harnessNames: Record<DiscordProvider, string> = {
+  claude: "Claude Code", opencode: "OpenCode", agy: "Antigravity", shell: "Terminal",
+};
 export interface DiscordButton { label: string; url: string }
 export interface DiscordSettings {
   enabled: boolean; show: DiscordShow; hideModel?: boolean; hideState?: boolean;
@@ -11,6 +17,12 @@ export interface DiscordSettings {
   sessions?: "" | "fixed" | "hidden"; sessionCount?: number;
   /** Minutes added to the elapsed timer. */
   elapsedOffset?: number;
+  /** Replacements: "" keeps the session's own. provider "none" shows no logo. */
+  modelName?: string; provider?: "" | DiscordProvider | "none"; harnessName?: string;
+  /** "": the harness is named in the logo's tooltip; "status": in the status line too. */
+  harnessIn?: "" | "status";
+  /** Keep a presence while the window is open and no session runs. */
+  showIdle?: boolean;
   hiddenProjects: string[]; buttons: DiscordButton[];
 }
 export interface DiscordPreview {

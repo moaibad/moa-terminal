@@ -28,6 +28,8 @@ func TestValidate(t *testing.T) {
 		{Show: ShowProject, Buttons: []proto.DiscordButton{{Label: "x", URL: "javascript:alert(1)"}}},
 		{Show: ShowProject, Buttons: []proto.DiscordButton{{Label: "1", URL: "https://a.b"}, {Label: "2", URL: "https://a.b"}, {Label: "3", URL: "https://a.b"}}},
 		{Show: ShowProject, ModelIn: "title"},
+		{Show: ShowProject, HarnessIn: "title"},
+		{Show: ShowProject, Provider: "gemini"},
 		{Show: ShowProject, Sessions: "many"},
 		{Show: ShowProject, Sessions: SessionsFixed},
 		{Show: ShowProject, Sessions: SessionsFixed, SessionCount: 1000},

@@ -52,10 +52,13 @@ const (
 	ShowNone    = "none"
 )
 
-// Choices of proto.DiscordSettings.ModelIn and .Sessions; "" is the default
-// of each (the tooltip, the real number).
+// Choices of proto.DiscordSettings' ModelIn, HarnessIn, Provider and
+// Sessions; "" is the default of each (the tooltip, the session's own, the
+// real number).
 const (
-	ModelInStatus  = "status"
+	InStatus       = "status" // ModelIn, HarnessIn: in the status line
+	ModelInStatus  = InStatus
+	ProviderNone   = "none"
 	SessionsFixed  = "fixed"
 	SessionsHidden = "hidden"
 	maxSessions    = 999
@@ -108,46 +111,84 @@ func Build(tabs []Tab, focus string, s proto.DiscordSettings) *proto.DiscordPrev
 		}
 	}
 
-	p := &proto.DiscordPreview{Details: clip(details(pick, s), maxText)}
-
-	var parts []string
-	if !s.HideState {
-		if l := overall(tabs).label(); l != "" {
-			parts = append(parts, l)
-		}
-	}
-	if pick.Model != "" && !s.HideModel && s.ModelIn == ModelInStatus {
-		parts = append(parts, pick.Model)
-	}
-	if n, ok := sessionCount(len(tabs), s); ok {
-		if n == 1 {
-			parts = append(parts, "1 session")
-		} else {
-			parts = append(parts, fmt.Sprintf("%d sessions", n))
-		}
-	}
-	p.State = clip(strings.Join(parts, " · "), maxText)
-
 	start := pick.Started
 	for _, t := range tabs {
 		if !t.Started.IsZero() && (start.IsZero() || t.Started.Before(start)) {
 			start = t.Started
 		}
 	}
+	p := &proto.DiscordPreview{Details: clip(details(pick, s), maxText)}
+	describe(p, overall(tabs), pick.Provider, pick.Model, len(tabs), start, s)
+	return p
+}
+
+// BuildIdle is the presence while the window is open and no session runs,
+// nil unless the user asked for one. Only what the user set can be said:
+// there is no session to take a harness or model from.
+func BuildIdle(since time.Time, s proto.DiscordSettings) *proto.DiscordPreview {
+	if !s.ShowIdle || since.IsZero() {
+		return nil
+	}
+	p := &proto.DiscordPreview{Details: "Using moa"}
+	describe(p, StateIdle, "", "", 0, since, s)
+	return p
+}
+
+// describe fills the status line, timer, logo and buttons, with the user's
+// replacements for the harness and model applied.
+func describe(p *proto.DiscordPreview, state AgentState, provider, model string, n int, start time.Time, s proto.DiscordSettings) {
+	switch s.Provider {
+	case "":
+	case ProviderNone:
+		// No logo, but the harness can still be named in the line.
+	default:
+		provider = s.Provider
+	}
+	harness := providerNames[provider]
+	if s.HarnessName != "" {
+		harness = s.HarnessName
+	}
+	if s.ModelName != "" {
+		model = s.ModelName
+	}
+	if s.HideModel {
+		model = ""
+	}
+
+	var parts []string
+	if !s.HideState {
+		if l := state.label(); l != "" {
+			parts = append(parts, l)
+		}
+	}
+	if harness != "" && s.HarnessIn == InStatus {
+		parts = append(parts, harness)
+	}
+	if model != "" && s.ModelIn == InStatus {
+		parts = append(parts, model)
+	}
+	if count, ok := sessionCount(n, s); ok && count > 0 {
+		if count == 1 {
+			parts = append(parts, "1 session")
+		} else {
+			parts = append(parts, fmt.Sprintf("%d sessions", count))
+		}
+	}
+	p.State = clip(strings.Join(parts, " · "), maxText)
+
 	if !start.IsZero() {
 		p.Start = start.Add(-time.Duration(s.ElapsedOffset) * time.Minute).Unix()
 	}
 
-	if _, ok := assetKeys[pick.Provider]; ok {
-		p.Provider = pick.Provider
-		small := providerNames[pick.Provider]
-		if pick.Model != "" && !s.HideModel && s.ModelIn != ModelInStatus {
-			small += " · " + pick.Model
+	if _, ok := assetKeys[provider]; ok && s.Provider != ProviderNone {
+		p.Provider = provider
+		tip := []string{harness}
+		if model != "" && s.ModelIn != InStatus {
+			tip = append(tip, model)
 		}
-		p.SmallText = clip(small, maxText)
+		p.SmallText = clip(strings.Join(tip, " · "), maxText)
 	}
 	p.Buttons = buttons(s.Buttons)
-	return p
 }
 
 // sessionCount is the number the status line says, if any: the user may
