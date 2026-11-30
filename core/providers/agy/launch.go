@@ -22,6 +22,11 @@ import (
 type Provider struct {
 	deps providers.Deps
 
+	// pluginOK: moa's plugin is in place (or the user removed it), checked
+	// once per daemon run (plugin.go).
+	pluginMu sync.Mutex
+	pluginOK bool
+
 	mu     sync.Mutex
 	loaded map[string]loadedTranscript // by moa session id
 	// existed is, per new tab (moa session id), the conversations that were
@@ -117,10 +122,10 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	if f := filepath.Join(p.deps.Paths.ProviderConfig("agy"), "settings.json"); fileExists(f) {
 		args = append(args, "--settings", f)
 	}
-	// req.Instructions (moa's agent kit) is dropped here: agy has no
-	// verified way to take an extra system prompt, and guessing a flag
-	// would fail the launch. Wire it the day one is confirmed, as
-	// claude and opencode do.
+	// req.Instructions (moa's agent kit) can't be passed: agy has no flag
+	// for an extra system prompt. Its plugin points it at `moa_daemon
+	// guide` instead (plugin.go), read as the tab starts.
+	p.ensurePlugin(ctx)
 	model, passEffort, err := p.launchModel(ctx, req.Model, req.Effort)
 	if err != nil {
 		p.Forget(req.MoaSessionID)
@@ -136,6 +141,11 @@ func (p *Provider) Launch(ctx context.Context, req providers.LaunchRequest) (pro
 	env := req.Env.Clone()
 	// Before the profile's own variables, so a profile can turn updates on.
 	env.Set(noAutoUpdate, "true")
+	// The plugin's rule names moa_daemon without a path; this is its path
+	// for a tab whose PATH lacks ~/.moa/bin.
+	if p.deps.DaemonExe != "" {
+		env.Set("MOA_DAEMON", p.deps.DaemonExe)
+	}
 	for k, v := range req.Profile.Env {
 		env.Set(k, v)
 	}

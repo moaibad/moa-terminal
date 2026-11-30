@@ -21,6 +21,8 @@ The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being bui
 | `wails3 task test` | `go vet` + `go test ./...` + `svelte-check` + the UI unit tests in `ui/tests/` — **run after every change** |
 | `wails3 task test:windows` | cross type-checks the Windows-only code and its tests from a Mac — **run it too when you touch anything platform-specific** |
 | `wails3 task install` | Windows: `~/.moa/bin` + Start Menu shortcut. macOS: `~/Applications/moa.app` + `~/.moa/bin/moa_daemon` |
+| `moa_daemon uninstall [--yes]` | removes moa: what it placed outside `~/.moa`, the shortcut or app, then `~/.moa` (only lists it, without `--yes`) |
+| `moa_daemon guide` | prints what agents in moa's tabs are told (the agent kit, [docs/agents.md](docs/agents.md)) |
 
 **Testing the UI in a browser:** start a dev daemon (`MOA_HOME=<test folder>`, `build/bin/moa_daemon serve --dev`) and `npm --prefix ui run dev`, then open `http://localhost:9245/?daemon=ws://127.0.0.1:<port>&token=<token>` (port and token are in `<MOA_HOME>/state/daemon.json`). Use a test folder whose profiles have `skipPermissions: false`, and **never** answer an agent's safety dialog (bypass warning, folder trust) on the user's behalf.
 
@@ -53,7 +55,7 @@ ui/tests           UI unit tests (node test runner)   scripts/   install + macOS
 - Views: **Terminal** is the terminal alone (typed into directly); **Chat** is the conversation plus the chat bar, its only text input. A provider whose chat is rebuilt from a lagging source implements `providers.BetaTranscript`: its tabs open in Terminal and its Chat is labelled beta. What the agent waits on shows as a card docked above the chat bar, never as an extra input. moa never answers a prompt (folder trust included) on the user's behalf.
 
 ## Never
-- moa **never writes files into the user's project folders**. All moa data lives in `~/.moa` (or `MOA_HOME`) — a session's generated settings and instructions go in `~/.moa/state/sessions/<id>/`, never in an `AGENTS.md` of the user's.
+- moa **never writes files into the user's project folders**. All moa data lives in `~/.moa` (or `MOA_HOME`) — a session's generated settings and instructions go in `~/.moa/state/sessions/<id>/`, never in an `AGENTS.md` of the user's. What must live elsewhere (agy's plugin) is recorded in the footprint manifest (`core/footprint`) the moment it is placed, and removed by `moa_daemon uninstall`; [docs/agents.md](docs/agents.md) lists every such place. Nothing new goes outside `~/.moa` without all three.
 - The daemon ↔ UI protocol is **additive only**: never change or remove an existing message or field.
 - No API keys in moa's config files. Use `${env:NAME}`.
 - Dangerous UI actions (closing a running tab, killing) require confirmation.

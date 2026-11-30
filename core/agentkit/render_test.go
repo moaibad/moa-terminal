@@ -54,3 +54,14 @@ func TestHelpAddsTheWindowNoteOnce(t *testing.T) {
 		t.Errorf("a tool with no usage got %q", h)
 	}
 }
+
+func TestInstructionsCarriesNotes(t *testing.T) {
+	got := New(Tool{Name: "browser"}).WithNotes(Note{Title: "What the user attaches", Body: "Paths, one per line.\n"}).Instructions("")
+	note, tool := strings.Index(got, "## What the user attaches"), strings.Index(got, "## browser")
+	if note < 0 || !strings.Contains(got, "Paths, one per line.") {
+		t.Fatalf("note missing:\n%s", got)
+	}
+	if tool < note {
+		t.Errorf("notes should come before the tools:\n%s", got)
+	}
+}

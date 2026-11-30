@@ -27,6 +27,10 @@ them with your shell tool, as you would any other program.
 	}
 	b.WriteString(".\n`$MOA_SESSION_ID` is already set in this tab, so each command knows\nwhich tab it belongs to.\n")
 
+	for _, n := range k.notes {
+		b.WriteString("\n## " + n.Title + "\n\n" + strings.TrimRight(n.Body, "\n") + "\n")
+	}
+
 	for _, t := range k.tools {
 		b.WriteString("\n## " + t.Name + "\n")
 		if t.Summary != "" {

@@ -23,12 +23,30 @@ type Tool struct {
 	NeedsWindow bool
 }
 
-// Kit is the tools moa offers, in the order they were given.
-type Kit struct{ tools []Tool }
+// Note is something moa tells an agent that is not a command: how what the
+// user attaches in moa reaches it, say. A domain describes it once, like a
+// Tool.
+type Note struct {
+	Title string
+	Body  string
+}
+
+// Kit is the tools moa offers and the notes that go with them, in the order
+// they were given.
+type Kit struct {
+	tools []Tool
+	notes []Note
+}
 
 // New builds the catalogue. A kit with no tools renders no instructions.
 func New(tools ...Tool) Kit {
 	return Kit{tools: append([]Tool(nil), tools...)}
+}
+
+// WithNotes adds notes, rendered before the tools.
+func (k Kit) WithNotes(notes ...Note) Kit {
+	k.notes = append(append([]Note(nil), k.notes...), notes...)
+	return k
 }
 
 // Tools lists the catalogue.
