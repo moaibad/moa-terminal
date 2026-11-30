@@ -1,0 +1,13 @@
+# Themes, window and UI
+
+Themes and the surfaces they set, the frameless window and title bar, and UI-wide notes.
+
+## Themes and window
+
+- Dark themes, picked with the palette icon on the sidebar's rail, which opens a dialog with a live miniature of each (a pick applies at once): **Glass** (default: frosted panels over a soft glow), **Frosted** (see-through: the window is always translucent — macOS vibrancy, built with `-tags private_mac_apis`; Windows 11 Acrylic — and only this theme leaves the page clear, so the desktop shows through blurred), **Graphite** (flat), **Floating** (two soft cards), **OLED** (pure black). Semi-monochrome: providers are told apart by their own logos (Claude, Antigravity, OpenCode) in one color, not by color; red stays for warnings. Menus, dialogs, pickers and dropdowns share one surface per theme (`--pop-bg`, `--pop-blur`, `--pop-border`, `--pop-radius`, `--pop-shadow`, and `--scrim` behind dialogs); Frosted makes it like its panels (white glass tint, the same border, rim and radius) rather than a dark box. Dropdowns are moa's own (`core/ui/Select.svelte`), never the system's. Anything still on its way shows `core/ui/Spinner.svelte` (a gradient arc round a faint track, an optional shimmering label), never a bare "Loading…". A theme is CSS tokens (`ui/src/styles/themes/<id>.css`) plus one entry in `ui/src/modules/themes/registry.ts` (which also holds its terminal colors); the pick is kept in `ui.json`. The window is frameless: moa draws its own title bar above both panels (the mark and wordmark, then where you are: the active tab's project › conversation with its agent, model and state; on the right how many sessions run and how many need you (a click shows the first), then minimise / maximise / close; the sidebar toggle sits in the sidebar, next to Add (on the rail when collapsed)); its empty part and the tab bar's move the window, and a double click maximises or restores it. The mark is the pixel head of the owner's manto-nih portfolio in grays (`ui/src/core/ui/MoaMark.svelte`, the same pixels as `build/appicon.png` and `build/windows/icon.ico`, whose small sizes are the bare pixel art at whole-pixel scales).
+
+## Notes
+
+- An xterm instance is created when a tab is first shown (the daemon replays the screen) and disposed when the tab closes. WebGL only for the visible terminal.
+- Agent output in the chat is sanitized with DOMPurify, with forms, inputs, buttons and `style` forbidden; a code block's Copy control is a `span`.
+- Shortcuts: `Ctrl+Tab`, `Ctrl+Shift+Tab`, `Ctrl+Shift+B` (sidebar), `Ctrl+Shift+M` (Chat/Terminal), Enter / Shift+Enter in the chat bar, Esc on an empty chat bar = Stop. `Ctrl+W`, `Ctrl+F`, `Ctrl+B` are left to the TUIs.

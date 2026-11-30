@@ -4,7 +4,7 @@ What moa tells the agents it runs, how each one hears it, and everything moa pla
 
 ## What agents are told
 
-An agent only uses what it was told about. `core/agentkit` is the one catalogue of what moa lets a session's agent do (PLAN 6c), and `moa_daemon guide` prints it exactly as the agents read it:
+An agent only uses what it was told about. `core/agentkit` is the one catalogue of what moa lets a session's agent do (how it is built: below), and `moa_daemon guide` prints it exactly as the agents read it:
 
 ```
 moa_daemon guide
@@ -17,6 +17,21 @@ It holds:
 - **Tools** (`agentkit.Tool`), the `moa_daemon` commands. Today: `browser` (`core/browser/tool.go`), whose usage is also its `--help`.
 
 To add a tool or a note: the domain describes it once, and `agentKit()` in `cmd/moa_daemon/modules.go` gets one more entry. Every agent below then hears of it, through the same text.
+
+## How the kit is built
+
+An agent only uses what it was told about: `moa_daemon browser …` existed for a while before any agent knew of it. `core/agentkit` is the one catalogue of what moa itself lets a session's agent do, and the one place that tells it.
+
+- A domain describes itself once: `browser.Tool()` returns `agentkit.Tool{Name, Summary, Usage, NeedsWindow}`. `Tool.Help()` is what both `moa_daemon browser --help` and the agent read, so the two can never drift apart.
+- The catalogue is assembled in `cmd/moa_daemon/modules.go` (`agentKit()`: `agentkit.New(browser.Tool()).WithNotes(attachments.Note())`), so agentkit imports no domain and a deleted folder takes its line with it. Notes (`agentkit.Note`) are what is not a command: how attachments and picked elements reach the agent.
+- `moa_daemon guide` prints the kit exactly as agents read it.
+- `Kit.Instructions(daemonExe)` renders it as markdown: what moa is, that `$MOA_SESSION_ID` is already set, the full path of `moa_daemon`, then one section per tool. It is rendered once at daemon start and handed to the session manager (`WithInstructions`), which passes it to every launch as `providers.LaunchRequest.Instructions`.
+- Each provider delivers it however its CLI can, writing `~/.moa/state/sessions/<id>/moa-instructions.md` (`providers.WriteInstructions`):
+  - **claude:** merged with the user's `~/.moa/config/claude/append-prompt.md` into that one file, passed as `--append-system-prompt-file`. moa's text first, the user's after it; a second flag is undocumented, so there is one file.
+  - **opencode:** the file's path is appended to `instructions` in `OPENCODE_CONFIG_CONTENT`, keeping the user's own entries and their order. opencode has no `--append-system-prompt`.
+  - **agy:** has no flag for an extra system prompt, so moa installs an agy **plugin** whose rule, active only when `MOA_SESSION_ID` is set, tells it to run `moa_daemon guide` (verified 2026-11-30; `core/providers/agy/plugin.go`, docs/agents.md). It lives outside `~/.moa`, so it is recorded in the footprint manifest and `moa_daemon uninstall` removes it.
+  - **shell:** a terminal tab with no agent; nothing to tell.
+- `~/.moa/bin` goes first on every session's PATH when it exists, so `moa_daemon` runs by name. The instructions carry the absolute path too, for a profile that rebuilds PATH or a build that was never installed.
 
 ## How each agent hears it
 
@@ -46,7 +61,7 @@ All of moa's data lives in `~/.moa` (or `MOA_HOME`). What must live elsewhere is
 | agy plugin `moa` | `~/.gemini/config/plugins/moa`, and its key in `~/.gemini/config/config.json` | the daemon, when an agy tab starts; **recorded in the footprint manifest** | `agy plugin uninstall moa` (removes both); without agy, the folder alone |
 | Start Menu shortcut (Windows) | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\moa.lnk` | `scripts/install.ps1` | deleted |
 | moa.app (macOS) | `~/Applications/moa.app` | `wails task install` | deleted |
-| Browser pane data (macOS 14+) | under `~/Library/WebKit` (WebKit picks the place; PLAN 6b) | WebKit | **not yet**: no public API names its folder |
+| Browser pane data (macOS 14+) | under `~/Library/WebKit` (WebKit picks the place; [browser.md](browser.md)) | WebKit | **not yet**: no public API names its folder |
 
 Not moa's, and never removed: the agents' own conversations, history and settings (`~/.claude`, `~/.gemini`, opencode's data). They belong to the user, whether moa started them or not.
 
@@ -65,4 +80,4 @@ A dev or test home (`MOA_HOME`) removes only its own folder and its own footprin
 
 ## Notes
 
-- `agy -p /help` and `agy -p /usage`, which moa runs, leave no conversation in agy's history. Run from Git Bash they do: MSYS turns `/help` into `C:/Program Files/Git/help`, which agy takes as a prompt and saves (found 2026-11-30 while testing; the same MSYS rewrite `cygpath -u` undoes for `moa_daemon browser`, PLAN 6b).
+- `agy -p /help` and `agy -p /usage`, which moa runs, leave no conversation in agy's history. Run from Git Bash they do: MSYS turns `/help` into `C:/Program Files/Git/help`, which agy takes as a prompt and saves (found 2026-11-30 while testing; the same MSYS rewrite `cygpath -u` undoes for `moa_daemon browser`, [browser.md](browser.md)).

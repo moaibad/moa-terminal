@@ -1,7 +1,7 @@
 # AGENTS.md — development rules for moa
 
 `moa` is a lightweight personal desktop app that runs several CLI agent sessions (claude, agy, opencode) in tabs, plus plain shell tabs. Each tab shows a **Chat** view or a **Terminal** view, with one shared chat bar, and can open a **Browser** pane beside it. Sessions are owned by a Go daemon (`moa_daemon`); the window is Wails (`moa`).
-The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being built yet go in [IDEAS.md](IDEAS.md) — write them down, don't build them.
+The design is in [docs/](docs/README.md): one file per topic, indexed in `docs/README.md`, with [docs/PLAN.md](docs/PLAN.md) as the summary and locked decisions. Read the topic your change touches, and update it (or add a file and a row to the index) in the same change. Ideas that are not being built yet go in [IDEAS.md](IDEAS.md) — write them down, don't build them.
 
 **Language:** everything in the repo is English — UI text, error messages, comments, docs.
 
