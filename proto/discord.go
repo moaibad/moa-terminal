@@ -14,6 +14,16 @@ type DiscordSettings struct {
 	// them on.
 	HideModel bool `json:"hideModel,omitempty"`
 	HideState bool `json:"hideState,omitempty"`
+	// ModelIn is where the model shows: "" (the provider logo's tooltip,
+	// seen on hover) or "status" (in the status line, always seen).
+	ModelIn string `json:"modelIn,omitempty"`
+	// Sessions is how many sessions the status line says: "" (the real
+	// number), "fixed" (SessionCount) or "hidden".
+	Sessions     string `json:"sessions,omitempty"`
+	SessionCount int    `json:"sessionCount,omitempty"`
+	// ElapsedOffset is minutes added to the "elapsed" timer, which starts
+	// at the oldest running session.
+	ElapsedOffset int `json:"elapsedOffset,omitempty"`
 	// HiddenProjects are project ids whose sessions are never named.
 	HiddenProjects []string        `json:"hiddenProjects"`
 	Buttons        []DiscordButton `json:"buttons"`

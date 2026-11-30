@@ -5,6 +5,12 @@ export type DiscordShow = "project" | "title" | "none";
 export interface DiscordButton { label: string; url: string }
 export interface DiscordSettings {
   enabled: boolean; show: DiscordShow; hideModel?: boolean; hideState?: boolean;
+  /** "" : the model is the provider logo's tooltip; "status": in the status line. */
+  modelIn?: "" | "status";
+  /** "": the real number of sessions; "fixed": sessionCount; "hidden". */
+  sessions?: "" | "fixed" | "hidden"; sessionCount?: number;
+  /** Minutes added to the elapsed timer. */
+  elapsedOffset?: number;
   hiddenProjects: string[]; buttons: DiscordButton[];
 }
 export interface DiscordPreview {
@@ -43,4 +49,21 @@ export function buttonSlots(saved: DiscordButton[]): DiscordButton[] {
   const out = saved.slice(0, 2).map((b) => ({ ...b }));
   while (out.length < 2) out.push({ label: "", url: "" });
   return out;
+}
+
+/** The timer offset as the dialog edits it: whole hours and minutes. */
+export function offsetParts(min = 0): { h: number; m: number } {
+  return { h: Math.floor(min / 60), m: min % 60 };
+}
+
+/** Hours and minutes as typed, back to minutes: blanks are 0, minutes past
+ *  59 carry into hours, and the total stays within 0..999 hours. */
+export function offsetMinutes(h: number, m: number): number {
+  const n = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.floor(v)) : 0);
+  return Math.min(n(h) * 60 + n(m), 999 * 60);
+}
+
+/** A typed session count, kept to what the daemon takes (1..999). */
+export function sessionCount(v: number): number {
+  return Number.isFinite(v) ? Math.min(999, Math.max(1, Math.floor(v))) : 1;
 }

@@ -141,3 +141,43 @@ func TestToActivity(t *testing.T) {
 		t.Fatalf("%+v", a)
 	}
 }
+
+func TestBuildModelInStatus(t *testing.T) {
+	p := Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.ModelIn = ModelInStatus }))
+	if p.State != "Working · Opus 5.5 · 3 sessions" || p.SmallText != "Claude Code" {
+		t.Fatalf("%+v", p)
+	}
+	// Hidden wins over where it would go.
+	p = Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.ModelIn, s.HideModel = ModelInStatus, true }))
+	if strings.Contains(p.State, "Opus") || strings.Contains(p.SmallText, "Opus") {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestBuildSessionCount(t *testing.T) {
+	cases := []struct {
+		mod  func(*proto.DiscordSettings)
+		want string
+	}{
+		{func(s *proto.DiscordSettings) { s.Sessions, s.SessionCount = SessionsFixed, 12 }, "Working · 12 sessions"},
+		{func(s *proto.DiscordSettings) { s.Sessions, s.SessionCount = SessionsFixed, 1 }, "Working · 1 session"},
+		{func(s *proto.DiscordSettings) { s.Sessions = SessionsHidden }, "Working"},
+	}
+	for _, c := range cases {
+		if p := Build(sample(), "a", settings(c.mod)); p.State != c.want {
+			t.Errorf("state = %q, want %q", p.State, c.want)
+		}
+	}
+	// Nothing left to say: no state line at all, not an empty one.
+	p := Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.Sessions, s.HideState = SessionsHidden, true }))
+	if p.State != "" {
+		t.Fatalf("state = %q", p.State)
+	}
+}
+
+func TestBuildElapsedOffset(t *testing.T) {
+	p := Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.ElapsedOffset = 3*60 + 15 }))
+	if want := t0.Add(-(3*time.Hour + 15*time.Minute)).Unix(); p.Start != want {
+		t.Fatalf("start = %d, want %d", p.Start, want)
+	}
+}

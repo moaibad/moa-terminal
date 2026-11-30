@@ -52,6 +52,16 @@ const (
 	ShowNone    = "none"
 )
 
+// Choices of proto.DiscordSettings.ModelIn and .Sessions; "" is the default
+// of each (the tooltip, the real number).
+const (
+	ModelInStatus  = "status"
+	SessionsFixed  = "fixed"
+	SessionsHidden = "hidden"
+	maxSessions    = 999
+	maxOffset      = 999 * 60 // minutes
+)
+
 // Discord's limits: longer text, or text under two characters, makes it
 // reject the whole activity.
 const (
@@ -106,10 +116,15 @@ func Build(tabs []Tab, focus string, s proto.DiscordSettings) *proto.DiscordPrev
 			parts = append(parts, l)
 		}
 	}
-	if len(tabs) == 1 {
-		parts = append(parts, "1 session")
-	} else {
-		parts = append(parts, fmt.Sprintf("%d sessions", len(tabs)))
+	if pick.Model != "" && !s.HideModel && s.ModelIn == ModelInStatus {
+		parts = append(parts, pick.Model)
+	}
+	if n, ok := sessionCount(len(tabs), s); ok {
+		if n == 1 {
+			parts = append(parts, "1 session")
+		} else {
+			parts = append(parts, fmt.Sprintf("%d sessions", n))
+		}
 	}
 	p.State = clip(strings.Join(parts, " · "), maxText)
 
@@ -120,19 +135,33 @@ func Build(tabs []Tab, focus string, s proto.DiscordSettings) *proto.DiscordPrev
 		}
 	}
 	if !start.IsZero() {
-		p.Start = start.Unix()
+		p.Start = start.Add(-time.Duration(s.ElapsedOffset) * time.Minute).Unix()
 	}
 
 	if _, ok := assetKeys[pick.Provider]; ok {
 		p.Provider = pick.Provider
 		small := providerNames[pick.Provider]
-		if pick.Model != "" && !s.HideModel {
+		if pick.Model != "" && !s.HideModel && s.ModelIn != ModelInStatus {
 			small += " · " + pick.Model
 		}
 		p.SmallText = clip(small, maxText)
 	}
 	p.Buttons = buttons(s.Buttons)
 	return p
+}
+
+// sessionCount is the number the status line says, if any: the user may
+// set their own, or leave it out.
+func sessionCount(real int, s proto.DiscordSettings) (int, bool) {
+	switch s.Sessions {
+	case SessionsHidden:
+		return 0, false
+	case SessionsFixed:
+		if s.SessionCount >= 1 {
+			return s.SessionCount, true
+		}
+	}
+	return real, true
 }
 
 func details(t Tab, s proto.DiscordSettings) string {

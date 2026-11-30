@@ -7,7 +7,7 @@
   import MoaMark from "../../core/ui/MoaMark.svelte";
   import ProviderLogo from "../../core/ui/ProviderLogo.svelte";
   import { config } from "../profiles/store.svelte";
-  import { buttonSlots, elapsed, statusText, type DiscordSettings, type DiscordShow } from "./presence";
+  import { buttonSlots, elapsed, offsetMinutes, offsetParts, sessionCount, statusText, type DiscordSettings, type DiscordShow } from "./presence";
   import { discord, saveDiscord } from "./store.svelte";
 
   let { onclose }: { onclose: () => void } = $props();
@@ -19,6 +19,9 @@
   const projects = $derived((config.snap?.projects ?? []).filter((p) => !p.scratch));
 
   let slots = $state(buttonSlots([]));
+  let count = $state(1);
+  let offH = $state(0);
+  let offM = $state(0);
   let error = $state("");
   let now = $state(Date.now());
 
@@ -28,6 +31,8 @@
   $effect(() => {
     if (settings && !filled) {
       slots = buttonSlots(settings.buttons);
+      count = settings.sessionCount || 1;
+      ({ h: offH, m: offM } = offsetParts(settings.elapsedOffset));
       filled = true;
     }
   });
@@ -37,20 +42,52 @@
     return () => clearInterval(t);
   });
 
-  async function save(change: Partial<DiscordSettings>) {
+  // Each save carries the ones before it and goes out after them: built
+  // from the last snapshot alone, a second click before the first came
+  // back sent the old value of the first and undid it (seen in testing).
+  let unsaved: DiscordSettings | null = null;
+  let queue: Promise<unknown> = Promise.resolve();
+  function save(change: Partial<DiscordSettings>) {
     if (!settings) return;
     error = "";
-    try {
-      await saveDiscord({ ...settings, ...change });
-    } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
-    }
+    const next = { ...(unsaved ?? settings), ...change };
+    unsaved = next;
+    queue = queue.then(async () => {
+      try {
+        await saveDiscord(next);
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+      } finally {
+        if (unsaved === next) unsaved = null;
+      }
+    });
   }
 
   function toggleHidden(id: string, hidden: boolean) {
     const rest = (settings?.hiddenProjects ?? []).filter((p) => p !== id);
     void save({ hiddenProjects: hidden ? [...rest, id] : rest });
   }
+
+  function saveCount() {
+    count = sessionCount(count);
+    void save({ sessions: "fixed", sessionCount: count });
+  }
+
+  function saveOffset() {
+    const total = offsetMinutes(offH, offM);
+    ({ h: offH, m: offM } = offsetParts(total));
+    void save({ elapsedOffset: total });
+  }
+
+  const modelPlaces: { id: "" | "status"; label: string }[] = [
+    { id: "status", label: "In the status line" },
+    { id: "", label: "On the logo (hover)" },
+  ];
+  const sessionModes: { id: "" | "fixed" | "hidden"; label: string }[] = [
+    { id: "", label: "Real number" },
+    { id: "fixed", label: "Custom" },
+    { id: "hidden", label: "Hidden" },
+  ];
 
   const shows: { id: DiscordShow; label: string }[] = [
     { id: "project", label: "Project name" },
@@ -78,6 +115,39 @@
           </div>
           <label class="row"><input type="checkbox" checked={!settings.hideState} onchange={(e) => save({ hideState: !e.currentTarget.checked })} /> What the agent is doing (working, waiting for you)</label>
           <label class="row"><input type="checkbox" checked={!settings.hideModel} onchange={(e) => save({ hideModel: !e.currentTarget.checked })} /> The model</label>
+          {#if !settings.hideModel}
+            <div class="seg sub" role="radiogroup" aria-label="Where the model shows">
+              {#each modelPlaces as m (m.id)}
+                <button class="ghost" role="radio" aria-checked={(settings.modelIn ?? "") === m.id} class:on={(settings.modelIn ?? "") === m.id} onclick={() => save({ modelIn: m.id })}>{m.label}</button>
+              {/each}
+            </div>
+          {/if}
+        </div>
+
+        <div class="group">
+          <div class="label">Sessions and timer</div>
+          <div class="field">
+            <span class="fname">Sessions</span>
+            <div class="seg" role="radiogroup" aria-label="How many sessions it says">
+              {#each sessionModes as m (m.id)}
+                <button class="ghost" role="radio" aria-checked={(settings.sessions ?? "") === m.id} class:on={(settings.sessions ?? "") === m.id}
+                  onclick={() => (m.id === "fixed" ? saveCount() : save({ sessions: m.id }))}>{m.label}</button>
+              {/each}
+            </div>
+          </div>
+          {#if settings.sessions === "fixed"}
+            <div class="field indent">
+              <span class="unit">Show</span>
+              <input class="num" type="number" min="1" max="999" bind:value={count} onchange={saveCount} aria-label="Number of sessions to show" />
+              <span class="unit">{count === 1 ? "session" : "sessions"}</span>
+            </div>
+          {/if}
+          <div class="field">
+            <span class="fname">Timer</span>
+            <input class="num" type="number" min="0" max="999" bind:value={offH} onchange={saveOffset} aria-label="Hours already elapsed" /><span class="unit">h</span>
+            <input class="num" type="number" min="0" max="59" bind:value={offM} onchange={saveOffset} aria-label="Minutes already elapsed" /><span class="unit">m</span>
+          </div>
+          <div class="faint hint indent">Already elapsed when the first session starts.</div>
         </div>
 
         {#if projects.length}
@@ -159,6 +229,14 @@
   .seg { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 9px; align-self: flex-start; }
   .seg button { padding: 4px 10px; border-radius: 7px; font-size: 12px; color: var(--text-2); }
   .seg button.on { background: var(--bg-3); color: var(--text); }
+  .seg.sub { margin-left: 24px; }
+  .field { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .fname { width: 64px; font-size: 13px; color: var(--text-2); }
+  .num { width: 58px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 12px; color: var(--text-3); margin-right: 4px; }
+  /* Lined up with the controls, past the name column: .fname and its gap. */
+  .indent { margin-left: 70px; }
+  .hint { font-size: 11px; }
   .projects { display: flex; flex-direction: column; gap: 5px; max-height: 120px; overflow: auto; }
   .btnrow { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px; }
   .btnrow input { min-width: 0; }

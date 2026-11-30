@@ -20,6 +20,17 @@ func normalize(s proto.DiscordSettings) proto.DiscordSettings {
 	if s.Buttons == nil {
 		s.Buttons = []proto.DiscordButton{}
 	}
+	if s.ModelIn != ModelInStatus {
+		s.ModelIn = ""
+	}
+	switch s.Sessions {
+	case SessionsFixed:
+		s.SessionCount = min(max(s.SessionCount, 1), maxSessions)
+	case SessionsHidden:
+	default:
+		s.Sessions = ""
+	}
+	s.ElapsedOffset = min(max(s.ElapsedOffset, 0), maxOffset)
 	return s
 }
 
@@ -30,6 +41,23 @@ func validate(s proto.DiscordSettings) (proto.DiscordSettings, error) {
 	case ShowProject, ShowTitle, ShowNone:
 	default:
 		return s, errors.New("show must be project, title or none")
+	}
+	switch s.ModelIn {
+	case "", ModelInStatus:
+	default:
+		return s, errors.New(`the model goes in the tooltip ("") or the status line ("status")`)
+	}
+	switch s.Sessions {
+	case "", SessionsHidden:
+	case SessionsFixed:
+		if s.SessionCount < 1 || s.SessionCount > maxSessions {
+			return s, errors.New("the number of sessions must be 1 to 999")
+		}
+	default:
+		return s, errors.New("sessions must be real (\"\"), fixed or hidden")
+	}
+	if s.ElapsedOffset < 0 || s.ElapsedOffset > maxOffset {
+		return s, errors.New("the timer can start at most 999 hours in")
 	}
 	var kept []proto.DiscordButton
 	for _, b := range s.Buttons {
