@@ -131,16 +131,16 @@ moa/
 │   ├── home/  logging/  config/  launcher/  acp/  pty/ (ConPTY + Job Object)
 │   ├── providers/           api.go, screen.go, text.go, models.go, registry/, claude/, agy/, opencode/
 │   ├── sessions/            manager, session, remove, tail, ring buffer, keys
-│   ├── history/  models/  usage/  transcript/  prompts/  commands/  files/  attachments/
+│   ├── history/  models/  usage/  transcript/  prompts/  commands/  files/  attachments/  discord/
 ├── daemon/                  server, auth, discovery, instance lock, Job Object, rpc/
 ├── client/                  discover/ping/ingest
 ├── app/                     Wails service: EnsureDaemon, AddProject, OpenConfigFolder, Info
-├── proto/                   contract: version, config, session, input, history, models, commands, attachments, usage, transcript, prompts
+├── proto/                   contract: version, config, session, input, history, models, commands, attachments, usage, transcript, prompts, discord
 ├── version/  scripts/install.ps1  build/ (icon, manifest, wails dev config)
 └── ui/src/
     ├── core/                rpc.ts, stream.ts, wails.ts, types.ts, modules.ts, ui/ (Icon, Dialog, ProviderChip)
     └── modules/             connection, layout, profiles, projects, history, usage, models, permissions, commands, attachments, tabs,
-                             terminal, chat, chatbar, prompts
+                             terminal, chat, chatbar, prompts, discord
 ```
 
 ## 5. moa data: `~/.moa\`
@@ -154,7 +154,7 @@ moa/
 │   ├── agy\        settings.json                               (optional)
 │   └── opencode\   opencode.json                               (optional; default: the user's own config)
 ├── device.json     { "codeRoot": "D:\\Code", "binaries": { "claude": "", "agy": "", "opencode": "" } }
-├── state\          daemon.json, daemon.log, ui.json, usage.json, sessions\<id>\, webview\
+├── state\          daemon.json, daemon.log, ui.json, usage.json, discord.json, sessions\<id>\, webview\
 └── dev\            same layout, used by `wails3 task dev`
 ```
 
@@ -226,6 +226,17 @@ The pane loads the first port by itself (or the one remembered with "Always" for
 - The page never opens or moves for an agent: a dot on the Browser button tells the user.
 - Under Git Bash (claude's Bash tool on Windows), MSYS rewrites a `/path` argument to `C:/Program Files/Git/path`; the command turns it back with `cygpath -u`.
 
+## 6d. Discord presence
+
+While sessions run, moa can show them on the user's Discord profile ("Playing moa"). Off until turned on in Settings → Discord presence; the choice is per machine (`state/discord.json`).
+
+- **Transport:** the Discord desktop app's local RPC, never Discord's servers: `discord-ipc-0…9` as a Unix socket (`$XDG_RUNTIME_DIR`, `$TMPDIR`, `/tmp`, and the Flatpak/Snap folders inside them) or a Windows named pipe, opened for overlapped I/O so the reply reader never blocks a write. Frames are an 8-byte header (opcode, length; little-endian) and JSON: a handshake with moa's application id (`discord.ClientID`, not a secret), then `SET_ACTIVITY` with the daemon's pid, so Discord drops the presence by itself when the daemon exits.
+- **What it shows:** the tab the window shows (`discord.focus`), else the session that printed last. *Details:* "Working on <project>", the conversation's title, or "Using moa", as the user chose; a project on the hidden list is never named. *State:* the busiest tab's state (waiting for you > working > idle; terminals have none) and the number of sessions. The timer starts at the oldest running session. The large image is `moa`; the small one is the provider's (`claude`, `opencode`, `agy`, `terminal`) with the model as its tooltip. Up to two link buttons. Nothing running: the presence is cleared.
+- **Pace:** checked every 2 s; a change goes out at most every 15 s (Discord takes 5 updates per 20 s). A tab's state counts only once it has lasted 5 s, so a working/idle flicker never reaches Discord. Discord closed: retried every 30 s, silently; the dialog says so.
+- **State:** waiting = an open prompt or a hook's "needs input" (`prompts.Module.Waiting`), working = the rename's busy signal; both are injected in `modules.go`, so `core/discord` imports neither.
+- A dev daemon never connects: two daemons would fight over one presence.
+- The dialog's preview is the daemon's own `Build` output, so it is exactly what friends see.
+
 ## 7. Sessions & daemon
 - Each session runs in ConPTY inside a Job Object (kill-on-close); the daemon itself sits in a kill-on-close job, so agents never outlive it. Helper processes (`agy acp`, `agy models`, `agy -p /usage`, `opencode models`, a temporary `opencode serve`) run in their own kill-on-close jobs with a `WaitDelay`.
 - Closing a tab waits for its agent to exit before its state is deleted; a history delete stops if the open tab's agent didn't exit.
@@ -264,7 +275,9 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | `browser.act` | `{sessionId, action, args?}` (from `moa_daemon browser`) | `{text?, data?, mime?}` once the window answered |
 | `browser.request` (event) / `browser.reply` | `{id, sessionId, action, args?}` / `{id, text?, data?, mime?, error?}` | the window acts on its Browser pane for an agent |
 | `prompts.get` / `prompts.answer` / `prompts.dismiss` | `{id}` / `{sessionId, promptId, optionId?, text?}` / `{id}` | |
-| events | | `session.created/updated/removed`, `usage.updated`, `transcript.update`, `prompts.update` |
+| `discord.get` / `discord.set` | – / `{enabled, show, hideModel?, hideState?, hiddenProjects[], buttons[{label, url}]}` | `{settings, status{state, user?, error?}, preview?}` |
+| `discord.focus` | `{sessionId}` (the tab on screen, "" for none) | – |
+| events | | `session.created/updated/removed`, `usage.updated`, `transcript.update`, `prompts.update`, `discord.updated` |
 
 PTY stream: `GET /ws/session/{id}?token=` — binary frames both ways (replay first), plus a JSON text frame `{"type":"resize","cols","rows"}`.
 Ingest: `POST /ingest?kind=hook|statusline&session=<moa id>` with header `X-Moa-Token`; the body is the agent's original JSON.

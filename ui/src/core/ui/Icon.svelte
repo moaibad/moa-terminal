@@ -24,6 +24,7 @@
   import File from "@lucide/svelte/icons/file";
   import Folder from "@lucide/svelte/icons/folder";
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
+  import Gamepad2 from "@lucide/svelte/icons/gamepad-2";
   import Gauge from "@lucide/svelte/icons/gauge";
   import Globe from "@lucide/svelte/icons/globe";
   import GlobeOff from "@lucide/svelte/icons/globe-off";
@@ -70,6 +71,7 @@
     file: File,
     folder: Folder,
     "folder-plus": FolderPlus,
+    gamepad: Gamepad2,
     gauge: Gauge,
     globe: Globe,
     "globe-off": GlobeOff,

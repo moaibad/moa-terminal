@@ -123,6 +123,15 @@ func (m *Module) update(id string) proto.PromptsUpdate {
 	return proto.PromptsUpdate{SessionID: id, Prompts: ps, NeedsInput: st.needsInput && len(st.prompts) == 0}
 }
 
+// Waiting is whether the session's agent waits on the user: a question or
+// permission prompt is open, or its hooks said it needs input.
+func (m *Module) Waiting(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	st, ok := m.state[id]
+	return ok && (len(st.prompts) > 0 || st.needsInput)
+}
+
 func (m *Module) broadcast(id string) {
 	if m.router != nil {
 		m.router.Broadcast("prompts.update", m.update(id))

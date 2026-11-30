@@ -78,7 +78,7 @@ func serve(args []string) int {
 
 	exe, _ := os.Executable()
 	router := rpc.NewRouter(log)
-	w := wire(paths, exe, log)
+	w := wire(paths, exe, *dev, log)
 	for _, m := range w.modules {
 		m.Register(router)
 		log.Debug("module registered", "name", m.Name())

@@ -28,7 +28,7 @@ The full design is in [docs/PLAN.md](docs/PLAN.md). Ideas that are not being bui
 ```
 cmd/moa            Wails app (thin)            cmd/moa_daemon   daemon + hook/statusline subcommands
 core/<domain>      logic, one folder per domain (config, launcher, providers, sessions, history,
-                   usage, models, commands, files, attachments, transcript, prompts, acp, pty, home, logging)
+                   usage, models, commands, files, attachments, transcript, prompts, discord, acp, pty, home, logging)
 daemon/ (+rpc/)    transport: HTTP/WS, token, lifecycle, module router
 client/            daemon client      app/   Wails service      proto/   daemon ↔ UI contract
 ui/src/core        rpc, stream, base components      ui/src/modules/<domain>   UI per domain
@@ -37,7 +37,7 @@ ui/src/core        rpc, stream, base components      ui/src/modules/<domain>   U
 ## Modularity rules
 1. **One domain = one folder** in `core/`, plus `proto/<domain>.go` and `ui/src/modules/<domain>/` when it has UI.
 2. Go modules implement `rpc.Module` (`Name()`, `Register(*rpc.Router)`). Message names are prefixed with the domain (`session.create`, `history.list`).
-3. Dependencies point one way: `transcript/prompts/history/usage/models/commands/files/attachments/sessions → providers → acp/pty/launcher/config → home/logging`. `daemon/` and `proto/` **must not** import `core/`.
+3. Dependencies point one way: `transcript/prompts/history/usage/models/commands/files/attachments/discord/sessions → providers → acp/pty/launcher/config → home/logging`. `daemon/` and `proto/` **must not** import `core/`.
 4. **Add a feature** = new folder + 1 line in `cmd/moa_daemon/modules.go` (+ `ui/src/core/modules.ts`). **Remove a feature** = delete the folder and that line.
 5. **Add a provider** = `core/providers/<name>/` + 1 line in `core/providers/registry/registry.go`. Capabilities (history, usage, transcript, prompts) are optional interfaces.
 

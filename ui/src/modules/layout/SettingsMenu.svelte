@@ -1,10 +1,13 @@
 <script lang="ts">
-  // The rail's settings button: open the config folder, reload the config.
+  // The rail's settings button: open the config folder, reload the config,
+  // the Discord presence.
   import Icon from "../../core/ui/Icon.svelte";
+  import DiscordDialog from "../discord/DiscordDialog.svelte";
   import { openConfigFolder } from "../../core/wails";
   import { config, loadConfig } from "../profiles/store.svelte";
 
   let open = $state(false);
+  let discordOpen = $state(false);
   let root = $state<HTMLDivElement>();
 
   function run(fn: () => unknown) {
@@ -27,9 +30,12 @@
     <div class="menu moa-pop" role="menu">
       <button class="ghost opt" role="menuitem" onclick={() => run(openConfigFolder)}><Icon name="folder" size={14} /> Open config folder</button>
       <button class="ghost opt" role="menuitem" onclick={() => run(loadConfig)} disabled={config.loading}><Icon name="refresh" size={14} /> Reload config</button>
+      <button class="ghost opt" role="menuitem" onclick={() => run(() => (discordOpen = true))}><Icon name="gamepad" size={14} /> Discord presence…</button>
     </div>
   {/if}
 </div>
+
+{#if discordOpen}<DiscordDialog onclose={() => (discordOpen = false)} />{/if}
 
 <style>
   .wrap { position: relative; }

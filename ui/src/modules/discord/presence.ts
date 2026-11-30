@@ -1,0 +1,46 @@
+// The Discord presence as the daemon describes it (proto/discord.go), and
+// the text the settings dialog shows for it.
+
+export type DiscordShow = "project" | "title" | "none";
+export interface DiscordButton { label: string; url: string }
+export interface DiscordSettings {
+  enabled: boolean; show: DiscordShow; hideModel?: boolean; hideState?: boolean;
+  hiddenProjects: string[]; buttons: DiscordButton[];
+}
+export interface DiscordPreview {
+  details?: string; state?: string; provider?: string; smallText?: string; start?: number; buttons?: DiscordButton[];
+}
+export interface DiscordStatus { state: "off" | "dev" | "connecting" | "noDiscord" | "connected" | "error"; user?: string; error?: string }
+export interface DiscordSnapshot { settings: DiscordSettings; status: DiscordStatus; preview: DiscordPreview | null }
+
+/** One line for the connection, and whether it is good news. */
+export function statusText(s: DiscordStatus): { text: string; tone: "ok" | "warn" | "idle" } {
+  switch (s.state) {
+    case "connected":
+      return s.error ? { text: `Discord rejected the presence: ${s.error}`, tone: "warn" } : { text: `Connected as ${s.user || "you"}`, tone: "ok" };
+    case "connecting":
+      return { text: "Connecting to Discord…", tone: "idle" };
+    case "noDiscord":
+      return { text: "Discord is not running. moa connects once it opens.", tone: "warn" };
+    case "error":
+      return { text: s.error || "Discord refused the connection", tone: "warn" };
+    case "dev":
+      return { text: "A dev daemon never connects to Discord", tone: "idle" };
+  }
+  return { text: "Off", tone: "idle" };
+}
+
+/** Discord's "elapsed" timer: 05:09, or 1:02:03 past an hour. */
+export function elapsed(startSec: number, nowMs: number): string {
+  const total = Math.max(0, Math.floor(nowMs / 1000) - startSec);
+  const h = Math.floor(total / 3600), m = Math.floor((total % 3600) / 60), s = total % 60;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return h ? `${h}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+}
+
+/** The two button slots the dialog edits, filled from the saved ones. */
+export function buttonSlots(saved: DiscordButton[]): DiscordButton[] {
+  const out = saved.slice(0, 2).map((b) => ({ ...b }));
+  while (out.length < 2) out.push({ label: "", url: "" });
+  return out;
+}

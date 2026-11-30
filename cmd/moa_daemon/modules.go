@@ -8,6 +8,7 @@ import (
 	"moa/core/browser"
 	"moa/core/commands"
 	"moa/core/config"
+	"moa/core/discord"
 	"moa/core/files"
 	"moa/core/history"
 	"moa/core/home"
@@ -30,7 +31,7 @@ type wiring struct {
 
 // wire builds every module. To add a feature: one line in the modules list.
 // To remove one: delete its line (the compiler shows what depended on it).
-func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
+func wire(paths home.Paths, daemonExe string, dev bool, log *slog.Logger) wiring {
 	var cfg *config.Service
 	deps := providers.Deps{
 		Paths:     paths,
@@ -48,6 +49,7 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 	reg := registry.New(deps)
 	cfg = config.NewService(paths, func() func(string) string { return launcher.UserEnv().Get }, reg.Capabilities).WithPermissions(reg.Permissions)
 	sess := sessions.NewManager(cfg, reg, launcher.UserEnv, log)
+	prm := prompts.New(sess, log)
 
 	return wiring{
 		sessions: sess,
@@ -76,14 +78,30 @@ func wire(paths home.Paths, daemonExe string, log *slog.Logger) wiring {
 			usage.New(cfg, reg, sess, log),
 			models.New(cfg, reg),
 			transcript.New(sess, log),
-			prompts.New(sess, log),
+			prm,
 			commands.New(sess, log),
 			files.New(sess, log),
 			attachments.New(paths, log),
 			ports.New(sess),
 			browser.New(func(id string) bool { _, ok := sess.Get(id); return ok }, log),
+			discord.New(discord.Options{Config: cfg, Sessions: sess, State: func(s *sessions.Session) discord.AgentState { return agentState(s, prm) }, Dev: dev, Log: log}),
 		},
 	}
+}
+
+// agentState is a tab's state for the Discord presence: waiting on the
+// user beats the output signal, and a plain terminal has none.
+func agentState(s *sessions.Session, prm *prompts.Module) discord.AgentState {
+	if s.Info().Provider == "shell" {
+		return discord.StateUnknown
+	}
+	if prm.Waiting(s.Info().ID) {
+		return discord.StateWaiting
+	}
+	if openSession(s).Busy() {
+		return discord.StateWorking
+	}
+	return discord.StateIdle
 }
 
 // openSession is a running tab as a rename sees it. Busy is output in the

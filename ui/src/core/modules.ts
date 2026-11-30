@@ -10,6 +10,7 @@ import { initTerminals } from "../modules/terminal/terminal";
 import { initDrafts } from "../modules/chatbar/drafts";
 import { initThemes } from "../modules/themes/store.svelte";
 import { initBrowser } from "../modules/browser/store.svelte";
+import { initDiscord } from "../modules/discord/store.svelte";
 
 export const modules: Array<() => void> = [
   initThemes,
@@ -22,4 +23,5 @@ export const modules: Array<() => void> = [
   initPrompts,
   initDrafts,
   initBrowser,
+  initDiscord,
 ];

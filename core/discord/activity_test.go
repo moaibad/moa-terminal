@@ -1,0 +1,143 @@
+package discord
+
+import (
+	"strings"
+	"testing"
+	"time"
+	"unicode/utf8"
+
+	"moa/proto"
+)
+
+var t0 = time.Date(2026, 11, 30, 9, 0, 0, 0, time.UTC)
+
+func sample() []Tab {
+	return []Tab{
+		{ID: "a", ProjectID: "p1", Project: "moa-terminal", Name: "Discord presence", Provider: "claude", Model: "Opus 5.5", Started: t0.Add(10 * time.Minute), LastOutput: t0.Add(time.Hour), State: StateIdle},
+		{ID: "b", ProjectID: "p2", Project: "work-api", Name: "Fix login", Provider: "opencode", Model: "deepseek", Started: t0, LastOutput: t0.Add(2 * time.Hour), State: StateWorking},
+		{ID: "c", ProjectID: "p1", Project: "moa-terminal", Provider: "shell", Started: t0.Add(time.Minute), LastOutput: t0.Add(30 * time.Minute)},
+	}
+}
+
+func settings(mod func(*proto.DiscordSettings)) proto.DiscordSettings {
+	s := normalize(proto.DiscordSettings{Enabled: true})
+	if mod != nil {
+		mod(&s)
+	}
+	return s
+}
+
+func TestBuildNothingRunning(t *testing.T) {
+	if p := Build(nil, "", settings(nil)); p != nil {
+		t.Fatalf("Build(no tabs) = %+v, want nil", p)
+	}
+}
+
+func TestBuildFollowsFocus(t *testing.T) {
+	p := Build(sample(), "a", settings(nil))
+	if p.Details != "Working on moa-terminal" {
+		t.Fatalf("details = %q", p.Details)
+	}
+	if p.Provider != "claude" || p.SmallText != "Claude Code · Opus 5.5" {
+		t.Fatalf("small = %q %q", p.Provider, p.SmallText)
+	}
+	// The state is the busiest tab's, the timer the oldest tab's.
+	if p.State != "Working · 3 sessions" {
+		t.Fatalf("state = %q", p.State)
+	}
+	if p.Start != t0.Unix() {
+		t.Fatalf("start = %d, want %d", p.Start, t0.Unix())
+	}
+}
+
+func TestBuildWithoutFocusTakesLastOutput(t *testing.T) {
+	for _, focus := range []string{"", "gone"} {
+		p := Build(sample(), focus, settings(nil))
+		if p.Details != "Working on work-api" || p.Provider != "opencode" {
+			t.Fatalf("focus %q: %+v", focus, p)
+		}
+	}
+}
+
+func TestBuildPrivacy(t *testing.T) {
+	cases := []struct {
+		name  string
+		focus string
+		mod   func(*proto.DiscordSettings)
+		want  string
+	}{
+		{"title", "a", func(s *proto.DiscordSettings) { s.Show = ShowTitle }, "Discord presence"},
+		{"title unknown falls back to project", "c", func(s *proto.DiscordSettings) { s.Show = ShowTitle }, "Working on moa-terminal"},
+		{"none", "a", func(s *proto.DiscordSettings) { s.Show = ShowNone }, "Using moa"},
+		{"hidden project", "b", func(s *proto.DiscordSettings) { s.HiddenProjects = []string{"p2"} }, "Using moa"},
+		{"hidden project, title too", "b", func(s *proto.DiscordSettings) { s.Show = ShowTitle; s.HiddenProjects = []string{"p2"} }, "Using moa"},
+	}
+	for _, c := range cases {
+		p := Build(sample(), c.focus, settings(c.mod))
+		if p.Details != c.want {
+			t.Errorf("%s: details = %q, want %q", c.name, p.Details, c.want)
+		}
+		if strings.Contains(p.State, "work-api") || strings.Contains(p.SmallText, "work-api") {
+			t.Errorf("%s: project name leaked: %+v", c.name, p)
+		}
+	}
+}
+
+func TestBuildHideModelAndState(t *testing.T) {
+	p := Build(sample(), "a", settings(func(s *proto.DiscordSettings) { s.HideModel, s.HideState = true, true }))
+	if p.SmallText != "Claude Code" || p.State != "3 sessions" {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestBuildStates(t *testing.T) {
+	tabs := sample()
+	tabs[0].State = StateWaiting
+	if p := Build(tabs, "", settings(nil)); p.State != "Waiting for you · 3 sessions" {
+		t.Fatalf("state = %q", p.State)
+	}
+	// A lone terminal has no agent state to show.
+	if p := Build(sample()[2:], "", settings(nil)); p.State != "1 session" || p.Provider != "shell" || p.SmallText != "Terminal" {
+		t.Fatalf("%+v", p)
+	}
+}
+
+func TestBuildButtons(t *testing.T) {
+	p := Build(sample(), "", settings(func(s *proto.DiscordSettings) {
+		s.Buttons = []proto.DiscordButton{
+			{Label: "GitHub", URL: "https://github.com/moaibad"},
+			{Label: "no link", URL: "ftp://x"},
+			{Label: strings.Repeat("x", 40), URL: "https://example.com"},
+			{Label: "third", URL: "https://example.org"},
+		}
+	}))
+	if len(p.Buttons) != 2 || p.Buttons[0].Label != "GitHub" || utf8.RuneCountInString(p.Buttons[1].Label) != maxButtonLabel {
+		t.Fatalf("buttons = %+v", p.Buttons)
+	}
+}
+
+func TestBuildFitsDiscordLimits(t *testing.T) {
+	tabs := sample()[:1]
+	tabs[0].Project = strings.Repeat("é", 300)
+	tabs[0].Model = strings.Repeat("m", 300)
+	p := Build(tabs, "", settings(nil))
+	for _, s := range []string{p.Details, p.State, p.SmallText} {
+		if n := utf8.RuneCountInString(s); n > maxText || n < 2 {
+			t.Fatalf("%d characters: %q", n, s)
+		}
+	}
+	tabs[0].Project, tabs[0].Name = "x", "y"
+	if p := Build(tabs, "", settings(func(s *proto.DiscordSettings) { s.Show = ShowTitle })); p.Details != "Working on x" {
+		t.Fatalf("details = %q", p.Details)
+	}
+}
+
+func TestToActivity(t *testing.T) {
+	if toActivity(nil) != nil {
+		t.Fatal("a nil preview must clear the presence")
+	}
+	a := toActivity(Build(sample(), "c", settings(nil)))
+	if a.Assets.LargeImage != "moa" || a.Assets.SmallImage != "terminal" || a.Timestamps == nil || a.Type != 0 {
+		t.Fatalf("%+v", a)
+	}
+}
