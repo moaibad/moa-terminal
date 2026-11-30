@@ -15,6 +15,7 @@
   import ModelPicker from "../models/ModelPicker.svelte";
   import ModePicker from "../permissions/ModePicker.svelte";
   import { askKind, inputBlock, pressEsc, prompts } from "../prompts/store.svelte";
+  import { currentQuestion, isForm, typeAnswer } from "../prompts/form.svelte";
   import { profileById } from "../profiles/store.svelte";
   import { draftFor } from "./drafts";
   import { handedBack, takeHandedBack } from "./handback.svelte";
@@ -62,7 +63,10 @@
   // Not the card: a dismissed card still leaves its menu on screen.
   const block = $derived(inputBlock(session.id));
   const question = $derived(kind === "question" ? prompts[session.id]?.structured[0] : undefined);
-  const canType = $derived(running && !block && !(question && !question.allowText));
+  // A form takes typed text for the question on screen, when that one does.
+  const formQ = $derived(isForm(question) ? currentQuestion(session.id, question) : undefined);
+  const allowText = $derived(formQ ? formQ.allowText : !!question?.allowText);
+  const canType = $derived(running && !block && !(question && !allowText));
   const placeholder = $derived(
     !running
       ? "Session has ended"
@@ -73,8 +77,10 @@
         : block === "waiting"
           ? "Answer in the terminal first"
           : question
-            ? question.allowText
-              ? "Pick an option above or type your own answer"
+            ? allowText
+              ? formQ?.multiple
+                ? "Pick options above, or type another answer"
+                : "Pick an option above or type your own answer"
               : "Pick an option above"
             : profile?.capabilities.commands
               ? `Message ${name}, / for commands, @ for files`
@@ -92,6 +98,13 @@
     const q = question;
     const files = q ? [] : (attach?.paths() ?? []);
     if ((!t && !files.length) || !canType) return;
+    // A form's answer stays on the card until the whole form is sent.
+    if (isForm(q)) {
+      if (!t) return;
+      typeAnswer(session.id, q, t);
+      text = "";
+      return;
+    }
     if (!q && attach?.uploading()) {
       setSendError(session.id, "Wait until the attachments have uploaded");
       return;

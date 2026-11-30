@@ -69,7 +69,7 @@ function apply(u: PromptsUpdate) {
 
 /** Answers a structured prompt. Returns false when nothing was sent (another
  *  answer is in flight) or the daemon refused it. */
-export async function answer(id: string, prompt: Prompt, optionId = "", text = ""): Promise<boolean> {
+export async function answer(id: string, prompt: Prompt, optionId = "", text = "", answers?: string[][]): Promise<boolean> {
   const p = state(id);
   // Answers are typed into the TUI (claude: the option's digit), so a
   // second click before the prompt goes away would type a second digit.
@@ -77,7 +77,7 @@ export async function answer(id: string, prompt: Prompt, optionId = "", text = "
   p.answering = prompt.id;
   p.error = "";
   try {
-    await rpc.call("prompts.answer", { sessionId: id, promptId: prompt.id, optionId, text });
+    await rpc.call("prompts.answer", { sessionId: id, promptId: prompt.id, optionId, text, answers });
     // Stays disabled until prompts.update drops the prompt; the timeout only
     // covers an update that never comes.
     setTimeout(() => prompts[id]?.answering === prompt.id && (prompts[id].answering = ""), 5000);

@@ -22,7 +22,7 @@ func fakeOpencode(t *testing.T, replies *[]string) providers.SessionRef {
 				{"id":"que_mine","sessionID":"ses_mine","questions":[{"question":"Pick red or blue.","header":"Color","options":[{"label":"Red","description":"Choose red"},{"label":"Blue","description":"Choose blue"}]}]},
 				{"id":"que_closed","sessionID":"ses_mine","questions":[{"question":"Pick one","header":"X","options":[{"label":"A","description":""}],"custom":false}]},
 				{"id":"que_other","sessionID":"ses_other","questions":[{"question":"Not this tab's","header":"Y","options":[]}]},
-				{"id":"que_form","sessionID":"ses_mine","questions":[{"question":"one","header":"a","options":[]},{"question":"two","header":"b","options":[]}]}
+				{"id":"que_form","sessionID":"ses_mine","questions":[{"question":"Which size?","header":"Size","options":[{"label":"S","description":""},{"label":"M","description":""}],"custom":false},{"question":"Which toppings?","header":"Toppings","options":[{"label":"Cheese","description":""},{"label":"Ham","description":""}],"multiple":true}]}
 			]`))
 		case "/permission":
 			_, _ = w.Write([]byte(`[{"id":"per_mine","sessionID":"ses_mine","permission":"bash","patterns":["rm -rf build"],"metadata":{},"always":[]},
@@ -63,7 +63,7 @@ func TestLoadPromptsReadsTheTUIsQuestionsAndPermissions(t *testing.T) {
 		}
 		byID[p.ID] = p
 	}
-	if len(got) != 3 {
+	if len(got) != 4 {
 		t.Fatalf("got %d prompts: %+v", len(got), got)
 	}
 	q := byID["q:que_mine"]
@@ -72,6 +72,10 @@ func TestLoadPromptsReadsTheTUIsQuestionsAndPermissions(t *testing.T) {
 	}
 	if byID["q:que_closed"].AllowText {
 		t.Fatal(`"custom": false still allows a typed answer`)
+	}
+	f := byID["q:que_form"]
+	if len(f.Questions) != 2 || f.Questions[0].Header != "Size" || f.Questions[0].AllowText || !f.Questions[1].Multiple || !f.Questions[1].AllowText || len(f.Questions[1].Options) != 2 {
+		t.Fatalf("form: %+v", f)
 	}
 	if p := byID["perm:per_mine"]; p.Title != "Allow bash?" || p.Body != "rm -rf build" {
 		t.Fatalf("permission: %+v", p)
@@ -104,5 +108,34 @@ func TestAnswerPromptRepliesWhereOpencodeListedIt(t *testing.T) {
 		if replies[i] != want[i] {
 			t.Errorf("reply %d = %s, want %s", i, replies[i], want[i])
 		}
+	}
+}
+
+func TestAnswerPromptRepliesToAFormWhole(t *testing.T) {
+	var replies []string
+	ref := fakeOpencode(t, &replies)
+	p := New(providers.Deps{})
+	form := proto.Prompt{ID: "q:que_form", Questions: []proto.PromptQuestion{
+		{Title: "Which size?", Options: []proto.PromptOption{{ID: "0", Label: "S"}, {ID: "1", Label: "M"}}},
+		{Title: "Which toppings?", Options: []proto.PromptOption{{ID: "0", Label: "Cheese"}, {ID: "1", Label: "Ham"}}, Multiple: true, AllowText: true},
+	}}
+	for _, bad := range [][][]string{
+		{{"M"}},               // one question unanswered
+		{{"S", "M"}, {"Ham"}}, // two picks where one is allowed
+		{{"XL"}, {"Ham"}},     // typed where only options are taken
+		{{" "}, {"Ham"}},      // blank
+	} {
+		if _, err := p.AnswerPrompt(context.Background(), ref, form, proto.PromptAnswer{Answers: bad}); err == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+	if len(replies) != 0 {
+		t.Fatalf("a refused form was sent: %q", replies)
+	}
+	if _, err := p.AnswerPrompt(context.Background(), ref, form, proto.PromptAnswer{Answers: [][]string{{"M"}, {"Cheese", "Pineapple"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if want := `/question/que_form/reply {"answers":[["M"],["Cheese","Pineapple"]]}`; len(replies) != 1 || replies[0] != want {
+		t.Fatalf("replies %q, want %s", replies, want)
 	}
 }

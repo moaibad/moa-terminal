@@ -9,6 +9,19 @@ type Prompt struct {
 	Body      string         `json:"body,omitempty"`
 	Options   []PromptOption `json:"options"`
 	AllowText bool           `json:"allowText"`
+	// Questions is set when the agent asks a form: several questions at
+	// once, or one taking several picks. Options and AllowText are then
+	// unused; the form is answered whole, with PromptAnswer.Answers.
+	Questions []PromptQuestion `json:"questions,omitempty"`
+}
+
+// PromptQuestion is one question of a form.
+type PromptQuestion struct {
+	Header    string         `json:"header,omitempty"` // a short name for it, such as "Color"
+	Title     string         `json:"title"`
+	Options   []PromptOption `json:"options"`
+	Multiple  bool           `json:"multiple,omitempty"` // several options may be picked
+	AllowText bool           `json:"allowText"`
 }
 
 type PromptOption struct {
@@ -22,6 +35,9 @@ type PromptAnswer struct {
 	PromptID  string `json:"promptId"`
 	OptionID  string `json:"optionId,omitempty"`
 	Text      string `json:"text,omitempty"`
+	// Answers answers a form: per question, in order, the labels of the
+	// options picked and any typed answer.
+	Answers [][]string `json:"answers,omitempty"`
 }
 
 // PromptsUpdate is pushed as event "prompts.update" with the full open set.

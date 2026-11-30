@@ -3,6 +3,7 @@ package opencode
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -114,20 +115,35 @@ func (p *Provider) LoadPrompts(ctx context.Context, ref providers.SessionRef) ([
 	return out, nil
 }
 
-// questionPrompt is a request of one question with one pick as a card; a
-// form of several questions, or one taking several picks, stays in the TUI
-// (the generic "waiting for you" card).
+// questionPrompt is a request as a card: one question with one pick is a
+// list of options; anything else (several questions, or one taking several
+// picks) is a form, answered whole.
 func questionPrompt(ref providers.SessionRef, r questionReq) (proto.Prompt, bool) {
-	if len(r.Questions) != 1 || r.Questions[0].Multiple {
+	if len(r.Questions) == 0 {
 		return proto.Prompt{}, false
 	}
-	q := r.Questions[0]
-	pr := proto.Prompt{ID: "q:" + r.ID, SessionID: ref.MoaID, Kind: "question", Title: q.Question,
-		AllowText: q.Custom == nil || *q.Custom}
-	for i, o := range q.Options {
-		pr.Options = append(pr.Options, proto.PromptOption{ID: strconv.Itoa(i), Label: o.Label, Hint: o.Description})
+	pr := proto.Prompt{ID: "q:" + r.ID, SessionID: ref.MoaID, Kind: "question", Title: r.Questions[0].Question}
+	if len(r.Questions) == 1 && !r.Questions[0].Multiple {
+		q := r.Questions[0]
+		pr.AllowText = allowsText(q)
+		pr.Options = promptOptions(q)
+		return pr, true
+	}
+	for _, q := range r.Questions {
+		pr.Questions = append(pr.Questions, proto.PromptQuestion{Header: q.Header, Title: q.Question,
+			Options: promptOptions(q), Multiple: q.Multiple, AllowText: allowsText(q)})
 	}
 	return pr, true
+}
+
+func allowsText(q questionInfo) bool { return q.Custom == nil || *q.Custom }
+
+func promptOptions(q questionInfo) []proto.PromptOption {
+	out := []proto.PromptOption{}
+	for i, o := range q.Options {
+		out = append(out, proto.PromptOption{ID: strconv.Itoa(i), Label: o.Label, Hint: o.Description})
+	}
+	return out
 }
 
 // AnswerPrompt replies where opencode listed the request: the older
@@ -144,6 +160,13 @@ func (p *Provider) AnswerPrompt(ctx context.Context, ref providers.SessionRef, p
 		return nil, p.post(ctx, ref, "/api/session/"+sid+"/permission/"+id+"/reply", body)
 	case strings.HasPrefix(pr.ID, "q:"):
 		id := strings.TrimPrefix(pr.ID, "q:")
+		if len(pr.Questions) > 0 {
+			answers, err := formAnswers(pr.Questions, a.Answers)
+			if err != nil {
+				return nil, err
+			}
+			return nil, p.replyQuestion(ctx, ref, id, answers)
+		}
 		answer := a.Text
 		if a.OptionID != "" {
 			i, err := strconv.Atoi(a.OptionID)
@@ -152,11 +175,45 @@ func (p *Provider) AnswerPrompt(ctx context.Context, ref providers.SessionRef, p
 			}
 			answer = pr.Options[i].Label
 		}
-		body := map[string]any{"answers": [][]string{{answer}}}
-		if err := p.post(ctx, ref, "/question/"+id+"/reply", body); err == nil {
-			return nil, nil
-		}
-		return nil, p.post(ctx, ref, "/api/session/"+sid+"/question/"+id+"/reply", body)
+		return nil, p.replyQuestion(ctx, ref, id, [][]string{{answer}})
 	}
 	return nil, fmt.Errorf("unknown prompt")
+}
+
+func (p *Provider) replyQuestion(ctx context.Context, ref providers.SessionRef, id string, answers [][]string) error {
+	body := map[string]any{"answers": answers}
+	if err := p.post(ctx, ref, "/question/"+id+"/reply", body); err == nil {
+		return nil
+	}
+	return p.post(ctx, ref, "/api/session/"+ref.AgentSessionID+"/question/"+id+"/reply", body)
+}
+
+// formAnswers checks a form's answers against its questions: one entry per
+// question, each answered, one pick only where only one is allowed, and
+// typed text only where the question takes it.
+func formAnswers(qs []proto.PromptQuestion, answers [][]string) ([][]string, error) {
+	if len(answers) != len(qs) {
+		return nil, fmt.Errorf("%d answers for %d questions", len(answers), len(qs))
+	}
+	out := make([][]string, len(qs))
+	for i, q := range qs {
+		var picks []string
+		for _, a := range answers[i] {
+			if a = strings.TrimSpace(a); a == "" {
+				continue
+			}
+			if !q.AllowText && !slices.ContainsFunc(q.Options, func(o proto.PromptOption) bool { return o.Label == a }) {
+				return nil, fmt.Errorf("question %d takes only its options", i+1)
+			}
+			picks = append(picks, a)
+		}
+		if len(picks) == 0 {
+			return nil, fmt.Errorf("question %d has no answer", i+1)
+		}
+		if len(picks) > 1 && !q.Multiple {
+			return nil, fmt.Errorf("question %d takes one answer", i+1)
+		}
+		out[i] = picks
+	}
+	return out, nil
 }

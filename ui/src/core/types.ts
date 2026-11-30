@@ -67,5 +67,7 @@ export interface Message { id: string; role: "user" | "assistant" | "system"; ti
 export interface TranscriptUpdate { sessionId: string; reset: boolean; upserts: Message[]; ready: boolean; busy: boolean }
 
 export interface PromptOption { id: string; label: string; hint?: string }
-export interface Prompt { id: string; sessionId: string; kind: "question" | "permission" | "plan" | "generic"; title: string; body?: string; options: PromptOption[]; allowText: boolean }
+export interface Prompt { id: string; sessionId: string; kind: "question" | "permission" | "plan" | "generic"; title: string; body?: string; options: PromptOption[]; allowText: boolean; questions?: PromptQuestion[] }
+/** One question of a form (Prompt.questions): answered whole, per question the labels picked and any typed answer. */
+export interface PromptQuestion { header?: string; title: string; options: PromptOption[]; multiple?: boolean; allowText: boolean }
 export interface PromptsUpdate { sessionId: string; prompts: Prompt[]; needsInput: boolean }
