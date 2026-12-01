@@ -4,7 +4,7 @@ import { onConnected } from "../connection/store.svelte";
 import { onSessionRemoved, tabs } from "../tabs/store.svelte";
 import { terminals } from "../terminal/terminal";
 import { inputBoxShown, looksLikePrompt } from "./detect";
-import { parseMenu, selectOption, type Menu } from "./menu";
+import { parseMenu, selectOption, toggleOptions, writeIn, type Menu } from "./menu";
 
 // What the agent waits on the user for. The chat view shows it as a card
 // above the chat bar; the terminal view needs nothing, the TUI shows it.
@@ -89,18 +89,39 @@ export async function answer(id: string, prompt: Prompt, optionId = "", text = "
   }
 }
 
-/** Picks option `index` of the menu on screen (verified before Enter). */
-export async function pickMenu(id: string, index: number) {
+const CHANGED = "The menu changed before it could be answered. Answer it in the terminal.";
+
+/** Runs one answering pass over the menu on screen, under p.busy. */
+async function keyIn(id: string, run: (menu: Menu) => Promise<boolean>, whenNot = CHANGED) {
   const p = state(id);
   if (!p.menu || p.busy) return;
   p.busy = true;
   p.error = "";
   try {
-    const ok = await selectOption(id, p.menu, index);
-    if (!ok) p.error = "The menu changed before it could be answered. Answer it in the terminal.";
+    if (!(await run(p.menu))) p.error = whenNot;
   } finally {
     p.busy = false;
   }
+}
+
+/** Picks option `index` of the menu on screen (verified before Enter). */
+export function pickMenu(id: string, index: number) {
+  return keyIn(id, (menu) => selectOption(id, menu, index));
+}
+
+/** Ticks exactly `picks` on a checkbox menu and sends it. Enter alone on
+ *  such a menu sends whatever is ticked, which was nothing. */
+export function confirmMenu(id: string, picks: number[]) {
+  return keyIn(id, (menu) => toggleOptions(id, menu, picks));
+}
+
+/** Answers through the menu's write-in row: its field, then the text. */
+export function writeInMenu(id: string, text: string) {
+  return keyIn(
+    id,
+    (menu) => writeIn(id, menu, text),
+    "The write-in field didn't open, so nothing was typed. Answer it in the terminal.",
+  );
 }
 
 /** Hides the card only. The menu is still on screen, so the chat bar keeps

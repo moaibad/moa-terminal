@@ -6,7 +6,8 @@
   import Spinner from "../../core/ui/Spinner.svelte";
   import FormCard from "./FormCard.svelte";
   import { isForm } from "./form.svelte";
-  import { answer, askKind, dismiss, pickMenu, pressEsc, prompts } from "./store.svelte";
+  import type { Menu } from "./menu";
+  import { answer, askKind, confirmMenu, dismiss, pickMenu, pressEsc, prompts, writeInMenu } from "./store.svelte";
 
   let { sessionId, agentName, onterminal }: { sessionId: string; agentName: string; onterminal: () => void } = $props();
 
@@ -22,6 +23,37 @@
     if (!q) return;
     picked = id;
     void answer(sessionId, q, id);
+  }
+
+  // A checkbox menu is filled in here and sent whole, so what is ticked
+  // lives in the card until then. A new prompt (sig) starts it empty.
+  let ticked = $state<number[]>([]);
+  let typing = $state(false);
+  let said = $state("");
+  const sig = $derived(p?.sig ?? "");
+  $effect(() => {
+    void sig;
+    ticked = [];
+    typing = false;
+    said = "";
+  });
+
+  function tick(i: number) {
+    ticked = ticked.includes(i) ? ticked.filter((x) => x !== i) : [...ticked, i];
+  }
+
+  function openWriteIn() {
+    typing = true;
+  }
+
+  function sendWriteIn() {
+    if (said.trim()) void writeInMenu(sessionId, said);
+  }
+
+  function onRow(menu: Menu, i: number) {
+    if (i === menu.writeIn) openWriteIn();
+    else if (menu.multiple) tick(i);
+    else void pickMenu(sessionId, i);
   }
 </script>
 
@@ -55,16 +87,55 @@
       <span class="title">{menu.title || `${agentName} is waiting for a choice`}</span>
       <button class="ghost x" title="Dismiss" onclick={() => dismiss(sessionId)}><Icon name="x" size={13} /></button>
     </div>
-    <div class="options">
+    <div class="options" role={menu.multiple ? "group" : "radiogroup"}>
       {#each menu.options as o, i (i)}
-        <button class="opt" class:current={i === menu.cursor} disabled={p.busy} onclick={() => void pickMenu(sessionId, i)}>
+        {@const box = menu.multiple && i !== menu.writeIn}
+        {@const on = ticked.includes(i)}
+        <button
+          class="opt"
+          class:current={i === menu.cursor && !menu.multiple}
+          class:chosen={box && on}
+          role={box ? "checkbox" : undefined}
+          aria-checked={box ? on : undefined}
+          disabled={p.busy}
+          onclick={() => onRow(menu, i)}
+        >
+          {#if box}<span class="num">{#if on}<Icon name="check" size={12} />{/if}</span>{/if}
+          {#if i === menu.writeIn}<Icon name="pencil" size={13} />{/if}
           <span class="label">{o}</span>
         </button>
       {/each}
     </div>
+    {#if typing}
+      <div class="writein">
+        <input
+          class="said"
+          {@attach (el) => el.focus()}
+          placeholder="Type your answer, then Enter"
+          bind:value={said}
+          disabled={p.busy}
+          onkeydown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              sendWriteIn();
+            }
+          }}
+        />
+        <button class="primary" disabled={p.busy || !said.trim()} onclick={sendWriteIn}>
+          {#if p.busy}<Spinner size={12} />{/if} Send
+        </button>
+      </div>
+    {/if}
     <div class="foot">
-      <span class="faint small">Read from {agentName}'s screen.</span>
+      <span class="faint small">
+        {#if menu.multiple}Tick any that apply, then Send.{:else}Read from {agentName}'s screen.{/if}
+      </span>
       <span class="acts">
+        {#if menu.multiple && !typing}
+          <button class="primary" disabled={p.busy || !ticked.length} title={ticked.length ? "" : "Tick at least one"} onclick={() => void confirmMenu(sessionId, ticked)}>
+            {#if p.busy}<Spinner size={12} />{/if} Send {ticked.length || ""}
+          </button>
+        {/if}
         <button class="ghost link" title="Press Esc in the terminal: cancels this menu" disabled={p.busy} onclick={() => void pressEsc(sessionId)}>Esc</button>
         <button class="ghost link" onclick={onterminal}><Icon name="terminal" size={12} /> Answer in the terminal</button>
       </span>
@@ -114,6 +185,11 @@
   .small { font-size: 12px; }
   .faint.small, .pad, .foot, .err { padding: 0 6px; }
   .opt.current { border-color: var(--border-strong); background: var(--bg-2); }
+  .opt.chosen { background: var(--accent-bg); border-color: var(--border-strong); }
+  .opt.chosen .num { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-fg); }
+  .writein { display: flex; gap: 6px; align-items: center; padding: 2px 6px 0; }
+  .said { flex: 1; min-width: 0; padding: 6px 9px; font-size: 13px; color: var(--text); background: var(--term-bg); border: 1px solid var(--border-strong); border-radius: var(--menu-item-radius); }
+  .said:focus { outline: none; border-color: var(--accent); }
   .acts { display: flex; gap: 6px; align-items: center; }
   .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .link { font-size: 12px; color: var(--text-2); padding: 2px 4px; }

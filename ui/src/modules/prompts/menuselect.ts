@@ -19,23 +19,68 @@ export function sameMenu(a: Menu, b: Menu): boolean {
   return a.title === b.title && a.options.length === b.options.length && a.options.every((o, i) => o === b.options[i]);
 }
 
+/** Moves the cursor onto `target`, pressing nothing else. Returns the menu
+ *  as last read (cursor on target), or null as soon as the screen disagrees:
+ *  a different dialog may have replaced the one on the card, and its option
+ *  at the same index could mean something else entirely. */
+async function moveTo(screen: MenuScreen, menu: Menu, target: number): Promise<Menu | null> {
+  if (target < 0 || target >= menu.options.length) return null;
+  for (let tries = 0; tries < 4; tries++) {
+    const now = screen.read();
+    if (!now || !sameMenu(now, menu)) return null;
+    const delta = target - now.cursor;
+    if (delta === 0) return now;
+    screen.write(screen.arrow(delta > 0 ? "down" : "up").repeat(Math.abs(delta)));
+    await screen.sleep(300);
+  }
+  return null;
+}
+
 /** Moves the cursor to option `target` of `menu` and presses Enter only when
  *  the screen still shows that exact menu with the cursor on `target`.
  *  Returns false (pressing nothing more) as soon as the screen disagrees. */
 export async function selectOnScreen(screen: MenuScreen, menu: Menu, target: number): Promise<boolean> {
-  if (target < 0 || target >= menu.options.length) return false;
-  for (let tries = 0; tries < 4; tries++) {
+  if (!(await moveTo(screen, menu, target))) return false;
+  screen.write("\r");
+  return true;
+}
+
+/** Ticks exactly the options in `wanted` and sends the menu. Each row is
+ *  toggled with Space, from what the screen says it is now, so a row
+ *  already as asked is left alone; Enter then sends what is ticked.
+ *  Pressing Enter alone on such a menu is what sent an empty answer. */
+export async function toggleOnScreen(screen: MenuScreen, menu: Menu, wanted: number[]): Promise<boolean> {
+  if (!menu.multiple) return false;
+  const want = new Set(wanted);
+  for (let i = 0; i < menu.options.length; i++) {
+    if (i === menu.writeIn) continue; // not a checkbox: it opens a field
     const now = screen.read();
-    // A different dialog may have replaced the one on the card: its option
-    // at the same index could mean something else entirely.
     if (!now || !sameMenu(now, menu)) return false;
-    const delta = target - now.cursor;
-    if (delta === 0) {
-      screen.write("\r");
-      return true;
-    }
-    screen.write(screen.arrow(delta > 0 ? "down" : "up").repeat(Math.abs(delta)));
+    if (want.has(i) === now.checks[i]) continue;
+    if (!(await moveTo(screen, menu, i))) return false;
+    screen.write(" ");
     await screen.sleep(300);
   }
-  return false;
+  const last = screen.read();
+  if (!last || !sameMenu(last, menu)) return false;
+  screen.write("\r");
+  return true;
+}
+
+/** Answers through the menu's write-in row: Enter opens its field, then the
+ *  text is typed and sent. Gives up without typing when the menu is still
+ *  on screen afterwards, since no field opened and the text would go to the
+ *  menu itself. Newlines are flattened: one would send the field early. */
+export async function writeInOnScreen(screen: MenuScreen, menu: Menu, text: string): Promise<boolean> {
+  const said = text.replace(/[\r\n]+/g, " ").trim();
+  if (menu.writeIn < 0 || !said) return false;
+  if (!(await moveTo(screen, menu, menu.writeIn))) return false;
+  screen.write("\r");
+  await screen.sleep(400);
+  const now = screen.read();
+  if (now && sameMenu(now, menu)) return false;
+  screen.write(said);
+  await screen.sleep(150);
+  screen.write("\r");
+  return true;
 }

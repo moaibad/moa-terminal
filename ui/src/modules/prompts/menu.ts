@@ -3,22 +3,32 @@
 // the same menu with the cursor on the chosen option (see menuselect.ts).
 import { terminals } from "../terminal/terminal";
 import { parseMenu, type Menu } from "./menuparse";
-import { selectOnScreen } from "./menuselect";
+import { selectOnScreen, toggleOnScreen, writeInOnScreen, type MenuScreen } from "./menuselect";
 
 export { parseMenu, type Menu };
+
+function screenOf(sessionId: string): MenuScreen {
+  return {
+    read: () => parseMenu(terminals.screenTail(sessionId, 30)),
+    write: (d) => terminals.write(sessionId, d),
+    arrow: (dir) => terminals.arrow(sessionId, dir),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  };
+}
 
 /** Moves the cursor to option `target` and presses Enter once confirmed.
  *  Returns false (and presses nothing more) if the screen disagrees or the
  *  tab is gone. */
 export function selectOption(sessionId: string, menu: Menu, target: number): Promise<boolean> {
-  return selectOnScreen(
-    {
-      read: () => parseMenu(terminals.screenTail(sessionId, 30)),
-      write: (d) => terminals.write(sessionId, d),
-      arrow: (dir) => terminals.arrow(sessionId, dir),
-      sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-    },
-    menu,
-    target,
-  );
+  return selectOnScreen(screenOf(sessionId), menu, target);
+}
+
+/** Ticks exactly `wanted` on a checkbox menu and sends it. */
+export function toggleOptions(sessionId: string, menu: Menu, wanted: number[]): Promise<boolean> {
+  return toggleOnScreen(screenOf(sessionId), menu, wanted);
+}
+
+/** Answers through the menu's write-in row. */
+export function writeIn(sessionId: string, menu: Menu, text: string): Promise<boolean> {
+  return writeInOnScreen(screenOf(sessionId), menu, text);
 }

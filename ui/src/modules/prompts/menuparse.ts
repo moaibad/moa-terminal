@@ -3,8 +3,14 @@
 
 export interface Menu {
   title: string; // the question above the options, when found
-  options: string[];
+  options: string[]; // labels, with a checkbox marker taken off
   cursor: number; // index of the selected option
+  // A checkbox menu is toggled with Space and sent with Enter, where a
+  // plain one is answered by Enter alone. Enter on a checkbox menu sends
+  // whatever is ticked -- nothing, if the user ticked nothing.
+  multiple: boolean;
+  checks: boolean[]; // what is ticked now, per option
+  writeIn: number; // the row that opens a field to type in, or -1
 }
 
 const marker = /^([❯›>▶])\s+(?=\S)/;
@@ -23,6 +29,29 @@ function indentOf(line: string): number {
 
 function label(text: string): string {
   return text.replace(/^\d+\.\s+/, "").trim();
+}
+
+// "[ ]", "[x]", "[✓]" at the head of a row. A radio marker ("( )") is left
+// alone: those rows are still picked one at a time, with Enter.
+const checkbox = /^\[([ xX*✓✔])\]\s*/;
+const writeInRow = /^(write[-\s]?in|type (?:in )?(?:your )?own|enter (?:your )?own|custom)\b/i;
+
+/** How the rows are answered: ticked with Space, or picked with Enter. */
+function shape(options: string[]): Pick<Menu, "options" | "multiple" | "checks" | "writeIn"> {
+  const writeIn = options.findIndex((o) => writeInRow.test(o.replace(checkbox, "")));
+  const boxes = options.map((o) => o.match(checkbox));
+  // Every row but the write-in one carries a box, and at least two do: one
+  // "[ ]" inside an ordinary option's text says nothing about the rest.
+  const multiple = boxes.filter(Boolean).length >= 2 && boxes.every((b, i) => !!b || i === writeIn);
+  // Stripping only a checkbox menu keeps every other menu's labels as they
+  // were read. It also keeps a menu's signature still while it is ticked,
+  // so a card the user is filling in isn't taken for a new prompt.
+  return {
+    options: multiple ? options.map((o, i) => (boxes[i] ? o.slice(boxes[i]![0].length) : o)) : options,
+    multiple,
+    checks: boxes.map((b) => !!b && b[1].trim() !== ""),
+    writeIn,
+  };
 }
 
 /** Finds the menu whose cursor is lowest on screen, or null. */
@@ -70,5 +99,5 @@ export function parseMenu(raw: string[]): Menu | null {
     }
     if (!title) title = t;
   }
-  return { title, options, cursor: above.length };
+  return { title, cursor: above.length, ...shape(options) };
 }
