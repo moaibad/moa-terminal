@@ -7,7 +7,6 @@
   import ChatView from "./modules/chat/ChatView.svelte";
   import ChatBar from "./modules/chatbar/ChatBar.svelte";
   import AskCard from "./modules/prompts/AskCard.svelte";
-  import ConnectionBanner from "./modules/connection/ConnectionBanner.svelte";
   import { connect, connection } from "./modules/connection/store.svelte";
   import Sidebar from "./modules/layout/Sidebar.svelte";
   import { toggleSidebar } from "./modules/layout/store.svelte";
@@ -74,7 +73,6 @@
 
 <div class="app">
   <TitleBar />
-  <ConnectionBanner />
   <div class="main">
     <Sidebar />
     <section class="work moa-panel">

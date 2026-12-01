@@ -1,5 +1,5 @@
 // Connects again (starting a daemon if none runs) and reattaches every
-// terminal: shared by the lost-connection banner and the daemon chip.
+// terminal; used by the title bar's daemon chip.
 import { terminals } from "../terminal/terminal";
 import { connect, connection, stopDaemon } from "./store.svelte";
 

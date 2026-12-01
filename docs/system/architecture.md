@@ -29,7 +29,7 @@ Principles:
 **Resilience**
 15. Sessions keep running when the window closes; tabs and output come back when it reopens.
 16. Updating the app (`wails3 task install`) does not kill sessions.
-17. **Lost connection to the daemon · Reconnect** banner.
+17. **Connection Lost · Reconnect** (and **Daemon Stopped · Start**) action pill in the title bar.
 
 **Under the hood**
 18. All moa files in `~/.moa\`; dev and stable are fully separate.

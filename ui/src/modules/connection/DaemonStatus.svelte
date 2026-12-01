@@ -19,6 +19,8 @@
   let open = $state(false);
 
   const up = $derived(connection.status === "connected");
+  const down = $derived(connection.status === "disconnected");
+  const lost = $derived(down && !connection.stopped);
   const label = $derived(
     busy && asking === "restart"
       ? "Daemon Restarting"
@@ -26,7 +28,9 @@
         ? "Daemon"
         : connection.status === "connecting"
           ? "Daemon Starting"
-          : "Daemon Stopped",
+          : lost
+            ? "Connection Lost"
+            : "Daemon Stopped",
   );
   const tip = $derived.by(() => {
     if (connection.status === "connecting") return "Connecting to the daemon…";
@@ -35,11 +39,6 @@
   });
   const about = $derived(`Running${connection.dev ? " (dev)" : ""}${connection.version ? ` · moa ${connection.version}` : ""}`);
 
-  function onclick() {
-    if (busy || connection.status === "connecting" || up) return;
-    void start();
-  }
-
   function ask(what: "stop" | "restart") {
     failed = "";
     asking = what;
@@ -47,6 +46,8 @@
   }
 
   async function start() {
+    if (busy) return;
+    open = false;
     busy = true;
     try {
       await reconnect();
@@ -72,15 +73,37 @@
 <!-- Our own hover menu, not a title tooltip: WKWebView shows those late or
      not at all (as the Running chip next to it). -->
 <span class="hover" role="presentation" onmouseenter={() => (open = true)} onmouseleave={() => (open = false)}>
-  <button class="chip" class:up class:down={connection.status === "disconnected"} title={tip} disabled={busy} {onclick}>
-    <span class="dot"></span>{label}
-  </button>
+  {#if down}
+    <button class="split-chip" class:lost title={tip} disabled={busy} onclick={() => void start()}>
+      <span class="split-label">
+        {#if lost}<Icon name="alert" size={13} />{:else}<span class="dot"></span>{/if}{label}
+      </span>
+      <span class="split-btn">
+        <Icon name={lost ? "refresh" : "play"} size={11} />{lost ? "Reconnect" : "Start"}
+      </span>
+    </button>
+  {:else}
+    <button class="chip" class:up title={tip} disabled={busy}>
+      <span class="dot"></span>{label}
+    </button>
+  {/if}
   {#if open && up && !busy}
     <div class="pop">
       <div class="panel" role="menu">
         <div class="head">{about}</div>
         <button class="ghost row" role="menuitem" onclick={() => ask("restart")}><Icon name="refresh" size={14} /> Restart Daemon</button>
         <button class="ghost row danger-text" role="menuitem" onclick={() => ask("stop")}><Icon name="stop" size={14} /> Stop Daemon</button>
+      </div>
+    </div>
+  {:else if open && down && !busy}
+    <div class="pop">
+      <div class="panel info moa-pop" role="status">
+        {#if lost}
+          <div class="note">Lost connection to the daemon.</div>
+          {#if connection.error}<div class="detail">{connection.error}</div>{/if}
+        {:else}
+          <div class="note">The daemon is stopped; its sessions have ended.</div>
+        {/if}
       </div>
     </div>
   {/if}
@@ -133,8 +156,28 @@
   .up { cursor: default; }
   .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); }
   .up .dot { background: var(--success); }
-  .down .dot { background: var(--text-3); }
-  .down { color: var(--text); }
+  .split-chip {
+    flex: none; display: inline-flex; align-items: center; gap: 8px; padding: 2px 2px 2px 10px; border-radius: 999px;
+    border: 1px solid var(--border-strong); background: var(--bg-1); font-size: 12px; color: var(--text-2); white-space: nowrap;
+  }
+  .split-chip:hover:not(:disabled) { background: var(--bg-2); }
+  .split-chip .dot { background: var(--text-3); }
+  .split-label { display: inline-flex; align-items: center; gap: 6px; }
+  .split-btn {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px;
+    background: var(--primary-bg); color: var(--primary-fg); font-size: 11.5px; font-weight: 600;
+  }
+  .split-chip:hover:not(:disabled) .split-btn { filter: brightness(0.9); }
+  .split-chip.lost {
+    border-color: color-mix(in srgb, var(--warning) 42%, var(--border));
+    background: color-mix(in srgb, var(--warning) 10%, var(--bg-1));
+    color: var(--warning);
+  }
+  .split-chip.lost:hover:not(:disabled) { background: color-mix(in srgb, var(--warning) 16%, var(--bg-1)); }
+  .split-chip.lost .split-btn { background: var(--warning); color: var(--primary-fg); }
+  .info { min-width: 220px; max-width: 300px; padding: 8px 10px; gap: 4px; }
+  .note { font-size: 12px; color: var(--text); }
+  .detail { font-size: 11.5px; color: var(--text-3); word-break: break-word; }
   .nodrag { --wails-draggable: no-drag; }
   p { margin: 0 0 8px; }
   .err { color: var(--danger); }
