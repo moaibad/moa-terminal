@@ -4,7 +4,7 @@
   import Icon from "../../core/ui/Icon.svelte";
   import Spinner from "../../core/ui/Spinner.svelte";
   import type { Prompt, PromptQuestion } from "../../core/types";
-  import { answerOf, clearTyped, formOf, goTo, pick, ready as formReady, submit } from "./form.svelte";
+  import { answerOf, clearTyped, formOf, goTo, keepAnswer, pick, ready as formReady, submit, typeAnswer } from "./form.svelte";
   import { prompts } from "./store.svelte";
 
   let { sessionId, agentName, prompt }: { sessionId: string; agentName: string; prompt: Prompt & { questions: PromptQuestion[] } } = $props();
@@ -17,6 +17,27 @@
   const sending = $derived(p?.answering === prompt.id);
   const ready = $derived(formReady(sessionId, prompt));
   const typed = $derived(f.texts[f.step]?.trim() ?? "");
+
+  // A question that takes a typed answer gets its own box here. It used to
+  // be the chat bar's job, which left the card looking like options only:
+  // the "type your own" option the agent lists then read as one more tick.
+  // The draft is local because typeAnswer moves to the next question, which
+  // must not happen on every keystroke.
+  let draft = $state("");
+  const where = $derived(`${prompt.id}:${f.step}`);
+  $effect(() => {
+    void where;
+    draft = "";
+  });
+
+  // Enter is done with the answer, so the form moves on; a blur is only the
+  // click on Next or Submit taking the focus, and that click moves by itself.
+  function keep(done: boolean) {
+    const t = draft.trim();
+    if (!t) return;
+    if (done) typeAnswer(sessionId, prompt, t);
+    else keepAnswer(sessionId, prompt, t);
+  }
 </script>
 
 <div class="card moa-pop">
@@ -53,10 +74,27 @@
       <span class="said">{typed}</span>
       <button class="ghost x" title="Clear the typed answer" disabled={sending} onclick={() => clearTyped(sessionId, prompt, f.step)}><Icon name="x" size={12} /></button>
     </div>
+  {:else if q.allowText}
+    <div class="writein">
+      <Icon name="pencil" size={13} />
+      <input
+        class="said"
+        placeholder="Or type your own answer, then Enter"
+        bind:value={draft}
+        disabled={sending}
+        onblur={() => keep(false)}
+        onkeydown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            keep(true);
+          }
+        }}
+      />
+    </div>
   {/if}
   <div class="foot">
     <span class="faint small">
-      {q.multiple ? "Pick any that apply" : "Pick one"}{q.allowText ? ", or type your own answer below." : "."}
+      {q.multiple ? "Pick any that apply" : "Pick one"}{q.allowText ? ", or type your own." : "."}
     </span>
     <span class="acts">
       {#if f.step > 0}<button class="ghost" disabled={sending} onclick={() => goTo(sessionId, prompt, f.step - 1)}>Back</button>{/if}
@@ -97,6 +135,9 @@
   .opt.chosen .num { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-fg); }
   .label { font-weight: 500; }
   .hint { margin-left: auto; font-size: 12px; text-align: right; }
+  .writein { display: flex; align-items: center; gap: 8px; margin: 0 6px; color: var(--text-3); }
+  .writein .said { padding: 6px 9px; color: var(--text); background: var(--term-bg); border: 1px solid var(--border-strong); border-radius: var(--menu-item-radius); }
+  .writein .said:focus { outline: none; border-color: var(--accent); }
   .typed { display: flex; align-items: center; gap: 8px; margin: 0 6px; padding: 6px 8px; border-radius: var(--menu-item-radius); background: var(--accent-bg); border: 1px solid var(--border-strong); font-size: 13px; }
   .typed .faint { font-size: 12px; }
   .said { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

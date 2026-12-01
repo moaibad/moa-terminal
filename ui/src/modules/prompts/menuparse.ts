@@ -34,14 +34,25 @@ function label(text: string): string {
 // "[ ]", "[x]", "[✓]" at the head of a row. A radio marker ("( )") is left
 // alone: those rows are still picked one at a time, with Enter.
 const checkbox = /^\[([ xX*✓✔])\]\s*/;
-const writeInRow = /^(write[-\s]?in|type (?:in )?(?:your )?own|enter (?:your )?own|custom)\b/i;
+// Each agent words its free-text row differently: agy "Write-in...",
+// claude "Type something". A row whose whole label is "Other" or "Custom"
+// counts too, but only whole: "Other databases" is an option, not a field.
+const writeInRow = /^(write[-\s]?in|type (?:something|in|your own|your answer)|enter (?:your )?own|custom answer)\b/i;
+const writeInOnly = /^(other|custom|write in|type something)\s*(\.{3}|…)?$/i;
+
+function isWriteIn(label: string): boolean {
+  const l = label.replace(checkbox, "").trim();
+  return writeInRow.test(l) || writeInOnly.test(l);
+}
 
 /** How the rows are answered: ticked with Space, or picked with Enter. */
 function shape(options: string[]): Pick<Menu, "options" | "multiple" | "checks" | "writeIn"> {
-  const writeIn = options.findIndex((o) => writeInRow.test(o.replace(checkbox, "")));
+  const writeIn = options.findIndex(isWriteIn);
   const boxes = options.map((o) => o.match(checkbox));
   // Every row but the write-in one carries a box, and at least two do: one
   // "[ ]" inside an ordinary option's text says nothing about the rest.
+  // claude boxes its write-in row like the rest; agy leaves it bare. Either
+  // way the row is a field, not a tick.
   const multiple = boxes.filter(Boolean).length >= 2 && boxes.every((b, i) => !!b || i === writeIn);
   // Stripping only a checkbox menu keeps every other menu's labels as they
   // were read. It also keeps a menu's signature still while it is ticked,

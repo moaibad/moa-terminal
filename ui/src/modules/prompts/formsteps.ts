@@ -49,14 +49,22 @@ export function pickOption(f: Form, questions: PromptQuestion[], label: string) 
   advance(f, questions.length);
 }
 
-/** Text from the chat bar: the answer to the question on screen. With one
- *  pick allowed it replaces the pick and moves on; with several it is one
- *  more answer beside them. */
-export function typeText(f: Form, questions: PromptQuestion[], text: string) {
+/** Records a typed answer where it stands. With one pick allowed it replaces
+ *  the pick; with several it is one more answer beside them. Returns whether
+ *  the question takes text at all. */
+export function keepText(f: Form, questions: PromptQuestion[], text: string): boolean {
   const q = questions[f.step];
-  if (!q?.allowText) return;
+  if (!q?.allowText) return false;
   f.texts[f.step] = text;
-  if (q.multiple) return;
-  f.picks[f.step] = [];
+  if (!q.multiple) f.picks[f.step] = [];
+  return true;
+}
+
+/** An answer the user is done with (Enter, or the chat bar): it is recorded
+ *  and, where one pick is allowed, the form moves on. A field that merely
+ *  lost focus uses keepText: the click that took the focus does its own
+ *  moving, and both would skip a question. */
+export function typeText(f: Form, questions: PromptQuestion[], text: string) {
+  if (!keepText(f, questions, text) || questions[f.step].multiple) return;
   advance(f, questions.length);
 }

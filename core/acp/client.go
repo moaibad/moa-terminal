@@ -193,8 +193,14 @@ func (c *Client) readLoop(cmd *exec.Cmd, r io.Reader, done chan struct{}) {
 		case m.ID != nil && m.Method != "":
 			// A request from the agent (permission, fs). We never asked for
 			// anything that needs it; refuse so the agent does not hang.
-			id := *m.ID
+			// Logged: a refusal is silent otherwise, and which method the
+			// agent asked for is the only hint that a load is missing
+			// something moa could serve.
+			id, method := *m.ID, m.Method
 			c.mu.Unlock()
+			if c.log != nil {
+				c.log.Debug("acp request refused", "method", method)
+			}
 			c.write(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": -32601, "message": "not supported by moa"}})
 		default:
 			c.mu.Unlock()

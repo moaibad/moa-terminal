@@ -1,5 +1,5 @@
 import type { Prompt, PromptQuestion } from "../../core/types";
-import { answerOf, blankForm, complete, pickOption, typeText, type Form } from "./formsteps";
+import { answerOf, blankForm, complete, keepText, pickOption, typeText, type Form } from "./formsteps";
 import { answer } from "./store.svelte";
 
 // A form the agent asks (Prompt.questions) is answered one question at a
@@ -37,6 +37,11 @@ export function pick(id: string, prompt: Prompt, label: string) {
 
 export function typeAnswer(id: string, prompt: Prompt, text: string) {
   typeText(edit(id, prompt), prompt.questions ?? [], text);
+}
+
+/** The same answer, without moving on: the field only lost focus. */
+export function keepAnswer(id: string, prompt: Prompt, text: string) {
+  keepText(edit(id, prompt), prompt.questions ?? [], text);
 }
 
 export function clearTyped(id: string, prompt: Prompt, i: number) {

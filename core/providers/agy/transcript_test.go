@@ -86,3 +86,36 @@ func TestForgetWinsOverALateLoad(t *testing.T) {
 		t.Fatal("forgotten state came back")
 	}
 }
+
+func TestAnUnansweredQuestionIsNotAFailure(t *testing.T) {
+	msgs := buildMessages(updates(
+		`{"sessionUpdate":"tool_call","toolCallId":"q1","kind":"other","title":"Run ask_question","status":"failed"}`,
+		`{"sessionUpdate":"tool_call","toolCallId":"c1","kind":"execute","title":"Run go test","status":"failed","content":[{"type":"content","content":{"type":"text","text":"exit 1"}}]}`,
+		`{"sessionUpdate":"tool_call","toolCallId":"q2","kind":"other","title":"Run ask_question","status":"completed"}`,
+	))
+	b := msgs[0].Blocks
+	if len(b) != 3 {
+		t.Fatalf("blocks: %+v", b)
+	}
+	if b[0].Tool.Status != "done" || b[0].Tool.Note != "not answered" {
+		t.Fatalf("unanswered question: %+v", b[0].Tool)
+	}
+	// A call that failed with a reason of its own is still a failure.
+	if b[1].Tool.Status != "error" || b[1].Tool.Note != "" {
+		t.Fatalf("failed command: %+v", b[1].Tool)
+	}
+	if b[2].Tool.Status != "done" || b[2].Tool.Note != "" {
+		t.Fatalf("answered question: %+v", b[2].Tool)
+	}
+}
+
+func TestALateResultClearsTheUnansweredNote(t *testing.T) {
+	msgs := buildMessages(updates(
+		`{"sessionUpdate":"tool_call","toolCallId":"q1","kind":"other","title":"Run ask_question","status":"failed"}`,
+		`{"sessionUpdate":"tool_call_update","toolCallId":"q1","status":"completed","content":[{"type":"content","content":{"type":"text","text":"Durian"}}]}`,
+	))
+	tool := msgs[0].Blocks[0].Tool
+	if tool.Status != "done" || tool.Note != "" || tool.Output != "Durian" {
+		t.Fatalf("%+v", tool)
+	}
+}

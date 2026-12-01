@@ -145,3 +145,33 @@ test("a newline in a write-in answer never sends the field early", async () => {
   assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "satu\ndua"), true);
   assert.equal(written[2], "satu dua");
 });
+
+test("claude's boxed free-text row is a field, not a tick", () => {
+  const m = parseMenu([
+    "  Tes pilihan ganda: buah apa saja yang Anda suka?",
+    "",
+    "❯ [ ] Mangga",
+    "  [ ] Durian",
+    "  [ ] Pisang",
+    "  [ ] Semangka",
+    "  [ ] Type something",
+  ])!;
+  assert.equal(m.multiple, true);
+  assert.equal(m.writeIn, 4);
+  assert.equal(m.options[4], "Type something");
+});
+
+test('a whole-label "Other" is a field; "Other databases" is an option', () => {
+  const field = parseMenu(["  Pick?", "", "❯ Postgres", "  MySQL", "  Other"])!;
+  assert.equal(field.writeIn, 2);
+  const opt = parseMenu(["  Pick?", "", "❯ Postgres", "  MySQL", "  Other databases"])!;
+  assert.equal(opt.writeIn, -1);
+});
+
+test("a boxed write-in row is never ticked by Space", async () => {
+  const lines = ["  Pick?", "", "❯ [ ] Mangga", "  [ ] Durian", "  [ ] Type something"];
+  const { screen, written } = fakeBoxes(lines, { field: "under" });
+  // Asking for every row, the field row included, must still skip it.
+  assert.equal(await toggleOnScreen(screen, parseMenu(lines)!, [0, 1, 2]), true);
+  assert.deepEqual(written, [" ", "\x1b[B", " ", "\r"]);
+});

@@ -145,6 +145,7 @@ func buildMessages(ups []json.RawMessage) []proto.Message {
 			}
 			t.Input = providers.Truncate(providers.PrettyJSON(u.RawInput), providers.MaxToolInput)
 			applyToolContent(t, u.Content)
+			unanswered(t)
 			m.Blocks = append(m.Blocks, proto.Block{Kind: "tool", Tool: t})
 			tools[u.ToolCallID] = [2]int{len(msgs) - 1, len(m.Blocks) - 1}
 		case "tool_call_update":
@@ -154,7 +155,7 @@ func buildMessages(ups []json.RawMessage) []proto.Message {
 			}
 			t := msgs[pos[0]].Blocks[pos[1]].Tool
 			if u.Status != "" {
-				t.Status = toolStatus(u.Status)
+				t.Status, t.Note = toolStatus(u.Status), ""
 			}
 			if u.Title != "" {
 				t.Title = u.Title
@@ -163,6 +164,7 @@ func buildMessages(ups []json.RawMessage) []proto.Message {
 			if t.Output == "" && len(u.RawOutput) > 0 {
 				t.Output = providers.Truncate(providers.PrettyJSON(u.RawOutput), providers.MaxToolOutput)
 			}
+			unanswered(t)
 		}
 	}
 	return msgs
@@ -202,6 +204,16 @@ func applyToolContent(t *proto.ToolBlock, raw json.RawMessage) {
 	}
 	if len(texts) > 0 {
 		t.Output = providers.Truncate(strings.Join(texts, "\n"), providers.MaxToolOutput)
+	}
+}
+
+// agy answers its own ask_question in the TUI and keeps no "waiting" state
+// for it: a question still on screen, and one the user walked away from, are
+// both stored as failed with no reason given. Nothing went wrong there, so
+// the row says so quietly instead of turning red.
+func unanswered(t *proto.ToolBlock) {
+	if t.Status == "error" && t.Output == "" && strings.Contains(t.Title, "ask_question") {
+		t.Status, t.Note = "done", "not answered"
 	}
 }
 

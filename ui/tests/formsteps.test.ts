@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerOf, blankForm, complete, pickOption, typeText } from "../src/modules/prompts/formsteps.ts";
+import { answerOf, blankForm, complete, keepText, pickOption, typeText } from "../src/modules/prompts/formsteps.ts";
 import type { Prompt } from "../src/core/types";
 
 const opts = (...labels: string[]) => labels.map((label, i) => ({ id: String(i), label }));
@@ -61,4 +61,26 @@ test("an answered question is skipped when moving on", () => {
   f.picks[1] = ["Ham"];
   pickOption(f, qs, "S");
   assert.equal(f.step, 2);
+});
+
+test("a field that only lost focus keeps its answer without moving on", () => {
+  const two: Prompt = {
+    id: "q:2", sessionId: "t", kind: "question", title: "Name?", options: [], allowText: false,
+    questions: [
+      { header: "Name", title: "Name?", options: opts("Ann"), allowText: true },
+      { header: "Size", title: "Size?", options: opts("S", "M"), allowText: false },
+    ],
+  };
+  const qs2 = two.questions!;
+
+  const blurred = blankForm(two);
+  keepText(blurred, qs2, "Bo");
+  assert.deepEqual(answerOf(blurred, 0), ["Bo"]);
+  assert.equal(blurred.step, 0, "Next does its own moving; both would skip a question");
+
+  // Enter is done with the answer, so the form moves on by itself.
+  const entered = blankForm(two);
+  typeText(entered, qs2, "Bo");
+  assert.deepEqual(answerOf(entered, 0), ["Bo"]);
+  assert.equal(entered.step, 1);
 });
