@@ -21,6 +21,43 @@
   const pins = $state<Record<string, boolean>>({});
   const offsets = new Map<string, number>();
   const pinned = $derived(pins[sessionId] ?? true);
+  // A turn lands in one piece — the agents write their transcript a whole
+  // block at a time — so the view used to teleport under it. A short way is
+  // glided instead, which reads as the text moving up rather than jumping;
+  // a long one still goes at once, since a glide across a whole screen
+  // would still be running when the next block lands.
+  const GLIDE_MAX = 600;
+  // The glide is this view's own scrolling, not the user's, and it passes
+  // through the middle on its way down: -1 means nothing of ours is moving.
+  let settleTo = -1;
+  let settleTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function calm(): boolean {
+    return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  /** Ends our own glide, so what happens next is read as the user's. */
+  function taken() {
+    clearTimeout(settleTimer);
+    settleTo = -1;
+  }
+
+  function follow(el: HTMLDivElement) {
+    const top = el.scrollHeight - el.clientHeight;
+    const gap = top - el.scrollTop;
+    if (gap < 2) return;
+    if (gap > GLIDE_MAX || calm()) {
+      taken();
+      el.scrollTop = top;
+      return;
+    }
+    settleTo = top;
+    clearTimeout(settleTimer);
+    // A scroll of the user's cancels the animation, which then never
+    // arrives and would leave the view following for good.
+    settleTimer = setTimeout(taken, 600);
+    el.scrollTo({ top, behavior: "smooth" });
+  }
 
   const chat = $derived(chats[sessionId]);
   const items = $derived(chatItems(chat?.messages ?? []));
@@ -76,31 +113,54 @@
     handBack(sessionId, p.payload);
   }
 
-  // Keep the view at the bottom while pinned, whenever messages change, the
-  // tab changes or the view is shown again. Not while hidden: a
-  // display:none element can't scroll and loses its position, so coming
-  // back from Terminal must scroll again.
+  // Putting a tab back where it was left is its own job, and happens only
+  // when the tab or the view's visibility changed. It used to share an
+  // effect with following new output, so every update wrote scrollTop back
+  // to the stored offset — against the hand of anyone reading further up.
+  // Not while hidden: a display:none element can't scroll and loses its
+  // position, so coming back from Terminal must scroll again.
+  $effect(() => {
+    const id = sessionId;
+    const el = scroller;
+    if (!visible || !el) return;
+    // Read after the DOM settles, so scrollHeight is this tab's own.
+    queueMicrotask(() => {
+      if (scroller !== el || id !== sessionId) return;
+      taken();
+      el.scrollTop = (pins[id] ?? true) ? el.scrollHeight : (offsets.get(id) ?? el.scrollHeight);
+    });
+  });
+
+  // Keep the newest output in view, but only while pinned: a conversation
+  // the user scrolled up in is never pulled back by an update.
   $effect(() => {
     void chat?.messages.length;
     void chat?.pending.length;
     void chat?.messages[chat.messages.length - 1];
     const id = sessionId;
-    if (!visible || !scroller) return;
-    const follow = pinned;
+    const el = scroller;
+    if (!visible || !el) return;
     queueMicrotask(() => {
-      if (!scroller || id !== sessionId) return;
-      scroller.scrollTop = follow ? scroller.scrollHeight : (offsets.get(id) ?? scroller.scrollHeight);
+      if (scroller !== el || id !== sessionId || !(pins[id] ?? true)) return;
+      follow(el);
     });
   });
 
   function onscroll() {
     if (!scroller || !visible) return;
-    pins[sessionId] = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
     offsets.set(sessionId, scroller.scrollTop);
+    // Our own glide is on its way to the bottom, so the distance it is
+    // still short by says nothing about whether the user left it.
+    if (settleTo >= 0) {
+      if (Math.abs(scroller.scrollTop - settleTo) < 2) taken();
+      return;
+    }
+    pins[sessionId] = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
   }
 
   function toBottom() {
     pins[sessionId] = true;
+    taken();
     if (scroller) scroller.scrollTop = scroller.scrollHeight;
   }
 
@@ -136,7 +196,7 @@
 
 <div class="wrap" class:hidden={!visible}>
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="scroll" bind:this={scroller} {onscroll} {onclick} {onkeydown}>
+  <div class="scroll" bind:this={scroller} {onscroll} onwheel={taken} ontouchstart={taken} {onclick} {onkeydown}>
     <div class="col">
       {#if chat?.error}
         <div class="faint center">{chat.error}</div>

@@ -149,7 +149,7 @@ func (w *watcher) run() {
 		// the chat stayed empty until the fallback. Load as soon as it's known.
 		found := w.s.Ref().AgentSessionID != seenAgent
 		asked := w.reload.Swap(false)
-		due := first || found || asked || time.Since(lastLoad) > every || (changed && time.Since(lastLoad) > minGap) || streaming
+		due := first || found || asked || time.Since(lastLoad) > idleBackoff(every, time.Since(out)) || (changed && time.Since(lastLoad) > minGap) || streaming
 		if !due {
 			continue
 		}
@@ -168,6 +168,18 @@ func (w *watcher) run() {
 			results <- loaded{msgs: msgs, ready: ref.AgentSessionID != "" || len(msgs) > 0 || ref.Mode == proto.ModeNew, err: err}
 		}()
 	}
+}
+
+// idleBackoff stretches the reload a session gets anyway, once it has been
+// silent for idleAfter. A session left alone needs no reload of its own:
+// anything that changes its conversation shows as output first, and that
+// still brings the chat back within minInterval. A provider that already
+// asks for a longer wait than idleEvery (agy) keeps its own.
+func idleBackoff(every, silent time.Duration) time.Duration {
+	if silent > idleAfter && idleEvery > every {
+		return idleEvery
+	}
+	return every
 }
 
 func (w *watcher) setBusy(busy bool) {

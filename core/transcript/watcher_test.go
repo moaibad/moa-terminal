@@ -83,3 +83,23 @@ func TestCloseHookOncePerConnectionAndSession(t *testing.T) {
 		t.Fatalf("hooks must forget themselves on close: %d left", len(m.closers))
 	}
 }
+
+func TestIdleBackoffLeavesABusySessionAlone(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		every  time.Duration
+		silent time.Duration
+		want   time.Duration
+	}{
+		{"just spoke", fallback, 0, fallback},
+		{"silent, but not long enough", fallback, idleAfter - time.Second, fallback},
+		{"silent long enough settles", fallback, idleAfter + time.Second, idleEvery},
+		{"a provider that already waits longer keeps its own", time.Minute, idleAfter * 2, time.Minute},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := idleBackoff(c.every, c.silent); got != c.want {
+				t.Fatalf("idleBackoff(%v, %v) = %v, want %v", c.every, c.silent, got, c.want)
+			}
+		})
+	}
+}

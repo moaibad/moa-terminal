@@ -27,6 +27,14 @@ const (
 	// provider only reloads after quiet output (each agy reload starts a
 	// short-lived `agy acp`, so not much more often than this).
 	busyRefresh = 10 * time.Second
+	// A conversation changes only when something writes to it, and that
+	// writing is output: once a session has been silent for idleAfter, the
+	// reload that happens anyway settles to idleEvery. Output still brings
+	// the chat back within minInterval, so nothing is slower to arrive --
+	// this only stops an open tab rebuilding its whole snapshot every
+	// fallback for as long as it is left alone.
+	idleAfter = 30 * time.Second
+	idleEvery = 15 * time.Second
 )
 
 type Module struct {
