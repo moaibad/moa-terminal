@@ -1,20 +1,48 @@
 // Pure parsing of a TUI selection menu from screen lines (no dependencies,
 // so it can be tested on its own).
 
+/** A form's steps, when the screen says what they are: claude draws a tab
+ *  row above the question, agy a "Question 2/3:" header. `at` is 1-based.
+ *  Which step is showing is told by colour, which plain text loses, so it
+ *  is taken to be the first one still unanswered. */
+export interface Steps {
+  at: number;
+  count: number;
+  labels: string[]; // [] when the screen numbers the steps without naming them
+  done: boolean[];
+}
+
 export interface Menu {
   title: string; // the question above the options, when found
   options: string[]; // labels, with a checkbox marker taken off
-  cursor: number; // index of the selected option
+  cursor: number; // index of the selected option, or `submit` when it is on that row
   // A checkbox menu is toggled with Space and sent with Enter, where a
   // plain one is answered by Enter alone. Enter on a checkbox menu sends
   // whatever is ticked -- nothing, if the user ticked nothing.
   multiple: boolean;
   checks: boolean[]; // what is ticked now, per option
   writeIn: number; // the row that opens a field to type in, or -1
+  // The row that sends the menu, standing under the options (claude draws
+  // "Submit"), or -1 when Enter sends it. Its index is one past the last
+  // option, which is also how far the cursor can travel.
+  submit: number;
+  steps: Steps | null;
 }
 
 const marker = /^([❯›>▶])\s+(?=\S)/;
 const boxEdges = /^[\s│|]+|[\s│|]+$/g;
+// The row under a list that sends it, rather than one more thing to pick.
+const actionWord = /^(submit|next|done)\.?$/i;
+const numberedRow = /^\s*\d+\.\s+\S/;
+// Some TUIs put their key hints at the same column as the options ("↑/↓
+// Navigate · space Toggle · enter Submit All"), where the line would read
+// as one more choice. Two key-and-verb pairs say it is the footer, while an
+// option that happens to start with a word like "Enter a name" has one.
+const hintPair = /(?:↑\/↓|⇆|←|→|esc|enter|space|tab|ctrl\+\w)\s+[A-Za-z]/gi;
+
+function isKeyHints(text: string): boolean {
+  return (text.match(hintPair) ?? []).length >= 2;
+}
 
 function clean(line: string): string {
   // Keep indentation (it tells options apart from their descriptions) but
@@ -29,6 +57,13 @@ function indentOf(line: string): number {
 
 function label(text: string): string {
   return text.replace(/^\d+\.\s+/, "").trim();
+}
+
+/** What a cursor line says, with the marker taken off. */
+function pointedAt(line: string): string {
+  const t = line.trimStart();
+  const m = t.match(marker);
+  return m ? t.slice(m[0].length).trim() : "";
 }
 
 // "[ ]", "[x]", "[✓]" at the head of a row. A radio marker ("( )") is left
@@ -65,6 +100,43 @@ function shape(options: string[]): Pick<Menu, "options" | "multiple" | "checks" 
   };
 }
 
+// claude's tab row over a multi-step question: "←  ☒ Warna  ☐ Bahasa  ✔ Submit  →".
+const tabRow = /^←\s+(.*?)\s+→$/;
+const tabItem = /^([☐☒✔✓x×])\s+(.+)$/;
+// agy's header over the same thing: "Question 2/3: Pilih bahasa".
+const stepHeader = /\b(?:question|step|pertanyaan)\s+(\d+)\s*\/\s*(\d+)\b/i;
+
+/** The steps the screen names, from the lines above the options. */
+function stepsOf(lines: string[], top: number): Steps | null {
+  for (let i = top; i >= Math.max(0, top - 6); i--) {
+    const t = lines[i]?.replace(boxEdges, "").trim() ?? "";
+    if (!t) continue;
+    const tabs = t.match(tabRow);
+    if (tabs) {
+      const labels: string[] = [];
+      const done: boolean[] = [];
+      for (const part of tabs[1].split(/\s{2,}/)) {
+        const it = part.trim().match(tabItem);
+        // The last tab is the form's own Submit, not a question of its own.
+        if (!it || actionWord.test(it[2].trim())) continue;
+        labels.push(it[2].trim());
+        done.push(it[1] !== "☐");
+      }
+      if (labels.length < 2) continue;
+      const at = Math.min(done.filter(Boolean).length + 1, labels.length);
+      return { at, count: labels.length, labels, done };
+    }
+    const n = t.match(stepHeader);
+    if (n) {
+      const at = Number(n[1]);
+      const count = Number(n[2]);
+      if (count < 2 || at < 1 || at > count) continue;
+      return { at, count, labels: [], done: Array.from({ length: count }, (_, i) => i < at - 1) };
+    }
+  }
+  return null;
+}
+
 /** Finds the menu whose cursor is lowest on screen, or null. */
 export function parseMenu(raw: string[]): Menu | null {
   const lines = raw.map(clean);
@@ -76,12 +148,33 @@ export function parseMenu(raw: string[]): Menu | null {
     }
   }
   if (c < 0) return null;
+
+  // The cursor can sit on the row that sends the menu. That row stands on
+  // its own, aligned with the labels rather than the rows, so reading the
+  // menu from it would find no options at all; the last numbered row above
+  // stands in for it, and the cursor is remembered as being past the end.
+  let onSubmit = false;
+  if (actionWord.test(pointedAt(lines[c]))) {
+    let back = -1;
+    for (let i = c - 1; i >= 0; i--) {
+      if (numberedRow.test(lines[i])) {
+        back = i;
+        break;
+      }
+      if (lines[i].trim() === "") break;
+    }
+    if (back < 0) return null;
+    onSubmit = true;
+    c = back;
+  }
+
   const cur = lines[c];
-  const markLen = cur.trimStart().match(marker)![0].length;
+  const markLen = onSubmit ? 0 : cur.trimStart().match(marker)![0].length;
   const col = indentOf(cur) + markLen; // where option text starts
 
   // An option line starts its text at `col`; deeper lines are its description.
-  const isOption = (l: string) => l.trim() !== "" && indentOf(l) === col && !marker.test(l.trimStart());
+  const isOption = (l: string) =>
+    l.trim() !== "" && indentOf(l) === col && !marker.test(l.trimStart()) && !isKeyHints(l.trim());
   const isDetail = (l: string) => l.trim() !== "" && indentOf(l) > col;
 
   const above: string[] = [];
@@ -92,9 +185,14 @@ export function parseMenu(raw: string[]): Menu | null {
   }
   const top = i;
   const below: string[] = [];
+  // A description is indented past the options; so is the row that sends
+  // the menu, told apart by being nothing but the word.
+  let hasSubmit = onSubmit;
   for (let j = c + 1; j < lines.length; j++) {
     if (isOption(lines[j])) below.push(lines[j].trim());
-    else if (!isDetail(lines[j])) break;
+    else if (isDetail(lines[j])) {
+      if (actionWord.test(lines[j].trim())) hasSubmit = true;
+    } else break;
   }
   const options = [...above, cur.trimStart().slice(markLen).trim(), ...below].map(label);
   if (options.length < 2) return null;
@@ -104,11 +202,25 @@ export function parseMenu(raw: string[]): Menu | null {
   for (let k = top; k >= Math.max(0, top - 10); k--) {
     const t = lines[k]?.replace(boxEdges, "").trim() ?? "";
     if (!t) continue;
+    // "Question 1/2: Pilih warna" names this step's own question. agy lists
+    // every question of the form above it, each ending in "?", and the
+    // nearest of those would otherwise be read as the one on screen.
+    if (stepHeader.test(t)) {
+      title = t.slice(t.indexOf(":") + 1).trim() || t;
+      break;
+    }
     if (t.includes("?")) {
       title = t;
       break;
     }
     if (!title) title = t;
   }
-  return { title, cursor: above.length, ...shape(options) };
+  const submit = hasSubmit ? options.length : -1;
+  return {
+    title,
+    cursor: onSubmit ? options.length : above.length,
+    submit,
+    steps: stepsOf(lines, top),
+    ...shape(options),
+  };
 }

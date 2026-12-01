@@ -6,7 +6,7 @@
   import Spinner from "../../core/ui/Spinner.svelte";
   import FormCard from "./FormCard.svelte";
   import { isForm } from "./form.svelte";
-  import type { Menu } from "./menu";
+  import { writeInKind, type Menu } from "./menu";
   import { answer, askKind, confirmMenu, dismiss, pickMenu, pressEsc, prompts, writeInMenu } from "./store.svelte";
 
   let { sessionId, agentName, onterminal }: { sessionId: string; agentName: string; onterminal: () => void } = $props();
@@ -43,8 +43,13 @@
     ticked = ticked.includes(i) ? ticked.filter((x) => x !== i) : [...ticked, i];
   }
 
+  // The write-in row needs the agent's own way in (menu.ts): claude's row
+  // is typed into where it stands, agy's opens a field. For an agent moa
+  // hasn't been taught, the row stays visible but the terminal answers it.
+  const canWriteIn = $derived(!!writeInKind(sessionId));
+
   function openWriteIn() {
-    typing = true;
+    if (canWriteIn) typing = true;
   }
 
   function sendWriteIn() {
@@ -116,6 +121,17 @@
       <span class="title">{menu.title || `${agentName} is waiting for a choice`}</span>
       <button class="ghost x" title="Dismiss" onclick={() => dismiss(sessionId)}><Icon name="x" size={13} /></button>
     </div>
+    {#if menu.steps}
+      {@const st = menu.steps}
+      <div class="steps">
+        {#each st.done as done, i (i)}
+          <span class="step" class:now={i === st.at - 1} class:done>
+            {#if done}<Icon name="check" size={11} />{/if}{st.labels[i] ?? i + 1}
+          </span>
+        {/each}
+        <span class="faint small">{st.at} of {st.count}</span>
+      </div>
+    {/if}
     <div class="options" role={menu.multiple ? "group" : "radiogroup"}>
       {#each menu.options as o, i (i)}
         {@const box = menu.multiple && i !== menu.writeIn}
@@ -132,6 +148,7 @@
           {#if box}<span class="num">{#if on}<Icon name="check" size={12} />{/if}</span>{/if}
           {#if i === menu.writeIn}<Icon name="pencil" size={13} />{/if}
           <span class="label">{o}</span>
+          {#if i === menu.writeIn && !canWriteIn}<span class="faint hint">answer in the terminal</span>{/if}
         </button>
       {/each}
     </div>
@@ -157,7 +174,7 @@
     {/if}
     <div class="foot">
       <span class="faint small">
-        {#if menu.multiple}Tick any that apply, then Send.{:else}Read from {agentName}'s screen.{/if}
+        {#if menu.multiple}Tick any that apply, then Send.{:else if menu.steps}Step {menu.steps.at} of {menu.steps.count}, read from {agentName}'s screen.{:else}Read from {agentName}'s screen.{/if}
       </span>
       <span class="acts">
         {#if menu.multiple && !typing}
@@ -216,6 +233,10 @@
   .opt.current { border-color: var(--border-strong); background: var(--bg-2); }
   .opt.chosen { background: var(--accent-bg); border-color: var(--border-strong); }
   .opt.chosen .num { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-fg); }
+  .steps { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 0 6px 2px; }
+  .step { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-3); }
+  .step.done { color: var(--text-2); }
+  .step.now { color: var(--text); border-color: var(--text-3); background: var(--bg-3); }
   .writein { display: flex; gap: 6px; align-items: center; padding: 2px 6px 0; }
   .said { flex: 1; min-width: 0; padding: 6px 9px; font-size: 13px; color: var(--text); background: var(--term-bg); border: 1px solid var(--border-strong); border-radius: var(--menu-item-radius); }
   .said:focus { outline: none; border-color: var(--accent); }

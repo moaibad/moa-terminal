@@ -18,7 +18,8 @@ test("a checkbox menu is read as one, with its write-in row", () => {
   const m = parseMenu(agy)!;
   assert.equal(m.multiple, true);
   assert.equal(m.writeIn, 4);
-  assert.equal(m.title, "Question 1/1: Aksi apa saja yang ingin aku lakukan di okanote sekarang?");
+  // The step header names the question; the count ("1/1") is not the card's.
+  assert.equal(m.title, "Aksi apa saja yang ingin aku lakukan di okanote sekarang?");
   // The box is off the label, so a tick doesn't change what the menu is.
   assert.deepEqual(m.options, [
     "(Recommended) Ambil snapshot halaman Akun",
@@ -140,53 +141,48 @@ const agySingle = [
 test("write-in types even though the list stays on screen (agy)", async () => {
   const { screen, written } = fakeBoxes(agySingle, { field: "under" });
   const menu = parseMenu(agySingle)!;
-  assert.equal(await writeInOnScreen(screen, menu, "buka halaman Laporan"), true);
+  assert.equal(await writeInOnScreen(screen, menu, "buka halaman Laporan", "field"), true);
   assert.deepEqual(written, ["\x1b[B\x1b[B\x1b[B\x1b[B", "\r", "buka halaman Laporan", "\r"]);
 });
 
 test("write-in types when the field replaces the menu", async () => {
   const { screen, written } = fakeBoxes(agy, { field: "instead" });
-  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "halo"), true);
+  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "halo", "field"), true);
   assert.equal(written[2], "halo");
 });
 
 test("write-in types nothing when the screen never moved", async () => {
   const { screen, written } = fakeBoxes(agy, { field: "none" });
-  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "halo"), false);
+  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "halo", "field"), false);
   assert.deepEqual(written, ["\x1b[B\x1b[B\x1b[B\x1b[B", "\r"]);
 });
 
 test("write-in needs a row and some text", async () => {
   const lines = ["  Pick?", "", "❯ one", "  two"];
   const { screen, written } = fakeBoxes(lines, { field: "under" });
-  assert.equal(await writeInOnScreen(screen, parseMenu(lines)!, "halo"), false);
-  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "   "), false);
+  assert.equal(await writeInOnScreen(screen, parseMenu(lines)!, "halo", "field"), false);
+  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "   ", "field"), false);
   assert.deepEqual(written, []);
 });
 
 test("a newline in a write-in answer never sends the field early", async () => {
   const { screen, written } = fakeBoxes(agy, { field: "under", absorb: true });
-  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "satu\ndua"), true);
+  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "satu\ndua", "field"), true);
   assert.equal(written[2], "satu dua");
 });
 
-test("a write-in that lands in a checkbox menu is sent, not left ticked", async () => {
-  const { screen, written, checks, options } = fakeBoxes(agy, { field: "under", absorb: true });
+test("agy's field is sent with the ticks the card made, not after them", async () => {
+  const { screen, written, checks } = fakeBoxes(agy, { field: "under" });
   const menu = parseMenu(agy)!;
-  assert.equal(await writeInOnScreen(screen, menu, "Nanas dan Nangka", [1]), true);
-  assert.equal(options()[4], "Nanas dan Nangka");
-  // The typed row stays ticked, the card's own tick goes with it, and the
-  // menu is sent: Enter on the field alone only filled the row in.
-  assert.deepEqual(checks(), [false, true, false, false, true]);
+  // agy's own footer says the field's Enter is "Submit All", so a tick
+  // after it would come too late: the ticks go in first.
+  assert.equal(await writeInOnScreen(screen, menu, "Nanas dan Nangka", "field", [1]), true);
+  assert.deepEqual(checks(), [false, true, false, false, false]);
+  const space = written.indexOf(" ");
+  assert.ok(space >= 0 && space < written.indexOf("Nanas dan Nangka"), "ticked before typing");
   assert.equal(written.at(-1), "\r");
-  assert.equal(written.filter((w) => w === " ").length, 1, "only the row the card ticked");
 });
 
-test("a write-in the checkbox menu never took is not sent", async () => {
-  const { screen, written } = fakeBoxes(agy, { field: "under" }); // Enter leaves the row as it was
-  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "halo"), false);
-  assert.equal(written.filter((w) => w === " ").length, 0);
-});
 
 test("claude's boxed free-text row is a field, not a tick", () => {
   const m = parseMenu([

@@ -17,9 +17,21 @@ export interface MenuScreen {
   sleep(ms: number): Promise<void>;
 }
 
+/** How an agent's write-in row answers. claude edits the row where it
+ *  stands, agy opens a field under the list — and the wrong first key
+ *  answers the question instead of opening anything, so this is taken from
+ *  which agent is running, not guessed from the screen. */
+export type WriteInKind = "inline" | "field";
+
 /** Same question and the same options in the same order. */
 export function sameMenu(a: Menu, b: Menu): boolean {
   return a.title === b.title && a.options.length === b.options.length && a.options.every((o, i) => o === b.options[i]);
+}
+
+/** How far the cursor can travel: onto the row that sends the menu, where
+ *  the list draws one. */
+function lastRow(menu: Menu): number {
+  return menu.submit >= 0 ? menu.submit : menu.options.length - 1;
 }
 
 /** Moves the cursor onto `target`, pressing nothing else. Returns the menu
@@ -27,7 +39,7 @@ export function sameMenu(a: Menu, b: Menu): boolean {
  *  a different dialog may have replaced the one on the card, and its option
  *  at the same index could mean something else entirely. */
 async function moveTo(screen: MenuScreen, menu: Menu, target: number): Promise<Menu | null> {
-  if (target < 0 || target >= menu.options.length) return null;
+  if (target < 0 || target > lastRow(menu)) return null;
   for (let tries = 0; tries < 4; tries++) {
     const now = screen.read();
     if (!now || !sameMenu(now, menu)) return null;
@@ -39,6 +51,17 @@ async function moveTo(screen: MenuScreen, menu: Menu, target: number): Promise<M
   return null;
 }
 
+/** Sends the menu as it stands. A list that draws its own row for it is
+ *  sent from that row: claude's Enter anywhere else only ticks the row
+ *  under the cursor, which is how an answer went out empty. Everything
+ *  else is sent by Enter where the cursor is — agy says so itself, in the
+ *  footer: "enter Submit All". */
+async function send(screen: MenuScreen, menu: Menu): Promise<boolean> {
+  if (menu.submit >= 0 && !(await moveTo(screen, menu, menu.submit))) return false;
+  screen.write("\r");
+  return true;
+}
+
 /** Moves the cursor to option `target` of `menu` and presses Enter only when
  *  the screen still shows that exact menu with the cursor on `target`.
  *  Returns false (pressing nothing more) as soon as the screen disagrees. */
@@ -48,15 +71,13 @@ export async function selectOnScreen(screen: MenuScreen, menu: Menu, target: num
   return true;
 }
 
-/** Ticks exactly the options in `wanted` and sends the menu. Each row is
- *  toggled with Space, from what the screen says it is now, so a row
- *  already as asked is left alone; Enter then sends what is ticked.
- *  Pressing Enter alone on such a menu is what sent an empty answer. */
-export async function toggleOnScreen(screen: MenuScreen, menu: Menu, wanted: number[]): Promise<boolean> {
-  if (!menu.multiple) return false;
+/** Ticks exactly the options in `wanted`, pressing nothing that sends the
+ *  menu. Each row is toggled with Space, from what the screen says it is
+ *  now, so a row already as asked is left alone. */
+async function tickRows(screen: MenuScreen, menu: Menu, wanted: number[]): Promise<boolean> {
   const want = new Set(wanted);
   for (let i = 0; i < menu.options.length; i++) {
-    if (i === menu.writeIn) continue; // not a checkbox: it opens a field
+    if (i === menu.writeIn) continue; // not a checkbox: it is a field or an editable row
     const now = screen.read();
     if (!now || !sameMenu(now, menu)) return false;
     if (want.has(i) === now.checks[i]) continue;
@@ -64,29 +85,70 @@ export async function toggleOnScreen(screen: MenuScreen, menu: Menu, wanted: num
     screen.write(" ");
     await screen.sleep(300);
   }
-  const last = screen.read();
-  if (!last || !sameMenu(last, menu)) return false;
-  screen.write("\r");
   return true;
+}
+
+/** Ticks exactly the options in `wanted` and sends the menu. Pressing Enter
+ *  alone on such a menu is what sent an empty answer. */
+export async function toggleOnScreen(screen: MenuScreen, menu: Menu, wanted: number[]): Promise<boolean> {
+  if (!menu.multiple) return false;
+  if (!(await tickRows(screen, menu, wanted))) return false;
+  const now = screen.read();
+  if (!now || !sameMenu(now, menu)) return false;
+  return send(screen, now);
 }
 
 // What a write-in field looks like once it is open. agy draws "Your answer:"
 // under the list and swaps its footer to "enter Submit · esc Back".
 const fieldOpen = /(^|\s)(your )?answer\s*:|\benter\s+submit\b/i;
 
-/** Answers through the menu's write-in row: Enter opens its field, then the
- *  text is typed and sent. Newlines are flattened, since one would send the
- *  field early.
+/** Answers through the menu's write-in row. What the card ticked goes in
+ *  first: agy's field is sent with the same Enter that submits the whole
+ *  form, so a tick after it would come too late.
  *
- *  The menu staying on screen says nothing: agy keeps its list and puts the
- *  field under it, so a guard on "the menu is gone" refused to type and
- *  left the field waiting. What counts is the field showing itself, or
- *  failing that the screen changing at all; a screen that didn't move means
- *  the Enter did nothing and the text would go to the menu. */
-export async function writeInOnScreen(screen: MenuScreen, menu: Menu, text: string, wanted: number[] = []): Promise<boolean> {
+ *  Newlines are flattened, since one would send the field early. */
+export async function writeInOnScreen(
+  screen: MenuScreen,
+  menu: Menu,
+  text: string,
+  kind: WriteInKind,
+  wanted: number[] = [],
+): Promise<boolean> {
   const said = text.replace(/[\r\n]+/g, " ").trim();
   if (menu.writeIn < 0 || !said) return false;
-  if (!(await moveTo(screen, menu, menu.writeIn))) return false;
+  if (menu.multiple && !(await tickRows(screen, menu, wanted))) return false;
+  const at = screen.read();
+  if (!at || !sameMenu(at, menu)) return false;
+  if (!(await moveTo(screen, at, at.writeIn))) return false;
+  return kind === "inline" ? inline(screen, at, said) : field(screen, at, said);
+}
+
+/** claude: the row is typed into where it stands, and the text becomes its
+ *  label. Nothing opens, and Enter on that row only ticks it — so the menu
+ *  is sent afterwards like any other. */
+async function inline(screen: MenuScreen, menu: Menu, said: string): Promise<boolean> {
+  if (menu.multiple && !menu.checks[menu.writeIn]) {
+    screen.write("\r");
+    await screen.sleep(300);
+    const ticked = screen.read();
+    if (!ticked?.checks[menu.writeIn]) return false;
+  }
+  const was = menu.options[menu.writeIn];
+  screen.write(said);
+  await screen.sleep(300);
+  const now = screen.read();
+  // The row carries the answer now, so the menu it belongs to is the one
+  // just read; a row that didn't change means the text went nowhere.
+  if (!now || now.options.length !== menu.options.length || now.options[menu.writeIn] === was) return false;
+  return send(screen, now);
+}
+
+/** agy: Enter opens a field under the list — which stays on screen, so a
+ *  guard on "the menu is gone" refused to type and left the field waiting.
+ *  What counts is the field showing itself, or failing that the screen
+ *  changing at all; a screen that didn't move means the Enter did nothing
+ *  and the text would go to the menu. The field's own Enter submits. */
+async function field(screen: MenuScreen, menu: Menu, said: string): Promise<boolean> {
   const before = screen.tail().join("\n");
   screen.write("\r");
   await screen.sleep(400);
@@ -95,13 +157,5 @@ export async function writeInOnScreen(screen: MenuScreen, menu: Menu, text: stri
   screen.write(said);
   await screen.sleep(150);
   screen.write("\r");
-  await screen.sleep(400);
-  // On a checkbox menu that Enter only puts the text into the list, as one
-  // more row, ticked -- the menu itself still has to be sent. So the answer
-  // came back to the card as "Send 1" instead of going out. The row that
-  // was the field is kept ticked, and whatever the card ticked goes with it.
-  const now = screen.read();
-  if (!now?.multiple) return true;
-  if (now.options[menu.writeIn] === menu.options[menu.writeIn]) return false; // the text never landed
-  return toggleOnScreen(screen, now, [...new Set([...wanted, menu.writeIn])]);
+  return true;
 }

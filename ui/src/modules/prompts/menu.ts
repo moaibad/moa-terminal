@@ -1,11 +1,27 @@
 // Picks an option of a TUI selection menu the way a user would: arrow keys,
 // then Enter — but only after re-reading the screen confirms it still shows
 // the same menu with the cursor on the chosen option (see menuselect.ts).
+import { tabs } from "../tabs/store.svelte";
 import { terminals } from "../terminal/terminal";
 import { parseMenu, type Menu } from "./menuparse";
-import { selectOnScreen, toggleOnScreen, writeInOnScreen, type MenuScreen } from "./menuselect";
+import { selectOnScreen, toggleOnScreen, writeInOnScreen, type MenuScreen, type WriteInKind } from "./menuselect";
 
 export { parseMenu, type Menu };
+
+// How each agent's write-in row answers, which no screen says before a key
+// is pressed — and on claude the wrong first key picks the row instead of
+// opening anything. Read off the real TUIs (docs/features/prompts.md); an
+// agent that isn't here keeps its write-in row, answered in the terminal.
+const writeInKinds: Record<string, WriteInKind> = {
+  claude: "inline", // the row is typed into where it stands
+  agy: "field", // Enter opens "Your answer:" under the list
+};
+
+/** Whether the chat can type into this agent's write-in row at all. */
+export function writeInKind(sessionId: string): WriteInKind | null {
+  const p = tabs.sessions.find((s) => s.id === sessionId)?.provider ?? "";
+  return writeInKinds[p] ?? null;
+}
 
 function screenOf(sessionId: string): MenuScreen {
   return {
@@ -29,8 +45,9 @@ export function toggleOptions(sessionId: string, menu: Menu, wanted: number[]): 
   return toggleOnScreen(screenOf(sessionId), menu, wanted);
 }
 
-/** Answers through the menu's write-in row. On a checkbox menu the text
- *  joins `wanted` as one more tick, and the menu is sent after it. */
+/** Answers through the menu's write-in row, with `wanted` ticked first. */
 export function writeIn(sessionId: string, menu: Menu, text: string, wanted: number[]): Promise<boolean> {
-  return writeInOnScreen(screenOf(sessionId), menu, text, wanted);
+  const kind = writeInKind(sessionId);
+  if (!kind) return Promise.resolve(false);
+  return writeInOnScreen(screenOf(sessionId), menu, text, kind, wanted);
 }
