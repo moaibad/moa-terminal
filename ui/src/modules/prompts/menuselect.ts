@@ -83,7 +83,7 @@ const fieldOpen = /(^|\s)(your )?answer\s*:|\benter\s+submit\b/i;
  *  left the field waiting. What counts is the field showing itself, or
  *  failing that the screen changing at all; a screen that didn't move means
  *  the Enter did nothing and the text would go to the menu. */
-export async function writeInOnScreen(screen: MenuScreen, menu: Menu, text: string): Promise<boolean> {
+export async function writeInOnScreen(screen: MenuScreen, menu: Menu, text: string, wanted: number[] = []): Promise<boolean> {
   const said = text.replace(/[\r\n]+/g, " ").trim();
   if (menu.writeIn < 0 || !said) return false;
   if (!(await moveTo(screen, menu, menu.writeIn))) return false;
@@ -95,5 +95,13 @@ export async function writeInOnScreen(screen: MenuScreen, menu: Menu, text: stri
   screen.write(said);
   await screen.sleep(150);
   screen.write("\r");
-  return true;
+  await screen.sleep(400);
+  // On a checkbox menu that Enter only puts the text into the list, as one
+  // more row, ticked -- the menu itself still has to be sent. So the answer
+  // came back to the card as "Send 1" instead of going out. The row that
+  // was the field is kept ticked, and whatever the card ticked goes with it.
+  const now = screen.read();
+  if (!now?.multiple) return true;
+  if (now.options[menu.writeIn] === menu.options[menu.writeIn]) return false; // the text never landed
+  return toggleOnScreen(screen, now, [...new Set([...wanted, menu.writeIn])]);
 }

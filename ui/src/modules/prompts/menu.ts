@@ -29,7 +29,8 @@ export function toggleOptions(sessionId: string, menu: Menu, wanted: number[]): 
   return toggleOnScreen(screenOf(sessionId), menu, wanted);
 }
 
-/** Answers through the menu's write-in row. */
-export function writeIn(sessionId: string, menu: Menu, text: string): Promise<boolean> {
-  return writeInOnScreen(screenOf(sessionId), menu, text);
+/** Answers through the menu's write-in row. On a checkbox menu the text
+ *  joins `wanted` as one more tick, and the menu is sent after it. */
+export function writeIn(sessionId: string, menu: Menu, text: string, wanted: number[]): Promise<boolean> {
+  return writeInOnScreen(screenOf(sessionId), menu, text, wanted);
 }

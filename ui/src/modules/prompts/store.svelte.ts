@@ -116,10 +116,10 @@ export function confirmMenu(id: string, picks: number[]) {
 }
 
 /** Answers through the menu's write-in row: its field, then the text. */
-export function writeInMenu(id: string, text: string) {
+export function writeInMenu(id: string, text: string, picks: number[] = []) {
   return keyIn(
     id,
-    (menu) => writeIn(id, menu, text),
+    (menu) => writeIn(id, menu, text, picks),
     "The write-in field didn't open, so nothing was typed. Answer it in the terminal.",
   );
 }

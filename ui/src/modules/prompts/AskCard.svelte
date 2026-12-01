@@ -30,7 +30,8 @@
   let ticked = $state<number[]>([]);
   let typing = $state(false);
   let said = $state("");
-  const sig = $derived(p?.sig ?? "");
+  // A new prompt, menu or question, starts the card empty.
+  const sig = $derived(`${p?.sig ?? ""}|${q?.id ?? ""}`);
   $effect(() => {
     void sig;
     ticked = [];
@@ -47,7 +48,16 @@
   }
 
   function sendWriteIn() {
-    if (said.trim()) void writeInMenu(sessionId, said);
+    if (said.trim()) void writeInMenu(sessionId, said, ticked);
+  }
+
+  // A structured question that takes a typed answer gets its box here too.
+  // Pointing at the chat bar left the card looking like options only, and
+  // the agent's own "type your own" option read as one more of them.
+  function sendTyped() {
+    if (!q || !said.trim() || p?.answering) return;
+    picked = "";
+    void answer(sessionId, q, "", said.trim());
   }
 
   function onRow(menu: Menu, i: number) {
@@ -77,7 +87,26 @@
         </button>
       {/each}
     </div>
-    {#if q.allowText}<div class="faint small">Or type your own answer below.</div>{/if}
+    {#if q.allowText}
+      <div class="writein">
+        <Icon name="pencil" size={13} />
+        <input
+          class="said"
+          placeholder="Or type your own answer, then Enter"
+          bind:value={said}
+          disabled={!!p?.answering}
+          onkeydown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              sendTyped();
+            }
+          }}
+        />
+        <button class="primary" disabled={!!p?.answering || !said.trim()} onclick={sendTyped}>
+          {#if sending && !picked}<Spinner size={12} />{/if} Send
+        </button>
+      </div>
+    {/if}
     {#if p?.error}<div class="err">{p.error}</div>{/if}
   </div>
 {:else if kind === "menu" && p?.menu}
