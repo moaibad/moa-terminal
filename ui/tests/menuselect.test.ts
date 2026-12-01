@@ -16,6 +16,7 @@ function fakeScreen(menu: Menu | null, swap?: { after: number; to: Menu | null }
       if (swap && reads > swap.after) cur = swap.to;
       return cur ? { ...cur, options: [...cur.options] } : null;
     },
+    tail: () => (cur ? [cur.title, ...cur.options] : []),
     write(d) {
       written.push(d);
       if (!cur) return;

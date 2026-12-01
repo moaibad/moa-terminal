@@ -10,6 +10,7 @@ export { parseMenu, type Menu };
 function screenOf(sessionId: string): MenuScreen {
   return {
     read: () => parseMenu(terminals.screenTail(sessionId, 30)),
+    tail: () => terminals.screenTail(sessionId, 30),
     write: (d) => terminals.write(sessionId, d),
     arrow: (dir) => terminals.arrow(sessionId, dir),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),

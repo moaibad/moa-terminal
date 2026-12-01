@@ -8,6 +8,9 @@ import type { Menu } from "./menuparse";
 export interface MenuScreen {
   /** The menu on screen now (parseMenu of the last lines), or null. */
   read(): Menu | null;
+  /** The screen's last lines, for what a parsed menu can't say: whether a
+   *  write-in field opened under it. */
+  tail(): string[];
   /** Raw keystrokes to the TUI. */
   write(data: string): void;
   arrow(dir: "up" | "down"): string;
@@ -67,18 +70,28 @@ export async function toggleOnScreen(screen: MenuScreen, menu: Menu, wanted: num
   return true;
 }
 
+// What a write-in field looks like once it is open. agy draws "Your answer:"
+// under the list and swaps its footer to "enter Submit · esc Back".
+const fieldOpen = /(^|\s)(your )?answer\s*:|\benter\s+submit\b/i;
+
 /** Answers through the menu's write-in row: Enter opens its field, then the
- *  text is typed and sent. Gives up without typing when the menu is still
- *  on screen afterwards, since no field opened and the text would go to the
- *  menu itself. Newlines are flattened: one would send the field early. */
+ *  text is typed and sent. Newlines are flattened, since one would send the
+ *  field early.
+ *
+ *  The menu staying on screen says nothing: agy keeps its list and puts the
+ *  field under it, so a guard on "the menu is gone" refused to type and
+ *  left the field waiting. What counts is the field showing itself, or
+ *  failing that the screen changing at all; a screen that didn't move means
+ *  the Enter did nothing and the text would go to the menu. */
 export async function writeInOnScreen(screen: MenuScreen, menu: Menu, text: string): Promise<boolean> {
   const said = text.replace(/[\r\n]+/g, " ").trim();
   if (menu.writeIn < 0 || !said) return false;
   if (!(await moveTo(screen, menu, menu.writeIn))) return false;
+  const before = screen.tail().join("\n");
   screen.write("\r");
   await screen.sleep(400);
-  const now = screen.read();
-  if (now && sameMenu(now, menu)) return false;
+  const after = screen.tail();
+  if (!after.some((l) => fieldOpen.test(l)) && after.join("\n") === before) return false;
   screen.write(said);
   await screen.sleep(150);
   screen.write("\r");

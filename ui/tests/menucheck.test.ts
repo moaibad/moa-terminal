@@ -42,22 +42,30 @@ test("a ticked box reads as ticked", () => {
   assert.equal(m.writeIn, -1);
 });
 
-// A fake checkbox TUI: arrows move, Space toggles the row under the cursor.
-function fakeBoxes(lines: string[], opts: { entersAway?: boolean } = {}) {
+// A fake TUI: arrows move, Space toggles the row under the cursor. `field`
+// is what Enter on the write-in row does — agy keeps its list on screen and
+// adds "Your answer:" under it ("under"), another TUI might replace the
+// menu ("instead"), and "none" is an Enter that does nothing at all.
+function fakeBoxes(lines: string[], opts: { field?: "under" | "instead" | "none" } = {}) {
   let cur = parseMenu(lines);
   const checks = [...(cur?.checks ?? [])];
   let cursor = cur?.cursor ?? 0;
+  let extra: string[] = [];
   let gone = false;
   const written: string[] = [];
   const screen: MenuScreen = {
     read: () => (gone || !cur ? null : { ...cur, options: [...cur.options], checks: [...checks], cursor }),
+    tail: () => (gone ? ["Your answer:"] : cur ? [cur.title, ...cur.options, ...extra] : []),
     write(d) {
       written.push(d);
       for (const k of d.match(/\x1b\[[AB]/g) ?? []) {
         cursor = Math.max(0, Math.min((cur?.options.length ?? 1) - 1, cursor + (k.endsWith("B") ? 1 : -1)));
       }
       if (d === " ") checks[cursor] = !checks[cursor];
-      if (d === "\r" && opts.entersAway) gone = true;
+      if (d === "\r" && cursor === cur?.writeIn) {
+        if (opts.field === "under") extra = ["Your answer:", "enter Submit · esc Back"];
+        if (opts.field === "instead") gone = true;
+      }
     },
     arrow: (dir) => (dir === "up" ? "\x1b[A" : "\x1b[B"),
     sleep: async () => {},
@@ -94,29 +102,46 @@ test("ticking gives up when the menu is gone", async () => {
   assert.equal(await toggleOnScreen(screen, other, [1]), false);
 });
 
-test("write-in moves to its row, opens the field, types and sends", async () => {
-  const { screen, written } = fakeBoxes(agy, { entersAway: true });
-  const menu = parseMenu(agy)!;
+// agy's own screen, as it draws a write-in row (numbered, cursor at left).
+const agySingle = [
+  "Question 1/2: Halaman okanote mana yang mau dibuka?",
+  "",
+  "> 1. (Recommended) Transaksi (/transactions)",
+  "  2. Akun (/accounts)",
+  "  3. Atur (/configuration)",
+  "  4. Tetap di Beranda (/summary)",
+  "  5. Write-in...",
+];
+
+test("write-in types even though the list stays on screen (agy)", async () => {
+  const { screen, written } = fakeBoxes(agySingle, { field: "under" });
+  const menu = parseMenu(agySingle)!;
   assert.equal(await writeInOnScreen(screen, menu, "buka halaman Laporan"), true);
   assert.deepEqual(written, ["\x1b[B\x1b[B\x1b[B\x1b[B", "\r", "buka halaman Laporan", "\r"]);
 });
 
-test("write-in types nothing when no field opened", async () => {
-  const { screen, written } = fakeBoxes(agy); // Enter leaves the menu up
+test("write-in types when the field replaces the menu", async () => {
+  const { screen, written } = fakeBoxes(agy, { field: "instead" });
+  assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "halo"), true);
+  assert.equal(written[2], "halo");
+});
+
+test("write-in types nothing when the screen never moved", async () => {
+  const { screen, written } = fakeBoxes(agy, { field: "none" });
   assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "halo"), false);
   assert.deepEqual(written, ["\x1b[B\x1b[B\x1b[B\x1b[B", "\r"]);
 });
 
 test("write-in needs a row and some text", async () => {
   const lines = ["  Pick?", "", "❯ one", "  two"];
-  const { screen, written } = fakeBoxes(lines, { entersAway: true });
+  const { screen, written } = fakeBoxes(lines, { field: "under" });
   assert.equal(await writeInOnScreen(screen, parseMenu(lines)!, "halo"), false);
   assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "   "), false);
   assert.deepEqual(written, []);
 });
 
 test("a newline in a write-in answer never sends the field early", async () => {
-  const { screen, written } = fakeBoxes(agy, { entersAway: true });
+  const { screen, written } = fakeBoxes(agy, { field: "under" });
   assert.equal(await writeInOnScreen(screen, parseMenu(agy)!, "satu\ndua"), true);
   assert.equal(written[2], "satu dua");
 });
