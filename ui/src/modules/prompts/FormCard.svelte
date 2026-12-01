@@ -1,8 +1,13 @@
 <script lang="ts">
   // A form the agent asks (several questions, or one taking several picks):
   // one question at a time, with a step for each, sent whole at the end.
+  // Its chips, rows and write-in box are the shared ones, so a form looks
+  // the same here as on a form moa can only read off the agent's screen.
   import Icon from "../../core/ui/Icon.svelte";
   import Spinner from "../../core/ui/Spinner.svelte";
+  import OptionRow from "./OptionRow.svelte";
+  import Steps from "./Steps.svelte";
+  import WriteIn from "./WriteIn.svelte";
   import type { Prompt, PromptQuestion } from "../../core/types";
   import { answerOf, clearTyped, formOf, goTo, keepAnswer, pick, ready as formReady, submit, typeAnswer } from "./form.svelte";
   import { prompts } from "./store.svelte";
@@ -43,29 +48,30 @@
 <div class="card moa-pop">
   <div class="head">
     <span class="title">{q.title}</span>
-    <span class="faint nowrap">{agentName} is asking{qs.length > 1 ? ` · ${f.step + 1} of ${qs.length}` : ""}</span>
+    <span class="faint nowrap">{agentName} is asking</span>
   </div>
   {#if qs.length > 1}
-    <div class="steps" role="tablist">
-      {#each qs as s, i (i)}
-        {@const done = answerOf(f, i).length > 0}
-        <button class="step" class:on={i === f.step} class:done role="tab" aria-selected={i === f.step} disabled={sending} onclick={() => goTo(sessionId, prompt, i)}>
-          {#if done}<Icon name="check" size={11} />{/if}
-          {s.header || `Question ${i + 1}`}
-        </button>
-      {/each}
-    </div>
+    <Steps
+      labels={qs.map((s, i) => s.header || `Question ${i + 1}`)}
+      at={f.step + 1}
+      done={qs.map((_, i) => answerOf(f, i).length > 0)}
+      busy={sending}
+      canGo={() => true}
+      ongo={(i) => goTo(sessionId, prompt, i)}
+    />
   {/if}
   <div class="options" role={q.multiple ? "group" : "radiogroup"}>
     {#each q.options as o, i (o.id)}
-      {@const chosen = f.picks[f.step]?.includes(o.label)}
-      <button class="opt" class:chosen role={q.multiple ? "checkbox" : "radio"} aria-checked={chosen} disabled={sending} onclick={() => pick(sessionId, prompt, o.label)}>
-        <span class="num">
-          {#if q.multiple}{#if chosen}<Icon name="check" size={12} />{/if}{:else}{i + 1}{/if}
-        </span>
-        <span class="label">{o.label}</span>
-        {#if o.hint}<span class="faint hint">{o.hint}</span>{/if}
-      </button>
+      <OptionRow
+        label={o.label}
+        hint={o.hint ?? ""}
+        mark={q.multiple ? "check" : "number"}
+        index={i}
+        on={f.picks[f.step]?.includes(o.label)}
+        role={q.multiple ? "checkbox" : "radio"}
+        disabled={sending}
+        onclick={() => pick(sessionId, prompt, o.label)}
+      />
     {/each}
   </div>
   {#if typed}
@@ -75,22 +81,7 @@
       <button class="ghost x" title="Clear the typed answer" disabled={sending} onclick={() => clearTyped(sessionId, prompt, f.step)}><Icon name="x" size={12} /></button>
     </div>
   {:else if q.allowText}
-    <div class="writein">
-      <Icon name="pencil" size={13} />
-      <input
-        class="said"
-        placeholder="Or type your own answer, then Enter"
-        bind:value={draft}
-        disabled={sending}
-        onblur={() => keep(false)}
-        onkeydown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            keep(true);
-          }
-        }}
-      />
-    </div>
+    <WriteIn bind:value={draft} disabled={sending} onsend={() => keep(true)} onleave={() => keep(false)} />
   {/if}
   <div class="foot">
     <span class="faint small">
@@ -116,28 +107,7 @@
   .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 0 6px; }
   .title { font-weight: 600; }
   .nowrap { white-space: nowrap; }
-  .steps { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 6px 2px; }
-  .step { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border); background: transparent; color: var(--text-3); transition: background 0.12s, color 0.12s, border-color 0.12s; }
-  .step:hover:not(:disabled) { background: var(--bg-3); color: var(--text); }
-  .step.done { color: var(--text-2); }
-  .step.on { background: var(--accent-bg); border-color: var(--border-strong); color: var(--text); }
   .options { display: flex; flex-direction: column; gap: 2px; }
-  /* Scoped, these beat the global button:hover; so hover and press are
-     spelled out here or a row gives no feedback at all. */
-  .opt { display: flex; gap: 10px; align-items: center; text-align: left; background: transparent; border: 1px solid transparent; border-radius: var(--menu-item-radius); padding: 7px 8px; color: var(--text); transition: background 0.12s, border-color 0.12s, transform 0.06s; }
-  .opt:hover:not(:disabled), .opt:focus-visible { background: var(--bg-3); outline: none; }
-  .opt:active:not(:disabled) { background: var(--accent-bg); transform: scale(0.992); }
-  .opt:focus-visible { border-color: var(--border-strong); }
-  .opt:disabled { opacity: 0.5; cursor: default; }
-  .opt.chosen { background: var(--accent-bg); border-color: var(--border-strong); }
-  .num { flex: none; display: inline-grid; place-items: center; width: 20px; height: 20px; border: 1px solid var(--border-strong); border-radius: 6px; font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; transition: color 0.12s, border-color 0.12s, background 0.12s; }
-  .opt:hover:not(:disabled) .num { color: var(--text); border-color: var(--text-3); }
-  .opt.chosen .num { background: var(--primary-bg); border-color: var(--primary-border); color: var(--primary-fg); }
-  .label { font-weight: 500; }
-  .hint { margin-left: auto; font-size: 12px; text-align: right; }
-  .writein { display: flex; align-items: center; gap: 8px; margin: 0 6px; color: var(--text-3); }
-  .writein .said { padding: 6px 9px; color: var(--text); background: var(--term-bg); border: 1px solid var(--border-strong); border-radius: var(--menu-item-radius); }
-  .writein .said:focus { outline: none; border-color: var(--accent); }
   .typed { display: flex; align-items: center; gap: 8px; margin: 0 6px; padding: 6px 8px; border-radius: var(--menu-item-radius); background: var(--accent-bg); border: 1px solid var(--border-strong); font-size: 13px; }
   .typed .faint { font-size: 12px; }
   .said { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

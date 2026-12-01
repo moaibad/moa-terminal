@@ -277,9 +277,9 @@ export const terminals = {
     });
   },
   /** Arrow key bytes as this TUI expects them (application cursor mode). */
-  arrow(id: string, dir: "up" | "down"): string {
+  arrow(id: string, dir: "up" | "down" | "left" | "right"): string {
     const app = entries.get(id)?.term.modes.applicationCursorKeysMode;
-    return (app ? "\x1bO" : "\x1b[") + (dir === "up" ? "A" : "B");
+    return (app ? "\x1bO" : "\x1b[") + { up: "A", down: "B", right: "C", left: "D" }[dir];
   },
   lastData(id: string): number {
     return entries.get(id)?.lastData ?? 0;

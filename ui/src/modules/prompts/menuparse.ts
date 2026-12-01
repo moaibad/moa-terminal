@@ -10,6 +10,10 @@ export interface Steps {
   count: number;
   labels: string[]; // [] when the screen numbers the steps without naming them
   done: boolean[];
+  // Whether the screen offers a key back to an earlier step: claude draws
+  // "←" over its tabs, agy's footer says "← Back". Without one, an answered
+  // step can only be revisited in the terminal.
+  back: boolean;
 }
 
 export interface Menu {
@@ -105,9 +109,11 @@ const tabRow = /^←\s+(.*?)\s+→$/;
 const tabItem = /^([☐☒✔✓x×])\s+(.+)$/;
 // agy's header over the same thing: "Question 2/3: Pilih bahasa".
 const stepHeader = /\b(?:question|step|pertanyaan)\s+(\d+)\s*\/\s*(\d+)\b/i;
+// The key back to the step before, where the screen names one.
+const backKey = /←\s*back\b/i;
 
 /** The steps the screen names, from the lines above the options. */
-function stepsOf(lines: string[], top: number): Steps | null {
+function stepsOf(lines: string[], top: number, title: string): Steps | null {
   for (let i = top; i >= Math.max(0, top - 6); i--) {
     const t = lines[i]?.replace(boxEdges, "").trim() ?? "";
     if (!t) continue;
@@ -123,15 +129,21 @@ function stepsOf(lines: string[], top: number): Steps | null {
         done.push(it[1] !== "☐");
       }
       if (labels.length < 2) continue;
-      const at = Math.min(done.filter(Boolean).length + 1, labels.length);
-      return { at, count: labels.length, labels, done };
+      // Which tab is open is told by colour, which plain text loses. The
+      // tab whose name is in the question on screen ("Kota" in "Pilih
+      // kota") says it instead; stepping back would otherwise still read
+      // as the last step, since the earlier tabs stay ticked.
+      const named = labels.findIndex((l) => title.toLowerCase().includes(l.toLowerCase()));
+      const at = named >= 0 ? named + 1 : Math.min(done.filter(Boolean).length + 1, labels.length);
+      return { at, count: labels.length, labels, done, back: true };
     }
     const n = t.match(stepHeader);
     if (n) {
       const at = Number(n[1]);
       const count = Number(n[2]);
       if (count < 2 || at < 1 || at > count) continue;
-      return { at, count, labels: [], done: Array.from({ length: count }, (_, i) => i < at - 1) };
+      const done = Array.from({ length: count }, (_, k) => k < at - 1);
+      return { at, count, labels: [], done, back: lines.some((l) => backKey.test(l)) };
     }
   }
   return null;
@@ -220,7 +232,7 @@ export function parseMenu(raw: string[]): Menu | null {
     title,
     cursor: onSubmit ? options.length : above.length,
     submit,
-    steps: stepsOf(lines, top),
+    steps: stepsOf(lines, top, title),
     ...shape(options),
   };
 }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseMenu } from "../src/modules/prompts/menuparse.ts";
-import { toggleOnScreen, writeInOnScreen, type MenuScreen } from "../src/modules/prompts/menuselect.ts";
+import { stepBackOnScreen, toggleOnScreen, writeInOnScreen, type MenuScreen } from "../src/modules/prompts/menuselect.ts";
 
 // Screens copied from the real TUIs (2026-12-01), read back through the
 // daemon's own screen so the tests see exactly what the card sees.
@@ -65,7 +65,7 @@ test("claude's multi-select step is read with its Submit row and its tabs", () =
   assert.equal(m.cursor, 0);
   // One past the last option: the row the cursor travels to, to send it.
   assert.equal(m.submit, 5);
-  assert.deepEqual(m.steps, { at: 2, count: 2, labels: ["Warna", "Bahasa"], done: [true, false] });
+  assert.deepEqual(m.steps, { at: 2, count: 2, labels: ["Warna", "Bahasa"], done: [true, false], back: true });
 });
 
 test("the cursor on the Submit row still reads the menu it belongs to", () => {
@@ -90,7 +90,7 @@ test("agy numbers its steps instead of naming them", () => {
   assert.equal(m.submit, -1, "agy's Enter is Submit All");
   assert.equal(m.writeIn, 4);
   assert.deepEqual(m.checks, [false, false, true, false, false]);
-  assert.deepEqual(m.steps, { at: 2, count: 2, labels: [], done: [true, false] });
+  assert.deepEqual(m.steps, { at: 2, count: 2, labels: [], done: [true, false], back: true }, "its footer says \u2190 Back");
 });
 
 test("a plain menu has neither steps nor a Submit row", () => {
@@ -193,4 +193,75 @@ test("agy's step header names the question, not the list above it", () => {
     "  3. Write-in...",
   ])!;
   assert.equal(m.title, "Pilih warna");
+});
+
+// claude after stepping back: both tabs stay ticked, and only the question
+// on screen says which one is open.
+const claudeBack = [
+  "←  ☒ Warna  ☒ Bahasa  ✔ Submit  →",
+  "Pilih warna",
+  "❯ 1. Merah",
+  "     Warna merah",
+  "  2. Hijau",
+  "     Warna hijau",
+];
+
+test("the tab whose name is in the question is the one open", () => {
+  const m = parseMenu(claudeBack)!;
+  // Counting the ticks would say 2: both are answered now.
+  assert.deepEqual(m.steps, { at: 1, count: 2, labels: ["Warna", "Bahasa"], done: [true, true], back: true });
+});
+
+test("a numbered form with no back key in its footer offers none", () => {
+  const m = parseMenu(["Question 2/2: Pilih bahasa", "> 1. Go", "  2. Rust", "  ↑/↓ Navigate · enter Submit"])!;
+  assert.equal(m.steps?.back, false);
+});
+
+// A fake of a two-step form: ← moves to the step before, as claude's tab
+// row and agy's "← Back" footer both offer.
+function fakeForm(opts: { back?: boolean; deaf?: boolean } = {}) {
+  const steps = [
+    ["Pilih kota", ["Jakarta", "Bandung"]],
+    ["Pilih bahasa", ["Go", "Rust"]],
+  ] as const;
+  let at = 1; // 0-based
+  const written: string[] = [];
+  const lines = () => {
+    const [title, rows] = steps[at];
+    const tabs = `${opts.back === false ? " " : "←"}  ☒ Kota  ☒ Bahasa  ✔ Submit  ${opts.back === false ? " " : "→"}`;
+    return [tabs, title, ...rows.map((r, i) => `${i === 0 ? "❯ " : "  "}${i + 1}. ${r}`)];
+  };
+  const screen: MenuScreen = {
+    read: () => parseMenu(lines()),
+    tail: lines,
+    write(d) {
+      written.push(d);
+      if (!opts.deaf && d === "\x1b[D") at = Math.max(0, at - 1);
+    },
+    arrow: (dir) => "\x1b[" + { up: "A", down: "B", left: "D", right: "C" }[dir],
+    sleep: async () => {},
+  };
+  return { screen, written, at: () => at };
+}
+
+test("a chip for an answered step goes back with the agent's own key", async () => {
+  const f = fakeForm();
+  const menu = f.screen.read()!;
+  assert.equal(menu.steps?.at, 2, "the question on screen is the second one");
+  assert.equal(await stepBackOnScreen(f.screen, menu, 0), true);
+  assert.deepEqual(f.written, ["\x1b[D"]);
+  assert.equal(f.at(), 0);
+});
+
+test("a step further on is never keyed: it is reached by answering", async () => {
+  const f = fakeForm();
+  const menu = { ...f.screen.read()!, steps: { at: 1, count: 2, labels: ["Kota", "Bahasa"], done: [false, false], back: true } };
+  assert.equal(await stepBackOnScreen(f.screen, menu, 1), false);
+  assert.deepEqual(f.written, [], "nothing pressed");
+});
+
+test("a key that moved nothing stops the walk instead of pressing again", async () => {
+  const f = fakeForm({ deaf: true });
+  assert.equal(await stepBackOnScreen(f.screen, f.screen.read()!, 0), false);
+  assert.deepEqual(f.written, ["\x1b[D"], "pressed once, then gave up");
 });

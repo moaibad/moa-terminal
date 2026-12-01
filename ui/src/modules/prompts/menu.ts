@@ -4,7 +4,7 @@
 import { tabs } from "../tabs/store.svelte";
 import { terminals } from "../terminal/terminal";
 import { parseMenu, type Menu } from "./menuparse";
-import { selectOnScreen, toggleOnScreen, writeInOnScreen, type MenuScreen, type WriteInKind } from "./menuselect";
+import { selectOnScreen, stepBackOnScreen, toggleOnScreen, writeInOnScreen, type MenuScreen, type WriteInKind } from "./menuselect";
 
 export { parseMenu, type Menu };
 
@@ -50,4 +50,11 @@ export function writeIn(sessionId: string, menu: Menu, text: string, wanted: num
   const kind = writeInKind(sessionId);
   if (!kind) return Promise.resolve(false);
   return writeInOnScreen(screenOf(sessionId), menu, text, kind, wanted);
+}
+
+/** Goes back to step `target` of a form on screen, with the agent's own
+ *  back key. Only a step already answered can be reached: the one on screen
+ *  is moved past by answering it. */
+export function stepBack(sessionId: string, menu: Menu, target: number): Promise<boolean> {
+  return stepBackOnScreen(screenOf(sessionId), menu, target);
 }

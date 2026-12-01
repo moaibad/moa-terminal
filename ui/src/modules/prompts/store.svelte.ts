@@ -4,7 +4,7 @@ import { onConnected } from "../connection/store.svelte";
 import { onSessionRemoved, tabs } from "../tabs/store.svelte";
 import { terminals } from "../terminal/terminal";
 import { inputBoxShown, looksLikePrompt } from "./detect";
-import { parseMenu, selectOption, toggleOptions, writeIn, type Menu } from "./menu";
+import { parseMenu, selectOption, stepBack, toggleOptions, writeIn, type Menu } from "./menu";
 
 // What the agent waits on the user for. The chat view shows it as a card
 // above the chat bar; the terminal view needs nothing, the TUI shows it.
@@ -122,6 +122,12 @@ export function writeInMenu(id: string, text: string, picks: number[] = []) {
     (menu) => writeIn(id, menu, text, picks),
     "The write-in field didn't open, so nothing was typed. Answer it in the terminal.",
   );
+}
+
+/** Reopens an earlier step of a form on screen, with the agent's own back
+ *  key. The step on screen is moved past by answering it, never by this. */
+export function backMenu(id: string, target: number) {
+  return keyIn(id, (menu) => stepBack(id, menu, target), "That step couldn't be reopened. Go back in the terminal.");
 }
 
 /** Hides the card only. The menu is still on screen, so the chat bar keeps

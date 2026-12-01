@@ -13,7 +13,7 @@ export interface MenuScreen {
   tail(): string[];
   /** Raw keystrokes to the TUI. */
   write(data: string): void;
-  arrow(dir: "up" | "down"): string;
+  arrow(dir: "up" | "down" | "left" | "right"): string;
   sleep(ms: number): Promise<void>;
 }
 
@@ -59,6 +59,28 @@ async function moveTo(screen: MenuScreen, menu: Menu, target: number): Promise<M
 async function send(screen: MenuScreen, menu: Menu): Promise<boolean> {
   if (menu.submit >= 0 && !(await moveTo(screen, menu, menu.submit))) return false;
   screen.write("\r");
+  return true;
+}
+
+/** Goes back to an earlier step of a form, with the key the agent's own
+ *  screen offers (claude draws "←" over its tabs, agy's footer says
+ *  "← Back"). Backwards only: a step further on is reached by answering the
+ *  one on screen, and agy names no key for it.
+ *
+ *  Every hop must land on a different question. A screen that didn't change
+ *  means the key did nothing there, and pressing it again would be guessing
+ *  at a TUI moa doesn't know. */
+export async function stepBackOnScreen(screen: MenuScreen, menu: Menu, target: number): Promise<boolean> {
+  const st = menu.steps;
+  if (!st?.back || target < 0 || target >= st.at - 1) return false;
+  let seen = menu;
+  for (let hop = st.at - 1 - target; hop > 0; hop--) {
+    screen.write(screen.arrow("left"));
+    await screen.sleep(350);
+    const now = screen.read();
+    if (!now?.steps || now.steps.count !== st.count || sameMenu(now, seen)) return false;
+    seen = now;
+  }
   return true;
 }
 
