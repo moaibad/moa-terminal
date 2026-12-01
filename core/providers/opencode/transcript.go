@@ -176,21 +176,21 @@ func toolBlock(pt apiPart) *proto.ToolBlock {
 	_ = json.Unmarshal(pt.State.Input, &a)
 	switch pt.Tool {
 	case "read":
-		t.Title = "Reading " + a.FilePath
+		t.Title, t.Detail = "Reading "+a.FilePath, a.FilePath
 	case "edit":
-		t.Title = "Editing " + a.FilePath
+		t.Title, t.Detail = "Editing "+a.FilePath, a.FilePath
 		t.Diff = &proto.Diff{File: a.FilePath, Old: providers.Truncate(a.OldString, providers.MaxToolOutput), New: providers.Truncate(a.NewString, providers.MaxToolOutput)}
 	case "write":
-		t.Title = "Writing " + a.FilePath
+		t.Title, t.Detail = "Writing "+a.FilePath, a.FilePath
 		t.Diff = &proto.Diff{File: a.FilePath, New: providers.Truncate(a.Content, providers.MaxToolOutput)}
 	case "bash":
-		t.Title = "Running " + providers.FirstLine(a.Command, 80)
+		t.Title, t.Detail = "Running "+providers.FirstLine(a.Command, 80), providers.FirstLine(a.Command, 120)
 	case "grep":
-		t.Title = "Searching \"" + a.Pattern + "\""
+		t.Title, t.Detail = "Searching \""+a.Pattern+"\"", a.Pattern
 	case "glob":
-		t.Title = "Finding files " + a.Pattern
+		t.Title, t.Detail = "Finding files "+a.Pattern, a.Pattern
 	case "webfetch":
-		t.Title = "Opening " + a.URL
+		t.Title, t.Detail = "Opening "+a.URL, a.URL
 	}
 	if t.Diff != nil {
 		var meta struct {

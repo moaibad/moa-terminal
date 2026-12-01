@@ -6,14 +6,29 @@ import { delivered, echoes, errorText, healDue, mayHaveArrived, PENDING_MAX_MS, 
 
 // loaded: a ready update has arrived (until then the messages are not the
 // conversation yet, so a send can't be counted against them).
-export interface ChatState { messages: Message[]; ready: boolean; busy: boolean; error: string; pending: Pending[]; loaded: boolean }
+// open: what the reader folded open, by row key. It belongs to the session
+// and not to the row's component, which Svelte may build again whenever the
+// conversation changes — a tool call opened used to close itself when the
+// next turn arrived.
+export interface ChatState { messages: Message[]; ready: boolean; busy: boolean; error: string; pending: Pending[]; loaded: boolean; open: Record<string, boolean> }
 
 export const chats = $state<Record<string, ChatState>>({});
 const subscribed = new Set<string>();
 
 function state(id: string): ChatState {
-  if (!chats[id]) chats[id] = { messages: [], ready: false, busy: false, error: "", pending: [], loaded: false };
+  if (!chats[id]) chats[id] = { messages: [], ready: false, busy: false, error: "", pending: [], loaded: false, open: {} };
   return chats[id];
+}
+
+/** Whether a row is folded open, `fallback` deciding for one the reader
+ *  hasn't touched (a running turn's work shows itself). */
+export function rowOpen(id: string, key: string, fallback: boolean): boolean {
+  return chats[id]?.open[key] ?? fallback;
+}
+
+/** Folds a row open or shut, from whatever it shows now. */
+export function toggleRow(id: string, key: string, shown: boolean) {
+  state(id).open[key] = !shown;
 }
 
 function apply(u: TranscriptUpdate) {

@@ -57,33 +57,34 @@ func toolBlock(id, name string, raw json.RawMessage) *proto.ToolBlock {
 	}
 	switch name {
 	case "Read":
-		t.Title = "Reading " + file
+		t.Title, t.Detail = "Reading "+file, file
 	case "Edit":
-		t.Title = "Editing " + file
+		t.Title, t.Detail = "Editing "+file, file
 		t.Diff = &proto.Diff{File: file, Old: providers.Truncate(in.OldString, providers.MaxToolOutput), New: providers.Truncate(in.NewString, providers.MaxToolOutput)}
 	case "MultiEdit":
-		t.Title = "Editing " + file
+		t.Title, t.Detail = "Editing "+file, file
 		t.Diff = editsDiff(file, in.Edits)
 	case "Write":
-		t.Title = "Writing " + file
+		t.Title, t.Detail = "Writing "+file, file
 		t.Diff = &proto.Diff{File: file, New: providers.Truncate(in.Content, providers.MaxToolOutput)}
 	case "Bash", "PowerShell":
 		// The description says why; the command itself is the detail.
 		t.Title = "Running " + providers.FirstLine(in.Command, 80)
 		if d := providers.FirstLine(in.Description, 100); d != "" {
-			t.Title = d
+			t.Title, t.Note = d, d
 		}
+		t.Detail = providers.FirstLine(in.Command, 120)
 		t.Input = providers.Truncate(in.Command, providers.MaxToolInput)
 	case "Grep":
-		t.Title = "Searching \"" + in.Pattern + "\""
+		t.Title, t.Detail = "Searching \""+in.Pattern+"\"", in.Pattern
 	case "Glob":
-		t.Title = "Finding files " + in.Pattern
+		t.Title, t.Detail = "Finding files "+in.Pattern, in.Pattern
 	case "WebFetch":
-		t.Title = "Opening " + in.URL
+		t.Title, t.Detail = "Opening "+in.URL, in.URL
 	case "WebSearch":
-		t.Title = "Searching the web: " + in.Query
+		t.Title, t.Detail = "Searching the web: "+in.Query, in.Query
 	case "Task", "Agent":
-		t.Title = "Agent: " + in.Description
+		t.Title, t.Detail = "Agent: "+in.Description, in.Description
 		t.Format = "markdown"
 	case "TodoWrite":
 		t.Title = "Updating the to-do list"

@@ -1,6 +1,11 @@
 // The chat's activity line ("Running npm test · 40s"): what the agent is
 // doing now and for how long, read from the transcript and the busy flag.
-import type { Message } from "../../core/types";
+// It keeps no runtime imports, so node's tests run it as is: how a running
+// call reads is passed in (toolline.ts's nowLabel).
+import type { Message, ToolBlock } from "../../core/types";
+
+/** How a running call reads when nobody says otherwise. */
+const plainName = (t: ToolBlock) => (t.title || t.name || "Working").trim();
 
 /** Busy shorter than this is not shown: a TUI starting up, or redrawing,
  *  prints a burst of output that agy and opencode report as busy. */
@@ -32,9 +37,10 @@ export function track(t: BusyTrack | undefined, busy: boolean, now: number, open
   return { busy, since: now, idleFrom: t.idleFrom, floor: t.idleFrom };
 }
 
-/** What the agent is doing: its running tool's title, else "Thinking". Only
- *  messages after the last user message are this turn's. */
-export function activityLabel(messages: Message[]): string {
+/** What the agent is doing: its running call as `name` words it ("Editing
+ *  ui/foo.ts"), else "Thinking". Only messages after the last user message
+ *  are this turn's. */
+export function activityLabel(messages: Message[], name: (t: ToolBlock) => string = plainName): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (m.role === "user") break;
@@ -42,7 +48,7 @@ export function activityLabel(messages: Message[]): string {
     const blocks = m.blocks ?? [];
     for (let j = blocks.length - 1; j >= 0; j--) {
       const tool = blocks[j].kind === "tool" ? blocks[j].tool : undefined;
-      if (tool?.status === "running") return (tool.title || tool.name || "Working").trim();
+      if (tool?.status === "running") return name(tool);
     }
     break; // only the latest assistant message speaks for now
   }
@@ -72,9 +78,9 @@ export function formatElapsed(ms: number): string {
 
 /** The line to show, or null while idle or still debouncing. A turn the
  *  transcript confirms with its user message shows at once. */
-export function activityLine(messages: Message[], t: BusyTrack | undefined, now: number): { label: string; elapsed: string } | null {
+export function activityLine(messages: Message[], t: BusyTrack | undefined, now: number, name?: (t: ToolBlock) => string): { label: string; elapsed: string } | null {
   if (!t?.busy) return null;
   const start = turnStart(messages, t);
   if (!start.confirmed && now - t.since < DEBOUNCE_MS) return null;
-  return { label: activityLabel(messages), elapsed: formatElapsed(now - start.at) };
+  return { label: activityLabel(messages, name), elapsed: formatElapsed(now - start.at) };
 }

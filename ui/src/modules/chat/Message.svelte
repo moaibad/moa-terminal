@@ -5,7 +5,7 @@
   import Turn from "./Turn.svelte";
   import { when } from "./when";
 
-  let { message, sessionId = "", openLastEdit = false }: { message: Message; sessionId?: string; openLastEdit?: boolean } = $props();
+  let { message, sessionId = "" }: { message: Message; sessionId?: string } = $props();
   const text = $derived(
     message.blocks
       .filter((b) => b.kind === "text")
@@ -38,7 +38,7 @@
     {/each}
   </div>
 {:else}
-  <Turn messages={[message]} {sessionId} {openLastEdit} />
+  <Turn messages={[message]} {sessionId} />
 {/if}
 
 <style>

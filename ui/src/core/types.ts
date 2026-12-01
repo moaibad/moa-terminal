@@ -50,6 +50,10 @@ export interface ImageRef { id: string; mime?: string; size?: number }
 export interface TranscriptImage { mime: string; data: string }
 export interface ToolBlock {
   id: string; name: string; title: string; input?: string; output?: string; status: "running" | "done" | "error"; diff?: Diff;
+  /** The path, command or pattern the call is about, without a verb. */
+  detail?: string;
+  /** Quiet words after the detail: a Bash call's description. */
+  note?: string;
   /** "markdown": output is prose to render. */
   format?: string;
   plan?: string; todos?: TodoItem[]; images?: ImageRef[];

@@ -1,8 +1,14 @@
 // How the conversation is laid out: consecutive assistant messages form one
 // turn (claude writes one message per model response, so a turn with ten
-// tool calls is ten messages), and runs of tool calls in a turn fold into
-// one "Ran N tools" row.
+// tool calls is ten messages), runs of tool calls fold into one line that
+// sums them up, and everything the agent did for a finished turn folds
+// behind one "Worked for 2m 14s" line, leaving its answer in the open.
+// It keeps no runtime imports, so node's tests run it as is.
 import type { Block, Message, MessageStats, ToolBlock } from "../../core/types";
+
+/** A run of this many calls or more folds into one line that sums them up;
+ *  fewer read fine one by one. */
+export const GROUP_FROM = 3;
 
 export type ChatItem =
   | { kind: "user" | "system"; key: string; message: Message }
@@ -54,7 +60,7 @@ export function segments(messages: Message[]): Segment[] {
     out.push(...run.slice(0, start));
     const body = run.slice(start, end);
     const tools = body.filter((s) => s.block.kind === "tool").map((s) => s.block.tool!);
-    if (tools.length >= 2) out.push({ kind: "tools", key: `group:${body[0].key}`, items: body, tools });
+    if (tools.length >= GROUP_FROM) out.push({ kind: "tools", key: `group:${body[0].key}`, items: body, tools });
     else out.push(...body);
     out.push(...tail);
     run = [];
@@ -76,14 +82,40 @@ export function segments(messages: Message[]): Segment[] {
   return out;
 }
 
-/** The turn's last edit, opened by default so the change is in view. */
-export function lastEditKey(segs: Segment[]): string {
-  for (let i = segs.length - 1; i >= 0; i--) {
-    const s = segs[i];
-    const items = s.kind === "tools" ? s.items : [s];
-    for (let j = items.length - 1; j >= 0; j--) if (items[j].block.tool?.diff) return items[j].key;
+/** A work row is everything the agent did on the way, which folds behind
+ *  one line once the turn is done. A plan, a to-do list, an image and the
+ *  agent's own words are not work: they stay in the open. */
+export type TurnRow = { kind: "work"; key: string; segs: Segment[]; tools: ToolBlock[] } | Segment;
+
+export function isWork(s: Segment): boolean {
+  if (s.kind === "tools") return true;
+  const b = s.block;
+  if (b.kind === "tool") return !!b.tool && !b.tool.plan && !b.tool.todos?.length;
+  if (b.kind === "thinking") return true;
+  return b.kind === "notice" && b.level === "faint";
+}
+
+/** The turn's rows: runs of work gathered into one foldable row each, in
+ *  the order they happened, so a plan in the middle of a turn still stands
+ *  where the agent wrote it. */
+export function turnRows(segs: Segment[]): TurnRow[] {
+  const out: TurnRow[] = [];
+  let work: Segment[] = [];
+  const flush = () => {
+    if (!work.length) return;
+    const tools = work.flatMap((s) => (s.kind === "tools" ? s.tools : s.block.tool ? [s.block.tool] : []));
+    out.push({ kind: "work", key: `work:${work[0].key}`, segs: work, tools });
+    work = [];
+  };
+  for (const s of segs) {
+    if (isWork(s)) work.push(s);
+    else {
+      flush();
+      out.push(s);
+    }
   }
-  return "";
+  flush();
+  return out;
 }
 
 export function turnStats(messages: Message[]): MessageStats {
@@ -122,10 +154,4 @@ export function turnText(messages: Message[]): string {
     .filter((b) => b.kind === "text" && b.text?.trim())
     .map((b) => b.text!.trim())
     .join("\n\n");
-}
-
-/** "Ran 3 tools" while done, "Running 3 tools" while one is still going. */
-export function groupTitle(tools: ToolBlock[]): string {
-  const running = tools.some((t) => t.status === "running");
-  return `${running ? "Running" : "Ran"} ${tools.length} tools`;
 }

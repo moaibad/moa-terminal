@@ -25,9 +25,17 @@ type Block struct {
 }
 
 type ToolBlock struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Title  string `json:"title"`
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Title string `json:"title"`
+	// Detail is what the call is about on its own — a path, a command, a
+	// pattern — without the verb Title carries. The chat's row shows it in
+	// the code font after the verb it derives from Name, so a run of calls
+	// reads as one column of paths. Empty means the row falls back to Title.
+	Detail string `json:"detail,omitempty"`
+	// Note is quiet words after Detail: a Bash call's description, which
+	// says why the command runs where Detail says what it is.
+	Note   string `json:"note,omitempty"`
 	Input  string `json:"input,omitempty"`  // truncated, human-readable
 	Output string `json:"output,omitempty"` // truncated
 	Status string `json:"status"`           // "running" | "done" | "error"

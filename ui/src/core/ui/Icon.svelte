@@ -7,6 +7,8 @@
   import ArrowDown from "@lucide/svelte/icons/arrow-down";
   import ArrowLeft from "@lucide/svelte/icons/arrow-left";
   import ArrowRight from "@lucide/svelte/icons/arrow-right";
+  import Bot from "@lucide/svelte/icons/bot";
+  import Brain from "@lucide/svelte/icons/brain";
   import Camera from "@lucide/svelte/icons/camera";
   import Check from "@lucide/svelte/icons/check";
   import ChevronDown from "@lucide/svelte/icons/chevron-down";
@@ -30,6 +32,7 @@
   import GlobeOff from "@lucide/svelte/icons/globe-off";
   import History from "@lucide/svelte/icons/history";
   import Keyboard from "@lucide/svelte/icons/keyboard";
+  import List from "@lucide/svelte/icons/list";
   import LoaderCircle from "@lucide/svelte/icons/loader-circle";
   import Maximize from "@lucide/svelte/icons/maximize";
   import MessageSquare from "@lucide/svelte/icons/message-square";
@@ -57,6 +60,8 @@
     "arrow-down": ArrowDown,
     "arrow-left": ArrowLeft,
     "arrow-right": ArrowRight,
+    bot: Bot,
+    brain: Brain,
     camera: Camera,
     check: Check,
     "chevron-down": ChevronDown,
@@ -77,6 +82,7 @@
     "globe-off": GlobeOff,
     history: History,
     keyboard: Keyboard,
+    list: List,
     loader: LoaderCircle,
     maximize: Maximize,
     message: MessageSquare,

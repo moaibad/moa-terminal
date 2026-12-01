@@ -2,11 +2,13 @@
   import Icon from "../../core/ui/Icon.svelte";
   import Spinner from "../../core/ui/Spinner.svelte";
   import { openURL } from "../../core/wails";
+  import { projectById } from "../profiles/store.svelte";
   import { askKind } from "../prompts/store.svelte";
   import { tabs } from "../tabs/store.svelte";
   import { activityLine, DEBOUNCE_MS, track, type BusyTrack } from "./activity";
   import Message from "./Message.svelte";
   import Turn from "./Turn.svelte";
+  import { nowLabel } from "./toolline";
   import { chatItems } from "./turns";
   import { handBack } from "../chatbar/handback.svelte";
   import { asMessage, unseen, type Pending } from "./pending";
@@ -22,11 +24,6 @@
 
   const chat = $derived(chats[sessionId]);
   const items = $derived(chatItems(chat?.messages ?? []));
-  // The latest turn opens its last edit, so the change is in view.
-  const lastTurn = $derived.by(() => {
-    for (let i = items.length - 1; i >= 0; i--) if (items[i].kind === "turn") return items[i].key;
-    return "";
-  });
 
   $effect(() => {
     if (visible) void subscribeChat(sessionId);
@@ -47,7 +44,12 @@
   });
   // Shown only once the transcript is loaded, never next to "Preparing".
   const showActivity = $derived(!!chat?.ready && !chat.error && chat.busy && !askKind(sessionId));
-  const activity = $derived(showActivity && chat ? activityLine(chat.messages, tracks[sessionId], now) : null);
+  // A path inside the session's folder reads relative to it.
+  const dir = $derived.by(() => {
+    const s = tabs.sessions.find((x) => x.id === sessionId);
+    return s ? (projectById(s.projectId)?.dir ?? "") : "";
+  });
+  const activity = $derived(showActivity && chat ? activityLine(chat.messages, tracks[sessionId], now, (t) => nowLabel(t, dir)) : null);
   // The clock ticks only while someone can see it; the first tick lands
   // just after the debounce so a real turn shows without waiting a second.
   $effect(() => {
@@ -145,7 +147,7 @@
       {/if}
       {#each items as it (it.key)}
         {#if it.kind === "turn"}
-          <Turn messages={it.messages} {sessionId} openLastEdit={it.key === lastTurn} />
+          <Turn messages={it.messages} {sessionId} />
         {:else}
           <Message message={it.message} {sessionId} />
         {/if}
@@ -153,7 +155,7 @@
       {#each chat?.pending ?? [] as p (p.key)}
         {@const stale = unseen(p, chat?.busy ?? false, now)}
         <div class="pending">
-          <div class="sent" title="Sent; the agent's transcript shows it soon"><Message message={asMessage(p)} openLastEdit={false} /></div>
+          <div class="sent" title="Sent; the agent's transcript shows it soon"><Message message={asMessage(p)} /></div>
           {#if stale || p.error || p.retrying}
             <div class="unseen">
               {#if p.retrying}

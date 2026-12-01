@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatItems, formatStats, formatTokens, groupTitle, lastEditKey, segments, turnStats, turnText } from "../src/modules/chat/turns.ts";
+import { chatItems, formatStats, formatTokens, segments, turnRows, turnStats, turnText } from "../src/modules/chat/turns.ts";
 import type { Block, Message } from "../src/core/types.ts";
 
 const tool = (id: string, status = "done", diff = false): Block => ({ kind: "tool", tool: { id, name: "Read", title: `t ${id}`, status: status as never, diff: diff ? { file: "a", old: "", new: "x" } : undefined } });
@@ -28,24 +28,31 @@ test("runs of tool calls group across messages; text breaks a run", () => {
 
 test("a plan or to-do list is never folded", () => {
   const todo: Block = { kind: "tool", tool: { id: "td", name: "TodoWrite", title: "todo", status: "done", todos: [{ text: "x", status: "pending" }] } };
-  const segs = segments([asst("a1", tool("t1"), todo, tool("t2"), tool("t3"))]);
+  const segs = segments([asst("a1", tool("t1"), todo, tool("t2"), tool("t3"), tool("t4"))]);
   assert.deepEqual(segs.map((s) => (s.kind === "tools" ? "group" : s.key)), ["tool:t1", "tool:td", "group"]);
 });
 
-test("a single tool call is not grouped", () => {
-  const segs = segments([asst("a1", tool("t1"), text("done"))]);
-  assert.equal(segs[0].kind, "block");
+test("fewer calls than GROUP_FROM read one by one", () => {
+  assert.equal(segments([asst("a1", tool("t1"), text("done"))])[0].kind, "block");
+  assert.deepEqual(
+    segments([asst("a1", tool("t1"), tool("t2"))]).map((s) => s.kind),
+    ["block", "block"],
+  );
 });
 
-test("the last edit is found inside a group", () => {
-  const segs = segments([asst("a1", tool("t1", "done", true), tool("t2", "done", true), tool("t3")), asst("a2", text("x"))]);
-  assert.equal(lastEditKey(segs), "tool:t2");
-  assert.equal(lastEditKey(segments([asst("a", text("x"))])), "");
+test("a turn's work gathers into one foldable row, keeping its order", () => {
+  const todo: Block = { kind: "tool", tool: { id: "td", name: "TodoWrite", title: "todo", status: "done", todos: [{ text: "x", status: "pending" }] } };
+  const rows = turnRows(segments([asst("a1", thought, tool("t1"), tool("t2"), tool("t3"), todo, tool("t4"), text("Done."))]));
+  assert.deepEqual(
+    rows.map((r) => (r.kind === "work" ? `work(${r.tools.map((t) => t.id).join(",")})` : r.key)),
+    // The plan stands where the agent wrote it, between two runs of work.
+    ["work(t1,t2,t3)", "tool:td", "work(t4)", "a1:6"],
+  );
 });
 
-test("group title says whether a tool still runs", () => {
-  assert.equal(groupTitle([tool("a").tool!, tool("b").tool!]), "Ran 2 tools");
-  assert.equal(groupTitle([tool("a").tool!, tool("b", "running").tool!]), "Running 2 tools");
+test("a turn of words alone has no work row", () => {
+  const rows = turnRows(segments([asst("a1", text("Just saying."))]));
+  assert.deepEqual(rows.map((r) => r.kind), ["block"]);
 });
 
 test("turn stats sum over the turn's messages", () => {
