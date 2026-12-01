@@ -153,10 +153,12 @@ export function dismiss(id: string) {
 
 // Only the bottom lines decide: menus and their key hints render there,
 // while the agent's own answer text (which may mention "↑/↓" or "Enter")
-// sits above.
+// sits above. Lines that have something on them, as the daemon counts
+// them — a frame padded with blank rows made the window shorter here than
+// there, and hid the menu moa was looking for.
 function detect(id: string): boolean {
   const p = state(id);
-  const tail = terminals.screenTail(id, 6);
+  const tail = terminals.screenLines(id, 6);
   p.detected = !inputBoxShown(terminals.screenTail(id, 48)) && looksLikePrompt(tail);
   // Every menu, folder trust included, waits for the user: nothing is
   // answered on their behalf.

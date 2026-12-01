@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { looksLikePrompt } from "../src/modules/prompts/detect.ts";
+import { inputBoxShown, looksLikePrompt } from "../src/modules/prompts/detect.ts";
 
 // Bottom lines of a busy agy, as it really draws them.
 test("agy's busy footer is not a prompt", () => {
@@ -63,4 +63,36 @@ test("claude's input box means nothing waits, whatever its answer says", async (
 test("'return to' in plain English is not a menu", () => {
   assert.equal(looksLikePrompt(["You can return to the previous step later."]), false);
   assert.equal(looksLikePrompt(["Press return to continue"]), true);
+});
+
+// claude's "Review your answers", as it draws it in a tall terminal: the
+// menu sits well above the frame's bottom, with blank rows between.
+const review = [
+  "────────────────────────────────────────────────",
+  "←  ⊠ Buah  ✔ Submit  →",
+  "",
+  "Review your answers",
+  "",
+  " ● Pilih buah",
+  "   → Mangga, Durian",
+  "",
+  "❯ 1. Submit answers",
+  "  2. Cancel",
+  "",
+  "",
+  "",
+  "",
+  "",
+  "──────────────────────────────── Claude Code ─",
+];
+
+test("the bottom lines are the ones with something on them", () => {
+  // Counted raw, the window holds nothing but the frame's padding, and the
+  // card fell back to "waiting for you" over a menu moa could read.
+  assert.equal(looksLikePrompt(review.slice(-6)), false);
+  assert.equal(looksLikePrompt(review.filter((l) => l.trim() !== "").slice(-6)), true);
+});
+
+test("a review screen is not claude's input box", () => {
+  assert.equal(inputBoxShown(review), false);
 });

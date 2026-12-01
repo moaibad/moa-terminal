@@ -284,7 +284,16 @@ export const terminals = {
   lastData(id: string): number {
     return entries.get(id)?.lastData ?? 0;
   },
-  /** Last non-empty lines on screen (for the generic prompt popup). */
+  /** The last n lines that have anything on them — the window the daemon's
+   *  own checks read (core/sessions/screen.go returns non-blank lines). A
+   *  TUI that pads the inside of its frame with blank rows would otherwise
+   *  push its menu out of a window counted in raw lines: in a tall terminal
+   *  claude's "Review your answers" sat above it (2026-12-01). */
+  screenLines(id: string, n = 6): string[] {
+    return terminals.screenTail(id, Math.max(n * 8, 48)).filter((l) => l.trim() !== "").slice(-n);
+  },
+  /** Last lines on screen, blank rows between them kept: a menu's options
+   *  are told from their descriptions by where the blanks fall. */
   screenTail(id: string, n = 14): string[] {
     const e = entries.get(id);
     if (!e) return [];
