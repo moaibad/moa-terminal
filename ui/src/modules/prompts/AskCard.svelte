@@ -52,11 +52,21 @@
   const canWriteIn = $derived(!!writeInKind(sessionId));
 
   function openWriteIn() {
-    if (canWriteIn) typing = true;
+    if (canWriteIn) typing = !typing;
   }
 
   function sendWriteIn() {
     if (said.trim()) void writeInMenu(sessionId, said, ticked);
+  }
+
+  // What a checkbox menu's Send does: the ticks alone, or the ticks and
+  // the typed row. Opening the box used to take the Send away with it,
+  // which held the ticks hostage until something was typed.
+  const toSend = $derived(ticked.length + (typing && said.trim() ? 1 : 0));
+
+  function sendMenu() {
+    if (typing && said.trim()) sendWriteIn();
+    else if (ticked.length) void confirmMenu(sessionId, ticked);
   }
 
   // A structured question that takes a typed answer gets its box here too.
@@ -149,7 +159,7 @@
     {#if typing}
       <WriteIn
         bind:value={said}
-        send
+        send={!menu.multiple}
         focus
         placeholder="Type your answer, then Enter"
         disabled={p.busy}
@@ -162,9 +172,9 @@
         {#if menu.multiple}Tick any that apply, then Send.{:else}Pick one.{/if} Read from {agentName}'s screen.
       </span>
       <span class="acts">
-        {#if menu.multiple && !typing}
-          <button class="primary" disabled={p.busy || !ticked.length} title={ticked.length ? "" : "Tick at least one"} onclick={() => void confirmMenu(sessionId, ticked)}>
-            {#if p.busy}<Spinner size={12} />{/if} Send {ticked.length || ""}
+        {#if menu.multiple}
+          <button class="primary" disabled={p.busy || !toSend} title={toSend ? "" : "Tick at least one, or type an answer"} onclick={sendMenu}>
+            {#if p.busy}<Spinner size={12} />{/if} Send {toSend || ""}
           </button>
         {/if}
         <button class="ghost link" title="Press Esc in the terminal: cancels this menu" disabled={p.busy} onclick={() => void pressEsc(sessionId)}>Esc</button>
