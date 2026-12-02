@@ -240,6 +240,30 @@ func (m *Manager) wait(s *Session) {
 	close(s.done)
 }
 
+// probeHeld holds back a background read that starts an agent process of
+// its own while the agent is working: for agy such a read cancels the
+// pending tool step of the running turn and kills it (see
+// providers.IdleOnlyProbe). A read the user asked for (History) is not
+// paced here.
+func probeHeld(s *Session) bool {
+	idle := providers.ProbeHold(s.provider)
+	return idle > 0 && time.Since(s.LastOutput()) < idle
+}
+
+// ProbeBusy reports that a session of this provider is working in dir, so a
+// background read that starts an agent process of its own must wait.
+func (m *Manager) ProbeBusy(provider, dir string) bool {
+	for _, s := range m.List() {
+		if s.provider.ID() != provider || s.Ref().ProjectDir != dir || !s.Running() {
+			continue
+		}
+		if probeHeld(s) {
+			return true
+		}
+	}
+	return false
+}
+
 // resolveLoop learns the agent's own session id for providers that cannot
 // tell us up front, and keeps checking (the user may start /new in the TUI).
 // While unresolved it asks only after new output (a conversation appears once
@@ -259,6 +283,9 @@ func (m *Manager) resolveLoop(s *Session) {
 		case <-s.done:
 			return
 		case <-t.C:
+		}
+		if probeHeld(s) {
+			continue
 		}
 		ref := s.Ref()
 		out := s.LastOutput()
@@ -308,7 +335,7 @@ func (m *Manager) titleLoop(s *Session, tp providers.TitleProvider) {
 		case <-t.C:
 		}
 		ref := s.Ref()
-		if ref.AgentSessionID == "" {
+		if ref.AgentSessionID == "" || probeHeld(s) {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)

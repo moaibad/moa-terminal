@@ -27,6 +27,9 @@ type Module struct {
 	closeUsers func(conversationID string) error
 	// openOn finds a running session on a conversation (nil when none).
 	openOn func(conversationID string) *providers.OpenSession
+	// probeBusy reports that an agent of this provider is working in the
+	// folder, so an automatic listing must come from the cache.
+	probeBusy func(provider, dir string) bool
 
 	mu    sync.Mutex
 	cache map[string]cached
@@ -39,8 +42,8 @@ type cached struct {
 
 // New wires the history domain. closeUsers closes the tabs on a conversation
 // before it is deleted; openOn finds the tab a rename should go through.
-func New(cfg *config.Service, reg *registry.Registry, closeUsers func(string) error, openOn func(string) *providers.OpenSession) *Module {
-	return &Module{cfg: cfg, reg: reg, closeUsers: closeUsers, openOn: openOn, cache: map[string]cached{}}
+func New(cfg *config.Service, reg *registry.Registry, closeUsers func(string) error, openOn func(string) *providers.OpenSession, probeBusy func(provider, dir string) bool) *Module {
+	return &Module{cfg: cfg, reg: reg, closeUsers: closeUsers, openOn: openOn, probeBusy: probeBusy, cache: map[string]cached{}}
 }
 
 func (m *Module) Name() string { return "history" }
@@ -160,6 +163,12 @@ func (m *Module) List(ctx context.Context, req proto.HistoryList) ([]proto.Histo
 	hit, fresh := m.cache[key]
 	m.mu.Unlock()
 	list := hit.list
+	// An automatic listing is not worth a turn: while the agent works, the
+	// recent list keeps what it had (nothing, the first time) and catches up
+	// on the next refresh after the turn.
+	if req.Auto && m.probeBusy != nil && m.probeBusy(profile.Provider, project.Dir) {
+		return filter(list, req.Query, req.Limit), nil
+	}
 	if !fresh || time.Since(hit.at) > cacheFor {
 		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()

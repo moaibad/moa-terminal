@@ -2,7 +2,7 @@
 
 How a tab shows its conversation. The chat bar under it is [chatbar.md](chatbar.md); what the agent waits on is [prompts.md](prompts.md).
 
-- **Chat | Terminal per tab** (toggle top right). New claude tabs open in Chat. New agy and opencode tabs open in Terminal, and their Chat is labelled **beta** (`ProfileCapabilities.transcriptBeta`). Their chat is rebuilt from sources that lag or miss turns (agy: an ACP load; opencode: its TUI API), while claude's reads its own transcript file.
+- **Chat | Terminal per tab** (toggle top right). New claude tabs open in Chat. New agy and opencode tabs open in Terminal, and their Chat is labelled **beta** (`ProfileCapabilities.transcriptBeta`). Their chat is rebuilt from sources that lag or miss turns (agy: an ACP load; opencode: its TUI API), while claude's reads its own transcript file. agy's load is held back entirely while the agent works — it would cancel the running turn ([providers](../system/providers.md)) — so its chat fills in a few seconds after each answer.
 - **Terminal** is the terminal alone, filling the tab and typed into directly. Menus, approvals and trust dialogs are answered there.
 - **Chat** is the conversation (markdown, code blocks, collapsible tool calls and thinking) plus the **chat bar**. The terminal keeps running behind it.
   - **Turns:** consecutive assistant messages render as one turn. A faint footer shows the turn's stats ("2m 14s · 38k tokens · $0.12"). Hovering shows the time and **Copy reply**; tool output has a Copy button.

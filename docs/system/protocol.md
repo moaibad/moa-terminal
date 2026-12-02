@@ -14,7 +14,7 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | `session.list` / `create` / `kill` / `remove` | `{projectId, profileId, mode, resumeId?, model?, effort?, permission?}` / `{id}` | `Session` (+ `model?, effort?, modelName?, permission?`), `{session, alreadyOpen}` |
 | `input.text` / `input.keys` / `input.stop` | `{sessionId, text}` / `{sessionId, keys[]}` / `{id}` | |
 | `session.screen` | `{id, lines?}` (default 40, max 200) | `{lines[], ok}`: the last non-blank lines as drawn now |
-| `history.list` | `{projectId, profileId, limit?, query?}` | `[{id, title, updatedAt}]` |
+| `history.list` | `{projectId, profileId, limit?, query?, auto?}` | `[{id, title, updatedAt}]` — `auto` marks a refresh nobody asked for, answered from the cache while an agy agent works in the folder |
 | `history.rename` / `history.delete` | `{projectId, profileId, id, title}` / `{projectId, profileId, id}` | |
 | `models.list` | `{profileId}` | `{profileId, models[{id, name, efforts?}], efforts[], resumeKeepsModel?, switchesInPlace?, perModelEfforts?}` |
 | `session.switchModel` | `{id, model}` | `{}` once the agent's own picker shows the model (opencode) |

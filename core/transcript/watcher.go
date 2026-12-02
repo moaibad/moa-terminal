@@ -99,6 +99,7 @@ func (w *watcher) run() {
 	if tt, ok := w.tp.(providers.TranscriptTiming); ok {
 		minGap, every, quiet = tt.TranscriptTiming()
 	}
+	probeIdle := providers.ProbeHold(w.tp)
 	// Buffered: a load finishing after the loop returned must not block.
 	results := make(chan loaded, 1)
 	cancelLoad := func() {}
@@ -107,6 +108,7 @@ func (w *watcher) run() {
 	var lastLoad time.Time
 	var seenOutput time.Time
 	var seenAgent string // conversation id at the last load
+	working := false     // the last load ended on a tool call still running
 	first := true
 	for {
 		select {
@@ -119,6 +121,7 @@ func (w *watcher) run() {
 				w.log.Debug("transcript load", "session", w.s.Info().ID, "err", r.err)
 				continue
 			}
+			working = toolRunning(r.msgs)
 			w.publish(r.msgs, r.ready)
 			continue
 		case <-t.C:
@@ -136,6 +139,13 @@ func (w *watcher) run() {
 		}
 		w.setBusy(busy)
 		if inFlight {
+			continue
+		}
+		// A load that lands inside a running turn kills it, for a provider
+		// whose load starts an agent process of its own. Holding costs
+		// nothing but lag: the output mark and the reload request stay, so
+		// the chat catches up as soon as the turn settles.
+		if heldForProbe(probeIdle, time.Since(out), working) {
 			continue
 		}
 		changed := out.After(seenOutput) && time.Since(out) >= quiet
@@ -180,6 +190,33 @@ func idleBackoff(every, silent time.Duration) time.Duration {
 		return idleEvery
 	}
 	return every
+}
+
+// heldForProbe keeps an idle-only provider's load out of a running turn.
+// A tool call still running at the last load means the turn is alive even
+// while it prints nothing, so that load waits for output of its own; after
+// idleAfter of silence the agent is idle whatever the transcript says, or a
+// step left running by a killed agent would freeze the chat for good.
+func heldForProbe(idle, silent time.Duration, working bool) bool {
+	if idle <= 0 {
+		return false
+	}
+	if silent < idle {
+		return true
+	}
+	return working && silent < idleAfter
+}
+
+// toolRunning reports that the transcript's last tool call had not finished.
+func toolRunning(msgs []proto.Message) bool {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		for j := len(msgs[i].Blocks) - 1; j >= 0; j-- {
+			if b := msgs[i].Blocks[j]; b.Kind == "tool" && b.Tool != nil {
+				return b.Tool.Status == "running"
+			}
+		}
+	}
+	return false
 }
 
 func (w *watcher) setBusy(busy bool) {

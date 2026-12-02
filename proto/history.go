@@ -5,6 +5,12 @@ type HistoryList struct {
 	ProfileID string `json:"profileId"`
 	Limit     int    `json:"limit,omitempty"`
 	Query     string `json:"query,omitempty"`
+	// Auto marks a listing nobody asked for: the project's recent list
+	// refreshing itself. It is served from the cache while an agent of the
+	// provider works in that folder, because for agy a fresh listing starts
+	// an `agy acp` that would cancel the running turn
+	// (providers.IdleOnlyProbe). A listing the user asked for is never held.
+	Auto bool `json:"auto,omitempty"`
 }
 
 type HistoryDelete struct {

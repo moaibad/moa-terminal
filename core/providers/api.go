@@ -185,6 +185,28 @@ type TranscriptTiming interface {
 	TranscriptTiming() (minInterval, fallback, quiet time.Duration)
 }
 
+// IdleOnlyProbe marks a provider whose background reads start an agent
+// process of their own, which must not run while the agent is working.
+// agy's chat load and conversation listing each start an `agy acp`, and
+// that process crash-recovers the conversation store it shares with the
+// running TUI: it finds the live turn's pending tool step, takes it for an
+// orphan of a crashed session, rewrites it to CORTEX_STEP_STATUS_CANCELED,
+// and the turn dies a second later with "expected pending tool step at
+// index N" (traced 2026-12-02; the same bug hits other ACP hosts,
+// google-antigravity/antigravity-cli#1814). ProbeIdleAfter is how long the
+// agent's output must have been silent before such a read may start.
+type IdleOnlyProbe interface {
+	ProbeIdleAfter() time.Duration
+}
+
+// ProbeHold is p's idle wait for background reads, 0 when it has none.
+func ProbeHold(p any) time.Duration {
+	if ip, ok := p.(IdleOnlyProbe); ok {
+		return ip.ProbeIdleAfter()
+	}
+	return 0
+}
+
 // SessionResolver finds the agent's own session id after start when it
 // could not be known up front (agy new/continue, opencode).
 type SessionResolver interface {

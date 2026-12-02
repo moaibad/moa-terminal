@@ -103,3 +103,89 @@ func TestIdleBackoffLeavesABusySessionAlone(t *testing.T) {
 		})
 	}
 }
+
+// idleProbe is a provider whose load starts an agent process of its own, so
+// it may only be read while the agent is quiet (agy).
+type idleProbe struct {
+	loads atomic.Int32
+	idle  time.Duration
+}
+
+func (f *idleProbe) LoadTranscript(context.Context, providers.SessionRef) ([]proto.Message, error) {
+	f.loads.Add(1)
+	return []proto.Message{{ID: "m1"}}, nil
+}
+
+func (f *idleProbe) ProbeIdleAfter() time.Duration { return f.idle }
+
+func TestLoadWaitsForTheAgentToStopPrinting(t *testing.T) {
+	src := &fakeSource{}
+	src.out.Store(time.Now().UnixNano())
+	tp := &idleProbe{idle: 1500 * time.Millisecond}
+	w := newWatcher(src, tp, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	go w.run()
+	defer w.close()
+	// The agent keeps printing: not one load, not even the first.
+	until := time.Now().Add(time.Second)
+	for time.Now().Before(until) {
+		src.out.Store(time.Now().UnixNano())
+		time.Sleep(50 * time.Millisecond)
+	}
+	if n := tp.loads.Load(); n != 0 {
+		t.Fatalf("want no load while the agent prints, got %d", n)
+	}
+	// It goes quiet: the chat catches up.
+	deadline := time.Now().Add(5 * time.Second)
+	for tp.loads.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if tp.loads.Load() == 0 {
+		t.Fatal("want a load once the output settled")
+	}
+}
+
+func TestHeldForProbe(t *testing.T) {
+	const idle = 5 * time.Second
+	for _, c := range []struct {
+		name    string
+		idle    time.Duration
+		silent  time.Duration
+		working bool
+		want    bool
+	}{
+		{"a provider with no process of its own is never held", 0, 0, true, false},
+		{"still printing", idle, time.Second, false, true},
+		{"quiet long enough", idle, idle + time.Second, false, false},
+		{"a tool call still running keeps the turn alive", idle, idle + time.Second, true, true},
+		{"a step left running by a killed agent must not freeze the chat", idle, idleAfter + time.Second, true, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := heldForProbe(c.idle, c.silent, c.working); got != c.want {
+				t.Fatalf("heldForProbe(%v, %v, %v) = %v, want %v", c.idle, c.silent, c.working, got, c.want)
+			}
+		})
+	}
+}
+
+func TestToolRunningLooksAtTheLastCall(t *testing.T) {
+	tool := func(status string) proto.Block {
+		return proto.Block{Kind: "tool", Tool: &proto.ToolBlock{Status: status}}
+	}
+	text := proto.Block{Kind: "text", Text: "hi"}
+	for _, c := range []struct {
+		name string
+		msgs []proto.Message
+		want bool
+	}{
+		{"empty", nil, false},
+		{"no tool call at all", []proto.Message{{Blocks: []proto.Block{text}}}, false},
+		{"the last call runs", []proto.Message{{Blocks: []proto.Block{tool("done")}}, {Blocks: []proto.Block{tool("running")}}}, true},
+		{"the last call finished", []proto.Message{{Blocks: []proto.Block{tool("running")}}, {Blocks: []proto.Block{tool("done"), text}}}, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			if got := toolRunning(c.msgs); got != c.want {
+				t.Fatalf("toolRunning = %v, want %v", got, c.want)
+			}
+		})
+	}
+}

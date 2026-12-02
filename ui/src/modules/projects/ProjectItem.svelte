@@ -58,7 +58,7 @@
     }
     loading = true;
     let live = true;
-    listAllHistory(project.id, ps, 10)
+    listAllHistory(project.id, ps, 10, "", true)
       .then((r) => live && (recent = r))
       .finally(() => live && (loading = false));
     return () => (live = false);

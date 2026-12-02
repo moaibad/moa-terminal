@@ -84,7 +84,8 @@ func wire(paths home.Paths, daemonExe string, dev bool, log *slog.Logger) wiring
 						}
 					}
 					return nil
-				}),
+				},
+				sess.ProbeBusy),
 			usage.New(cfg, reg, sess, log),
 			models.New(cfg, reg),
 			transcript.New(sess, log),
