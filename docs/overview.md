@@ -19,6 +19,6 @@
 | Transport | WebSocket on `127.0.0.1`, random port + token (`github.com/coder/websocket`) |
 | Providers | claude, agy, opencode (opencode uses the user's own config, e.g. 9router) |
 | Permissions | per-profile `skipPermissions`, **default true** |
-| moa data | **everything under `~/.moa`**; moa never writes into project folders |
+| moa data | **everything of moa's own under `~/.moa`**, nothing of it in a project folder; the user's own files only where they asked, in the session's own project folder |
 | Binaries | `moa.exe` + `moa_daemon.exe` on Windows; `moa.app` (with `moa` and `moa_daemon` inside `Contents/MacOS`) on macOS |
 | Language | English everywhere in the product and docs |
