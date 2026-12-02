@@ -13,19 +13,23 @@
   import * as api from "./api";
   import { watchOverlays } from "./overlays";
   import { browser, consoleToChat, openAddress, paneOf, refreshPorts, rememberedPort, rememberPort, screenshotToChat, toggleFull, togglePane, togglePick } from "./store.svelte";
-  import { pageZoom, viewWidth, ZOOMS, type Width } from "./viewport";
+  import { shown, SCREENS, ZOOMS, type Screen } from "./viewport";
 
   let { session }: { session: Session } = $props();
 
-  // Each with the width it gives the page, as a hint.
-  const WIDTH_OPTIONS: { value: Width; label: string; hint?: string }[] = [
-    { value: "fit", label: "Fit", hint: "the pane" },
-    { value: "desktop", label: "Desktop", hint: "1920" },
-    { value: "laptop", label: "Laptop", hint: "1280" },
-    { value: "tablet", label: "Tablet", hint: "768" },
-    { value: "phone", label: "Phone", hint: "390" },
-  ];
   const pct = (z: number) => `${Math.round(z * 100)}%`;
+  const size = (s: { w: number; h: number }) => `${Math.round(s.w)} × ${Math.round(s.h)}`;
+
+  // Each with the viewport it leaves a page at 100% browser zoom, as a
+  // hint: the number the page is really given, not the monitor it came from.
+  const SCREEN_OPTIONS: { value: Screen; label: string; hint?: string }[] = [
+    { value: "fit", label: "Fit", hint: "the pane" },
+    { value: "desktop", label: "Desktop", hint: size(SCREENS.desktop) },
+    { value: "laptop", label: "Laptop", hint: size(SCREENS.laptop) },
+    { value: "small", label: "Small laptop", hint: size(SCREENS.small) },
+    { value: "tablet", label: "Tablet", hint: size(SCREENS.tablet) },
+    { value: "phone", label: "Phone", hint: size(SCREENS.phone) },
+  ];
 
   // The pane is keyed by the session, so its id never changes; the session
   // object does (every session.updated replaces it). Effects follow id, not
@@ -73,10 +77,10 @@
     const sid = id;
     let stopped = false;
     let stop = () => {};
-    // Holes are measured from the view, which a device width narrows.
+    // Holes are measured from the view, which an emulated screen narrows.
     const view = () => {
-      const r = place();
-      return r ? { left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height } : el.getBoundingClientRect();
+      const q = place();
+      return q ? { left: q.rect.x, top: q.rect.y, right: q.rect.x + q.rect.width, bottom: q.rect.y + q.rect.height } : el.getBoundingClientRect();
     };
     void api.cutsHoles().then((cuts) => {
       if (stopped) return;
@@ -92,15 +96,17 @@
     };
   });
 
-  // Where the native view goes, and at what zoom: the slot, narrowed to a
-  // device width when one is picked (centered). A zoomed-out page needs
-  // only factor × its width of the pane, which is how Desktop 1920 fits a
-  // pane half that wide.
+  // Where the native view goes, at what page zoom, and what the page will
+  // believe its window is: the emulated screen shrunk until it fits the
+  // slot, centered in whatever is left over. The view *is* the viewport,
+  // so the screen has to fit whole — moa cannot hand a page 937 px of
+  // height and show only 800 of them, and a view hanging out of the slot
+  // would draw over moa's own UI.
   function place() {
     if (!slot) return null;
     const r = slot.getBoundingClientRect();
-    const w = viewWidth(p.width, p.zoom, r.width);
-    return { x: r.left + (r.width - w) / 2, y: r.top, width: w, height: r.height, zoom: pageZoom(p.width, p.zoom, r.width) };
+    const v = shown(p.screen, p.zoom, { w: r.width, h: r.height });
+    return { ...v, rect: { x: r.left + (r.width - v.view.w) / 2, y: r.top + (r.height - v.view.h) / 2, width: v.view.w, height: v.view.h, zoom: v.scale } };
   }
 
   // Puts the view where it belongs, while one is on screen. Kept here so a
@@ -119,10 +125,12 @@
     // The url only matters for a view made by this call.
     const url = untrack(() => p.url);
     const update = () => {
-      const r = place();
-      if (!r || r.width <= 0 || r.height <= 0) return;
-      p.scale = r.zoom;
-      api.show(sid, r, url).catch((e) => (p.error = e instanceof Error ? e.message : String(e)));
+      const q = place();
+      if (!q || q.rect.width <= 0 || q.rect.height <= 0) return;
+      p.scale = q.scale;
+      p.fit = q.fit;
+      p.viewport = q.viewport;
+      api.show(sid, q.rect, url).catch((e) => (p.error = e instanceof Error ? e.message : String(e)));
     };
     replace = update;
     update();
@@ -137,10 +145,10 @@
     };
   });
 
-  // A width or zoom pick moves the view that is already there: taking it off
-  // screen and back laid the page out for the size it had in between.
+  // A screen or zoom pick moves the view that is already there: taking it
+  // off screen and back laid the page out for the size it had in between.
   $effect(() => {
-    void p.width;
+    void p.screen;
     void p.zoom;
     replace?.();
   });
@@ -199,14 +207,21 @@
       <span class="faint small">No dev server</span>
     {/if}
     <span class="grow"></span>
-    <Select title="Page width" value={p.width} align="right" options={WIDTH_OPTIONS} onchange={(v) => (p.width = v)} />
+    <Select title="The screen a visitor has" value={p.screen} align="right" options={SCREEN_OPTIONS} onchange={(v) => (p.screen = v)} />
     <Select
-      title="Page zoom"
+      title="The zoom a visitor set in their own browser: it divides their viewport, it does not magnify the picture"
       value={p.zoom}
       align="right"
-      options={ZOOMS.map((z) => (z ? { value: z, label: pct(z) } : { value: 0, label: p.zoom ? "Fit" : `Fit ${pct(p.scale)}`, hint: p.zoom ? "to the pane" : "" }))}
+      options={ZOOMS.map((z) => ({ value: z, label: pct(z) }))}
       onchange={(v) => (p.zoom = v)}
     />
+    {#if p.viewport.w}
+      <!-- The viewport the page is really laying out for, so no one has to
+           work it out from the two pickers. -->
+      <span class="vp" title={`The page lays out for ${size(p.viewport)} CSS pixels${p.fit < 1 ? `, drawn at ${pct(p.fit)} of life size to fit the pane` : ""}`}>
+        {size(p.viewport)}{#if p.fit < 1}<span class="faint"> · {pct(p.fit)}</span>{/if}
+      </span>
+    {/if}
     <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="pointer" size={19} /></button>
     <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={19} spin={busy === "shot"} /></button>
     <span class="con">
@@ -270,6 +285,7 @@
   .keep { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-2); margin-left: 6px; }
   .grow { flex: 1; }
   .small { font-size: 13px; padding: 0 6px; }
+  .vp { font-size: 12px; color: var(--text-2); padding: 0 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .err { font-size: 12px; color: var(--danger); padding: 4px 10px; border-bottom: 1px solid var(--border); }
   .slot { flex: 1; min-height: 0; position: relative; }
   .note { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 24px; font-size: 13px; line-height: 1.5; }

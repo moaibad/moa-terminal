@@ -8,11 +8,11 @@ import { handBack } from "../chatbar/handback.svelte";
 import { onSessionRemoved, tabs } from "../tabs/store.svelte";
 import * as api from "./api";
 import { pickPort, resolveUrl } from "./url";
-import type { Width } from "./viewport";
+import type { Screen, Size } from "./viewport";
 
 export interface ListeningPort { port: number; pid: number; process?: string; address?: string }
 export interface ConsoleLine { level: string; text: string; url: string; at: number }
-export { pageZoom, viewWidth, WIDTHS, ZOOMS, type Width } from "./viewport";
+export { shown, SCREENS, ZOOMS, type Screen, type Shown, type Size } from "./viewport";
 
 export interface Pane {
   open: boolean; // shown next to the session's chat or terminal
@@ -20,9 +20,11 @@ export interface Pane {
   title: string;
   port: number; // the dev server port the page belongs to (0: none)
   ports: ListeningPort[];
-  width: Width;
-  zoom: number; // the factor the user picked (0: Fit, worked out by pageZoom)
-  scale: number; // the factor in force, as the pane last applied it
+  screen: Screen; // the screen a visitor is taken to have ("fit": the pane's own room)
+  zoom: number; // the zoom a visitor set in their browser, which divides their viewport
+  viewport: Size; // the window the page lays out for, as the pane last worked it out
+  scale: number; // the page zoom in force, as the pane last applied it
+  fit: number; // how far the screen was shrunk to fit the pane (1: not at all)
   console: ConsoleLine[];
   picking: boolean;
   agentMark: boolean; // an agent used the page while it wasn't shown
@@ -36,7 +38,7 @@ export const browser = $state({
   panelWidth: Number(localStorage.getItem("moa.browserWidth")) || 520,
 });
 
-const blank = (): Pane => ({ open: false, url: "", title: "", port: 0, ports: [], width: "fit", zoom: 0, scale: 1, console: [], picking: false, agentMark: false, error: "", loadError: null, full: false });
+const blank = (): Pane => ({ open: false, url: "", title: "", port: 0, ports: [], screen: "fit", zoom: 1, viewport: { w: 0, h: 0 }, scale: 1, fit: 1, console: [], picking: false, agentMark: false, error: "", loadError: null, full: false });
 
 // Chromium's own error page reports itself as the page's address; the
 // address bar keeps what was asked for instead.
