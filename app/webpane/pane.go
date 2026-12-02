@@ -24,6 +24,11 @@ var pageScript string
 type Bounds struct {
 	X, Y, Width, Height float64
 	Scale               float64
+	// The page zoom to show at (0 or 1: none). It rides with the bounds
+	// because the two must land together: a view told to zoom and then
+	// resized in a separate call laid the page out for the size it had in
+	// between, and kept it — the page drew small in the corner of the view.
+	Zoom float64
 }
 
 // Event is something a page did that the UI shows: "nav" (url, title),
@@ -43,6 +48,12 @@ type view interface {
 	SetVisible(on bool)
 	Navigate(url string)
 	Eval(js string)
+	// SetZoom scales the page the way a browser's zoom does: at half zoom
+	// the view's own width counts twice as many CSS pixels, so the page lays
+	// out as it would in a window that wide (1: no zoom). SetBounds applies
+	// a zoom of its own; this is for the times there is no new place, as
+	// after a load (WebView2 drops the zoom factor when the origin changes).
+	SetZoom(factor float64)
 	DevTools()
 	// SetHoles cuts parts out of the view, where moa's own menus and
 	// dialogs reach over it: there the page neither draws nor takes the
@@ -78,7 +89,11 @@ type Manager struct {
 	mu      sync.Mutex
 	views   map[string]view
 	pending map[string]chan pageResult
-	seq     int
+	// The zoom each session's page was last told to use. Kept because a view
+	// may not exist yet when the UI asks (and WebView2 drops its zoom factor
+	// when a page of another origin loads, so the UI asks again).
+	zooms map[string]float64
+	seq   int
 
 	// UI thread only.
 	wants  map[string]*wanted
@@ -94,7 +109,7 @@ type pageResult struct {
 // ui runs a function on the window's UI thread and waits for it; emit
 // hands page events to the UI.
 func New(window uintptr, dataDir string, ui func(func()), emit func(Event)) *Manager {
-	m := &Manager{emit: emit, views: map[string]view{}, pending: map[string]chan pageResult{}, wants: map[string]*wanted{}}
+	m := &Manager{emit: emit, views: map[string]view{}, pending: map[string]chan pageResult{}, zooms: map[string]float64{}, wants: map[string]*wanted{}}
 	m.h = host{window: window, dataDir: dataDir, onMsg: m.message, onNav: m.navigated, ui: ui}
 	return m
 }
@@ -102,8 +117,14 @@ func New(window uintptr, dataDir string, ui func(func()), emit func(Event)) *Man
 // ErrUnsupported: this platform has no Browser pane.
 var ErrUnsupported = errors.New("the Browser pane isn't available on this system")
 
-// Show creates the session's view if needed (loading url) and puts it at b.
+// Show creates the session's view if needed (loading url) and puts it at b,
+// zoomed as b says.
 func (m *Manager) Show(sessionID string, b Bounds, url string) error {
+	if b.Zoom > 0 {
+		m.mu.Lock()
+		m.zooms[sessionID] = b.Zoom
+		m.mu.Unlock()
+	}
 	var err error
 	m.h.ui(func() {
 		err = m.want(sessionID, func(w *wanted) {
@@ -162,6 +183,28 @@ func (m *Manager) Go(sessionID, how string) {
 	}
 }
 
+// SetZoom zooms the session's page (1: no zoom). A view made afterwards
+// opens with it, so an agent's page gets the zoom the user picked too.
+func (m *Manager) SetZoom(sessionID string, factor float64) {
+	if factor <= 0 {
+		factor = 1
+	}
+	m.mu.Lock()
+	m.zooms[sessionID] = factor
+	m.mu.Unlock()
+	m.with(sessionID, func(v view) { v.SetZoom(factor) })
+}
+
+// zoomOf is the session's zoom, 1 when none was asked for.
+func (m *Manager) zoomOf(sessionID string) float64 {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if z := m.zooms[sessionID]; z > 0 {
+		return z
+	}
+	return 1
+}
+
 // CutsHoles reports whether views can have holes (SetHoles). Where they
 // can't, the UI hides the view while a menu of moa's is over it.
 func CutsHoles() bool { return cutsHoles }
@@ -185,6 +228,7 @@ func (m *Manager) Close(sessionID string) {
 		m.mu.Lock()
 		v := m.views[sessionID]
 		delete(m.views, sessionID)
+		delete(m.zooms, sessionID)
 		m.mu.Unlock()
 		if v != nil {
 			v.Close()

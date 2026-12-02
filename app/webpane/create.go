@@ -72,6 +72,9 @@ func (m *Manager) make(caller string) error {
 		m.mu.Lock()
 		m.views[id] = v
 		m.mu.Unlock()
+		if z := m.zoomOf(id); z != 1 {
+			v.SetZoom(z)
+		}
 		apply(v, w)
 	}
 	return callerErr

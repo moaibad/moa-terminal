@@ -13,8 +13,10 @@
 // view.
 void *moaPaneCreate(uintptr_t nsWindow, uintptr_t handle, const char *script, const char *storeID);
 
-// moaPaneSetFrame places the pane at a rectangle in CSS pixels of moa's page.
-void moaPaneSetFrame(void *pane, double x, double y, double width, double height);
+// moaPaneSetFrame places the pane at a rectangle in CSS pixels of moa's page
+// and zooms its page (1: no zoom). The zoom goes on first, so the frame is
+// the last thing to change and WebKit lays the page out for the final size.
+void moaPaneSetFrame(void *pane, double x, double y, double width, double height, double zoom);
 void moaPaneSetHidden(void *pane, int hidden);
 
 // moaPaneSetHoles cuts n holes out of the pane, each five doubles (x, y,
@@ -24,6 +26,9 @@ void moaPaneSetHoles(void *pane, const double *holes, int n);
 
 void moaPaneLoad(void *pane, const char *url);
 void moaPaneEval(void *pane, const char *js);
+
+// moaPaneSetZoom scales the page like Safari's View > Zoom (1: no zoom).
+void moaPaneSetZoom(void *pane, double zoom);
 
 // moaPaneSnapshot answers once, through goPaneSnapshot with the same handle.
 void moaPaneSnapshot(void *pane, uintptr_t handle);

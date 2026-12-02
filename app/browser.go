@@ -55,13 +55,14 @@ func (s *Service) panes() (*webpane.Manager, error) {
 }
 
 // BrowserShow puts the session's page at a spot of the window (CSS pixels,
-// with the UI's devicePixelRatio), loading url when the view is new.
-func (s *Service) BrowserShow(sessionID string, x, y, width, height, scale float64, url string) error {
+// with the UI's devicePixelRatio), zoomed as zoom says (1: no zoom), and
+// loads url when the view is new.
+func (s *Service) BrowserShow(sessionID string, x, y, width, height, scale float64, url string, zoom float64) error {
 	m, err := s.panes()
 	if err != nil {
 		return err
 	}
-	return m.Show(sessionID, webpane.Bounds{X: x, Y: y, Width: width, Height: height, Scale: scale}, url)
+	return m.Show(sessionID, webpane.Bounds{X: x, Y: y, Width: width, Height: height, Scale: scale, Zoom: zoom}, url)
 }
 
 // BrowserHide takes the session's page off screen; it keeps running.
@@ -98,6 +99,15 @@ func (s *Service) BrowserNavigate(sessionID, url string) error {
 		return err
 	}
 	return m.Navigate(sessionID, url)
+}
+
+// BrowserZoom zooms the session's page (1: no zoom), the way a browser's
+// zoom does: the page lays out for the wider viewport a smaller factor
+// gives. The UI asks again after each load, since WebView2 drops it.
+func (s *Service) BrowserZoom(sessionID string, factor float64) {
+	if m, err := s.panes(); err == nil {
+		m.SetZoom(sessionID, factor)
+	}
 }
 
 // BrowserGo is back, forward or reload.

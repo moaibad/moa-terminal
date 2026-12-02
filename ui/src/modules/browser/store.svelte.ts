@@ -8,11 +8,11 @@ import { handBack } from "../chatbar/handback.svelte";
 import { onSessionRemoved, tabs } from "../tabs/store.svelte";
 import * as api from "./api";
 import { pickPort, resolveUrl } from "./url";
+import type { Width } from "./viewport";
 
 export interface ListeningPort { port: number; pid: number; process?: string; address?: string }
 export interface ConsoleLine { level: string; text: string; url: string; at: number }
-export type Width = "fit" | "laptop" | "tablet" | "phone";
-export const WIDTHS: Record<Width, number> = { fit: 0, laptop: 1280, tablet: 768, phone: 390 };
+export { pageZoom, viewWidth, WIDTHS, ZOOMS, type Width } from "./viewport";
 
 export interface Pane {
   open: boolean; // shown next to the session's chat or terminal
@@ -21,6 +21,8 @@ export interface Pane {
   port: number; // the dev server port the page belongs to (0: none)
   ports: ListeningPort[];
   width: Width;
+  zoom: number; // the factor the user picked (0: Fit, worked out by pageZoom)
+  scale: number; // the factor in force, as the pane last applied it
   console: ConsoleLine[];
   picking: boolean;
   agentMark: boolean; // an agent used the page while it wasn't shown
@@ -34,7 +36,7 @@ export const browser = $state({
   panelWidth: Number(localStorage.getItem("moa.browserWidth")) || 520,
 });
 
-const blank = (): Pane => ({ open: false, url: "", title: "", port: 0, ports: [], width: "fit", console: [], picking: false, agentMark: false, error: "", loadError: null, full: false });
+const blank = (): Pane => ({ open: false, url: "", title: "", port: 0, ports: [], width: "fit", zoom: 0, scale: 1, console: [], picking: false, agentMark: false, error: "", loadError: null, full: false });
 
 // Chromium's own error page reports itself as the page's address; the
 // address bar keeps what was asked for instead.
@@ -130,6 +132,8 @@ function onPage(e: api.PageEvent) {
         p.url = d.url;
         p.loadError = null;
       }
+      // WebView2 drops its zoom factor when a page of another origin loads.
+      if (p.scale !== 1) void api.setZoom(e.sessionId, p.scale);
       break;
     case "error":
       if (typeof d.url === "string" && !internal(d.url)) p.url = d.url;

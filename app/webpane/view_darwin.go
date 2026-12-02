@@ -55,7 +55,11 @@ func newView(h *host, sessionID, script string) (view, error) {
 // SetBounds ignores b.Scale: AppKit works in points and maps them to the
 // screen's pixels itself; C turns moa's CSS pixels into points.
 func (v *macView) SetBounds(b Bounds) {
-	C.moaPaneSetFrame(v.pane, C.double(b.X), C.double(b.Y), C.double(b.Width), C.double(b.Height))
+	z := b.Zoom
+	if z <= 0 {
+		z = 1
+	}
+	C.moaPaneSetFrame(v.pane, C.double(b.X), C.double(b.Y), C.double(b.Width), C.double(b.Height), C.double(z))
 }
 
 func (v *macView) SetVisible(on bool) {
@@ -70,6 +74,10 @@ func (v *macView) Navigate(url string) {
 	cs := C.CString(url)
 	defer C.free(unsafe.Pointer(cs))
 	C.moaPaneLoad(v.pane, cs)
+}
+
+func (v *macView) SetZoom(factor float64) {
+	C.moaPaneSetZoom(v.pane, C.double(factor))
 }
 
 func (v *macView) Eval(js string) {

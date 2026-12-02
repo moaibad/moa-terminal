@@ -14,13 +14,14 @@ function call<T = void>(method: string, ...args: unknown[]): Promise<T> {
   return Call.ByName(svc + method, ...args) as Promise<T>;
 }
 
-export interface Rect { x: number; y: number; width: number; height: number }
+export interface Rect { x: number; y: number; width: number; height: number; zoom: number }
 
-export const show = (id: string, r: Rect, url: string) => call("BrowserShow", id, r.x, r.y, r.width, r.height, devicePixelRatio, url);
+export const show = (id: string, r: Rect, url: string) => call("BrowserShow", id, r.x, r.y, r.width, r.height, devicePixelRatio, url, r.zoom);
 export const hide = (id: string) => call("BrowserHide", id).catch(() => {});
 export const hideAll = () => call("BrowserHideAll").catch(() => {});
 export const navigate = (id: string, url: string) => call("BrowserNavigate", id, url);
 export const go = (id: string, how: "back" | "forward" | "reload") => call("BrowserGo", id, how).catch(() => {});
+export const setZoom = (id: string, factor: number) => call("BrowserZoom", id, factor).catch(() => {});
 export const devTools = (id: string) => call("BrowserDevTools", id).catch(() => {});
 export const close = (id: string) => call("BrowserClose", id).catch(() => {});
 export const has = (id: string) => call<boolean>("BrowserHas", id).catch(() => false);

@@ -63,6 +63,11 @@ func (v *winView) SetBounds(b Bounds) {
 		Bottom: int32(math.Round((b.Y + b.Height) * s)),
 	}
 	v.bounds = r
+	// The zoom first: the size is then the last change, and the page lays
+	// out for the size it ends up with.
+	if b.Zoom > 0 {
+		v.SetZoom(b.Zoom)
+	}
 	v.c.SetSize(r)
 	if v.visible {
 		raise(v.hwnd)
@@ -84,6 +89,15 @@ func (v *winView) SetVisible(on bool) {
 func (v *winView) Navigate(url string) { v.c.Navigate(url) }
 func (v *winView) Eval(js string)      { v.c.Eval(js) }
 func (v *winView) DevTools()           { v.c.OpenDevToolsWindow() }
+
+// SetZoom is the controller's zoom factor, what Ctrl+scroll does: the page
+// relays out for the viewport it gives. WebView2 puts it back to 1 when a
+// page of another origin loads, so the UI asks again after each load.
+func (v *winView) SetZoom(factor float64) {
+	if ctl := v.c.GetController(); ctl != nil {
+		_ = ctl.PutZoomFactor(factor)
+	}
+}
 
 // SetHoles does nothing yet: WebView2 draws in a child window, which would
 // need a window region (SetWindowRgn) that nobody has tried on it. The UI

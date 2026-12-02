@@ -363,9 +363,10 @@ void *moaPaneCreate(uintptr_t nsWindow, uintptr_t handle, const char *script, co
 	}
 }
 
-void moaPaneSetFrame(void *p, double x, double y, double width, double height) {
+void moaPaneSetFrame(void *p, double x, double y, double width, double height, double zoom) {
 	@autoreleasepool {
 		WKWebView *wv = ((MoaPane *)p)->webView;
+		moaPaneSetZoom(p, zoom);
 		NSView *content = wv.superview;
 		if (content == nil) return;
 		WKWebView *host = moaHostWebView(content);
@@ -425,6 +426,16 @@ void moaPaneLoad(void *p, const char *url) {
 			return;
 		}
 		[wv loadRequest:[NSURLRequest requestWithURL:u]];
+	}
+}
+
+void moaPaneSetZoom(void *p, double zoom) {
+	@autoreleasepool {
+		WKWebView *wv = ((MoaPane *)p)->webView;
+		// pageZoom is browser zoom: the page lays out for the wider viewport
+		// it gives, so media queries and vw units follow it. macOS 11+ only;
+		// before that the pane simply doesn't zoom.
+		if (@available(macOS 11.0, *)) wv.pageZoom = zoom > 0 ? zoom : 1;
 	}
 }
 

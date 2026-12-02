@@ -12,17 +12,20 @@
   import { openURL } from "../../core/wails";
   import * as api from "./api";
   import { watchOverlays } from "./overlays";
-  import { browser, consoleToChat, openAddress, paneOf, refreshPorts, rememberedPort, rememberPort, screenshotToChat, toggleFull, togglePane, togglePick, WIDTHS, type Width } from "./store.svelte";
+  import { browser, consoleToChat, openAddress, paneOf, refreshPorts, rememberedPort, rememberPort, screenshotToChat, toggleFull, togglePane, togglePick } from "./store.svelte";
+  import { pageZoom, viewWidth, ZOOMS, type Width } from "./viewport";
 
   let { session }: { session: Session } = $props();
 
   // Each with the width it gives the page, as a hint.
   const WIDTH_OPTIONS: { value: Width; label: string; hint?: string }[] = [
     { value: "fit", label: "Fit", hint: "the pane" },
+    { value: "desktop", label: "Desktop", hint: "1920" },
     { value: "laptop", label: "Laptop", hint: "1280" },
     { value: "tablet", label: "Tablet", hint: "768" },
     { value: "phone", label: "Phone", hint: "390" },
   ];
+  const pct = (z: number) => `${Math.round(z * 100)}%`;
 
   // The pane is keyed by the session, so its id never changes; the session
   // object does (every session.updated replaces it). Effects follow id, not
@@ -89,14 +92,21 @@
     };
   });
 
-  // Where the native view goes: the slot, narrowed to a device width when
-  // one is picked (centered).
+  // Where the native view goes, and at what zoom: the slot, narrowed to a
+  // device width when one is picked (centered). A zoomed-out page needs
+  // only factor × its width of the pane, which is how Desktop 1920 fits a
+  // pane half that wide.
   function place() {
     if (!slot) return null;
     const r = slot.getBoundingClientRect();
-    const w = WIDTHS[p.width] ? Math.min(WIDTHS[p.width], r.width) : r.width;
-    return { x: r.left + (r.width - w) / 2, y: r.top, width: w, height: r.height };
+    const w = viewWidth(p.width, p.zoom, r.width);
+    return { x: r.left + (r.width - w) / 2, y: r.top, width: w, height: r.height, zoom: pageZoom(p.width, p.zoom, r.width) };
   }
+
+  // Puts the view where it belongs, while one is on screen. Kept here so a
+  // width or zoom change can move it without the effect below tearing the
+  // view down and making it again.
+  let replace: (() => void) | null = null;
 
   $effect(() => {
     const sid = id;
@@ -104,24 +114,35 @@
       void api.hide(sid);
       return;
     }
-    void p.width;
     // Not a dependency: the page changing its address must not hide and
     // re-show the view (two calls that can reach the app in either order).
     // The url only matters for a view made by this call.
     const url = untrack(() => p.url);
     const update = () => {
       const r = place();
-      if (r && r.width > 0 && r.height > 0) api.show(sid, r, url).catch((e) => (p.error = e instanceof Error ? e.message : String(e)));
+      if (!r || r.width <= 0 || r.height <= 0) return;
+      p.scale = r.zoom;
+      api.show(sid, r, url).catch((e) => (p.error = e instanceof Error ? e.message : String(e)));
     };
+    replace = update;
     update();
     const ro = new ResizeObserver(update);
     ro.observe(slot);
     addEventListener("resize", update);
     return () => {
+      replace = null;
       ro.disconnect();
       removeEventListener("resize", update);
       void api.hide(sid);
     };
+  });
+
+  // A width or zoom pick moves the view that is already there: taking it off
+  // screen and back laid the page out for the size it had in between.
+  $effect(() => {
+    void p.width;
+    void p.zoom;
+    replace?.();
   });
 
   async function submit(e: Event) {
@@ -179,6 +200,13 @@
     {/if}
     <span class="grow"></span>
     <Select title="Page width" value={p.width} align="right" options={WIDTH_OPTIONS} onchange={(v) => (p.width = v)} />
+    <Select
+      title="Page zoom"
+      value={p.zoom}
+      align="right"
+      options={ZOOMS.map((z) => (z ? { value: z, label: pct(z) } : { value: 0, label: p.zoom ? "Fit" : `Fit ${pct(p.scale)}`, hint: p.zoom ? "to the pane" : "" }))}
+      onchange={(v) => (p.zoom = v)}
+    />
     <button class="ghost ic" class:on={p.picking} title="Pick an element for the agent" onclick={() => void togglePick(session.id)} disabled={!p.url}><Icon name="pointer" size={19} /></button>
     <button class="ghost ic" title="Screenshot into the chat bar" onclick={() => void shot()} disabled={!p.url || busy === "shot"}><Icon name={busy === "shot" ? "loader" : "camera"} size={19} spin={busy === "shot"} /></button>
     <span class="con">
