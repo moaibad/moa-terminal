@@ -7,26 +7,19 @@
   import RecentList from "../history/RecentList.svelte";
   import { config } from "../profiles/store.svelte";
   import ProjectList from "../projects/ProjectList.svelte";
+  import FolderPanel from "./FolderPanel.svelte";
   import ThemePicker from "../themes/ThemePicker.svelte";
   import UsageMenu from "../usage/UsageMenu.svelte";
   import SettingsMenu from "./SettingsMenu.svelte";
-  import { layout, toggleSidebar } from "./store.svelte";
+  import { layout, showFolderTab, showSide, side, toggleSidebar, type SideView } from "./store.svelte";
 
-  // Sessions: every conversation in one list; Projects: a tree per project.
-  type View = "sessions" | "projects";
-  let view = $state<View>(localStorage.getItem("moa.sidebarTab") === "projects" ? "projects" : "sessions");
-
-  const views: { id: View; label: string; icon: string }[] = [
+  // Sessions: every conversation in one list; Projects: a tree per
+  // project; Folder: the active tab's own files and git.
+  const views: { id: SideView; label: string; icon: string }[] = [
     { id: "sessions", label: "Sessions", icon: "message" },
     { id: "projects", label: "Projects", icon: "folder" },
+    { id: "folder", label: "Files and git", icon: "file" },
   ];
-
-  // A view icon on the collapsed rail opens the sidebar on that view.
-  function show(v: View) {
-    view = v;
-    localStorage.setItem("moa.sidebarTab", v);
-    if (layout.sidebarCollapsed) toggleSidebar();
-  }
 </script>
 
 <aside class="sidebar moa-panel" class:collapsed={layout.sidebarCollapsed}>
@@ -36,7 +29,7 @@
     </button>
     <span class="divider" role="separator"></span>
     {#each views as v (v.id)}
-      <button class="ghost ic" class:on={!layout.sidebarCollapsed && view === v.id} title={v.label} aria-label={v.label} aria-pressed={!layout.sidebarCollapsed && view === v.id} onclick={() => show(v.id)}>
+      <button class="ghost ic" class:on={!layout.sidebarCollapsed && side.view === v.id} title={v.label} aria-label={v.label} aria-pressed={!layout.sidebarCollapsed && side.view === v.id} onclick={() => showSide(v.id)}>
         <Icon name={v.icon} size={16} />
       </button>
     {/each}
@@ -48,11 +41,13 @@
 
   {#if !layout.sidebarCollapsed}
     <div class="panel">
-      {#if view === "sessions"}
+      {#if side.view === "sessions"}
         <div class="head"><span class="title">Sessions</span></div>
         <div class="body"><RecentList /></div>
-      {:else}
+      {:else if side.view === "projects"}
         <div class="body"><ProjectList /></div>
+      {:else}
+        <div class="body folder"><FolderPanel tab={side.folderTab} ontab={showFolderTab} /></div>
       {/if}
       {#if config.snap?.errors.length}
         <div class="errors">
@@ -77,6 +72,9 @@
   .head { display: flex; align-items: center; padding: 0 2px; }
   .title { font-weight: 600; font-size: 14px; }
   .body { flex: 1; overflow: auto; min-height: 0; }
+  /* The folder view scrolls inside its own tree and change list, so the
+     panel itself must not scroll: it lays its tabs out and fills. */
+  .body.folder { overflow: hidden; display: flex; flex-direction: column; padding: 0 8px 8px; }
   .errors { color: var(--warning); background: var(--warning-bg); border-radius: var(--radius); padding: 6px 8px; font-size: 12px; }
   .foot { border-top: 1px solid var(--border); padding-top: 8px; }
 </style>

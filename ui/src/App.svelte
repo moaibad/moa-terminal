@@ -18,6 +18,10 @@
   import TerminalView from "./modules/terminal/TerminalView.svelte";
   import TitleBar from "./modules/window/TitleBar.svelte";
   import BrowserPane from "./modules/browser/BrowserPane.svelte";
+  import FileView from "./modules/files/FileView.svelte";
+  import { folderOf } from "./modules/files/store.svelte";
+  import BranchStrip from "./modules/git/BranchStrip.svelte";
+  import { showFolderTab } from "./modules/layout/store.svelte";
   import Resizer from "./modules/browser/Resizer.svelte";
   import { browser, paneOf, togglePane } from "./modules/browser/store.svelte";
   import { terminals } from "./modules/terminal/terminal";
@@ -27,7 +31,10 @@
 
   const session = $derived(activeSession());
   const chatOk = $derived(session ? chatSupported(session) : false);
-  const effectiveView = $derived(session ? viewShown(session) : "chat");
+  // A file opened from the Folder panel takes the work area, over the
+  // chat or the terminal, until it is closed or another view is picked.
+  const openFile = $derived(session ? folderOf(session.id).file : null);
+  const effectiveView = $derived(openFile?.showing ? "file" : session ? viewShown(session) : "chat");
   let stage = $state<HTMLDivElement>();
 
   // A terminal is created when its tab is first shown (the daemon replays the
@@ -88,12 +95,16 @@
         <div class="stage" bind:this={stage}>
           <ChatView sessionId={session.id} visible={effectiveView === "chat"} />
           <TerminalView sessionId={session.id} visible={effectiveView === "terminal"} />
+          <FileView sessionId={session.id} visible={effectiveView === "file"} />
           {#if effectiveView === "chat"}
             <!-- What the agent waits on sits right above the chat bar, so it
                  can't scroll out of sight. -->
             <div class="dock">
               <AskCard sessionId={session.id} agentName={profileById(session.profileId)?.name ?? session.provider} onterminal={() => setView(session.id, "terminal")} />
             </div>
+            <!-- Git sits on one line over the chat bar: committing what the
+                 agent just finished is wanted right there, not a panel away. -->
+            {#key session.id}<BranchStrip {session} onopenpanel={() => showFolderTab("git")} />{/key}
             <!-- Keyed: a half-typed message must never carry over to (and be
                  sent in) another tab. Drafts are kept per tab instead. -->
             {#key session.id}<ChatBar {session} />{/key}

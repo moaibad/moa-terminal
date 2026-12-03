@@ -42,3 +42,31 @@ export function rememberTheme(id: string) {
   layout.theme = id;
   save();
 }
+
+// Which sidebar view shows, and which tab of the Folder view. Kept here
+// rather than inside Sidebar.svelte because the branch strip over the
+// chat bar opens the Git tab from the other side of the window.
+export type SideView = "sessions" | "projects" | "folder";
+
+function storedSide(): SideView {
+  const v = localStorage.getItem("moa.sidebarTab");
+  return v === "projects" || v === "folder" ? v : "sessions";
+}
+
+export const side = $state({
+  view: storedSide(),
+  folderTab: localStorage.getItem("moa.folderTab") === "git" ? ("git" as "files" | "git") : ("files" as "files" | "git"),
+});
+
+/** Shows a view, opening the sidebar when it was collapsed to the rail. */
+export function showSide(v: SideView) {
+  side.view = v;
+  localStorage.setItem("moa.sidebarTab", v);
+  if (layout.sidebarCollapsed) toggleSidebar();
+}
+
+export function showFolderTab(tab: "files" | "git") {
+  side.folderTab = tab;
+  localStorage.setItem("moa.folderTab", tab);
+  showSide("folder");
+}

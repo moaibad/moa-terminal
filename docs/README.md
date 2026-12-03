@@ -21,6 +21,8 @@ One file per topic, each saying how that part works and why. Start with [overvie
 | [chat.md](features/chat.md) | The chat view: turns, diffs, tools, images, rewinds |
 | [chatbar.md](features/chatbar.md) | The composer: sending, Stop, model/effort/mode chips, "/" and "@", attachments |
 | [prompts.md](features/prompts.md) | Cards for what the agent waits on, and how the daemon reads the screen before it types |
+| [files.md](features/files.md) | The Folder panel's Files tab: the tree, making and renaming, the file open in the work area |
+| [git.md](features/git.md) | The Folder panel's Git tab and the branch strip: branch, pull, push, stage, commit |
 | [browser.md](features/browser.md) | The Browser pane: native views, ports, toolbar, picking, agents driving it |
 | [ui.md](features/ui.md) | Themes, popup surfaces, the frameless window, shortcuts |
 | [discord.md](features/discord.md) | Discord presence |

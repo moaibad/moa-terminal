@@ -18,16 +18,22 @@
   import CircleCheck from "@lucide/svelte/icons/circle-check";
   import CircleDashed from "@lucide/svelte/icons/circle-dashed";
   import CircleDot from "@lucide/svelte/icons/circle-dot";
+  import CloudDownload from "@lucide/svelte/icons/cloud-download";
+  import CloudUpload from "@lucide/svelte/icons/cloud-upload";
   import CodeXml from "@lucide/svelte/icons/code-xml";
   import Copy from "@lucide/svelte/icons/copy";
   import Crosshair from "@lucide/svelte/icons/crosshair";
   import Ellipsis from "@lucide/svelte/icons/ellipsis";
   import ExternalLink from "@lucide/svelte/icons/external-link";
   import File from "@lucide/svelte/icons/file";
+  import FilePlus from "@lucide/svelte/icons/file-plus";
   import Folder from "@lucide/svelte/icons/folder";
+  import FolderOpen from "@lucide/svelte/icons/folder-open";
   import FolderPlus from "@lucide/svelte/icons/folder-plus";
   import Gamepad2 from "@lucide/svelte/icons/gamepad-2";
   import Gauge from "@lucide/svelte/icons/gauge";
+  import GitBranch from "@lucide/svelte/icons/git-branch";
+  import GitCommitVertical from "@lucide/svelte/icons/git-commit-vertical";
   import Globe from "@lucide/svelte/icons/globe";
   import GlobeOff from "@lucide/svelte/icons/globe-off";
   import History from "@lucide/svelte/icons/history";
@@ -45,6 +51,8 @@
   import Play from "@lucide/svelte/icons/play";
   import Plus from "@lucide/svelte/icons/plus";
   import RefreshCw from "@lucide/svelte/icons/refresh-cw";
+  import RotateCcw from "@lucide/svelte/icons/rotate-ccw";
+  import Save from "@lucide/svelte/icons/save";
   import Search from "@lucide/svelte/icons/search";
   import Send from "@lucide/svelte/icons/send";
   import Settings from "@lucide/svelte/icons/settings";
@@ -68,16 +76,22 @@
     "chevron-right": ChevronRight,
     "chevron-up": ChevronUp,
     "circle-check": CircleCheck,
+    "cloud-download": CloudDownload,
+    "cloud-upload": CloudUpload,
     code: CodeXml,
     collapse: ChevronsDownUp,
+    commit: GitCommitVertical,
     copy: Copy,
     crosshair: Crosshair,
     external: ExternalLink,
     file: File,
+    "file-plus": FilePlus,
     folder: Folder,
+    "folder-open": FolderOpen,
     "folder-plus": FolderPlus,
     gamepad: Gamepad2,
     gauge: Gauge,
+    "git-branch": GitBranch,
     globe: Globe,
     "globe-off": GlobeOff,
     history: History,
@@ -95,16 +109,18 @@
     plus: Plus,
     pointer: MousePointer2,
     refresh: RefreshCw,
+    save: Save,
     search: Search,
     send: Send,
     settings: Settings,
     sidebar: PanelLeft,
     stop: Square,
     terminal: Terminal,
-    "todo-done": SquareCheck,
     "todo-doing": CircleDot,
+    "todo-done": SquareCheck,
     "todo-open": CircleDashed,
     trash: Trash2,
+    undo: RotateCcw,
     x: X,
   };
 

@@ -11,6 +11,7 @@ import (
 	"moa/core/config"
 	"moa/core/discord"
 	"moa/core/files"
+	"moa/core/git"
 	"moa/core/history"
 	"moa/core/home"
 	"moa/core/launcher"
@@ -92,6 +93,7 @@ func wire(paths home.Paths, daemonExe string, dev bool, log *slog.Logger) wiring
 			prm,
 			commands.New(sess, log),
 			files.New(sess, log),
+			git.New(sess, log),
 			attachments.New(paths, log),
 			ports.New(sess),
 			browser.New(func(id string) bool { _, ok := sess.Get(id); return ok }, log),

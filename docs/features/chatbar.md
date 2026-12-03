@@ -3,6 +3,7 @@
 The composer under the chat: sending, Stop, the model, effort and mode chips, the "/" and "@" menus, and attachments.
 
 - The chat bar is a composer: `📎  Model ▾  Effort ▾  Mode ▾  … Send/Stop`. Its placeholder says "/ for commands, @ for files".
+- One line of **git** sits over it in a repository — branch, ahead/behind, how many files changed, Commit ([git.md](git.md)). Committing what the agent has just finished is wanted right there, not a panel away.
 - The send button becomes **Stop** only while the agent is working and nothing is typed; Esc in an empty chat bar also stops while it works. "Working" comes from claude's hooks (`UserPromptSubmit` … `Stop`, or 15 s without output, since an interrupted turn may send no `Stop`); for agy and opencode it is output in the last 1.5 s.
 - Sending types the message (bracketed paste), waits until the TUI's output goes quiet (≥150 ms, ≤2 s), then presses Enter: claude turns an attached image's path into "[Image #1]" and swallowed an Enter sent with the paste. The daemon refuses `input.text` while its own screen shows a menu or dialog, as a second check behind the chat bar's.
 - A sent message shows at once as a faded bubble until the transcript has it. If it still isn't there **45 s** later while the agent is idle, the bubble offers **Retry** (types the same text again; the daemon still checks for a menu) and **Edit** (puts it back in the chat bar).

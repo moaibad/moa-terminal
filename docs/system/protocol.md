@@ -19,6 +19,16 @@ Control: `GET /ws/control?token=` — JSON `{id?, type, data}`; replies echo `id
 | `models.list` | `{profileId}` | `{profileId, models[{id, name, efforts?}], efforts[], resumeKeepsModel?, switchesInPlace?, perModelEfforts?}` |
 | `session.switchModel` | `{id, model}` | `{}` once the agent's own picker shows the model (opencode) |
 | `commands.list` / `files.list` | `{sessionId}` / `{sessionId, query?, limit?}` | `[{name, description?, source?}]` / `[{path, dir?}]` |
+| `files.dir` | `{sessionId, path?}` | `{path, root, entries[{name, dir?, size?, modified?, status?, ignored?}], truncated?}` — one directory of the project folder; `status` is git's letter, and a folder carries the roll-up below it |
+| `files.read` | `{sessionId, path, unless?}` | `{path, text?, size, modified?, binary?, truncated?, same?}` — `unless` is an mtime, and an untouched file answers `same` without its text |
+| `files.write` | `{sessionId, path, text, unless?, force?}` | `{path, size, modified?}` — refused when the file changed since `unless`, unless `force` |
+| `files.change` | `{sessionId, change, path, name?}` | `{path}` — `change` is `newFile`, `newFolder`, `rename`, `duplicate` or `delete` |
+| `files.stat` | `{sessionId, path}` | `{path, dir?, size, files?, folders?, partial?}` — what a delete would remove |
+| `git.state` | `{sessionId}` | `{repo, branch?, detached?, upstream?, ahead?, behind?, conflicts?, changes[{path, orig?, status, staged?, unstaged?}], truncated?}`; `repo` false is a folder that is no repository, not an error |
+| `git.branches` / `git.log` | `{sessionId}` / `{sessionId, limit?}` | `{current?, detached?, branches[{name, current?, remote?, head?}]}` / `[{sha, subject, author?, when}]` |
+| `git.stage` / `git.discard` | `{sessionId, paths[], stage}` / `{sessionId, paths[]}` | `GitDone` |
+| `git.commit` / `git.switch` | `{sessionId, message, push?}` / `{sessionId, branch, create?, from?}` | `GitDone` |
+| `git.fetch` / `git.pull` / `git.push` | `{sessionId}` | `GitDone` — `GitDone` is `{state, output?}`: the state afterwards, and what git printed |
 | `attachments.put` | `{sessionId, name, data (base64)}` | `{path}` |
 | `usage.get` / `usage.refresh` | – / `{profileId}` | `[{profileId, windows[], updatedAt, error?}]` |
 | `transcript.subscribe` / `unsubscribe` | `{sessionId}` | first event is a full reset |
