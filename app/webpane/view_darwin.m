@@ -6,6 +6,7 @@
 #import <Cocoa/Cocoa.h>
 #import <QuartzCore/QuartzCore.h>
 #import <WebKit/WebKit.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
 #include "view_darwin.h"
@@ -337,6 +338,17 @@ void *moaPaneCreate(uintptr_t nsWindow, uintptr_t handle, const char *script, co
 		WKWebViewConfiguration *config = [[[WKWebViewConfiguration alloc] init] autorelease];
 		config.userContentController = ucc;
 		config.websiteDataStore = moaStore(storeID);
+		// Developer extras, which is what actually turns Web Inspector on:
+		// `inspectable` below only lets Safari attach from outside, and
+		// without this the context menu has no Inspect Element and the
+		// inspector refuses to connect at all (probed 2026-12-04: with it,
+		// `_WKInspector` reports connected the moment it is shown; without
+		// it, nothing happens). WebKit has never published either one, so
+		// the selector is asked for before it is used.
+		SEL extras = NSSelectorFromString(@"_setDeveloperExtrasEnabled:");
+		if ([config.preferences respondsToSelector:extras]) {
+			((void (*)(id, SEL, BOOL))objc_msgSend)(config.preferences, extras, YES);
+		}
 
 		// Start at the page's full size: an agent may load and read a page
 		// before the user ever shows the pane, and a 0×0 viewport lays out
@@ -353,8 +365,9 @@ void *moaPaneCreate(uintptr_t nsWindow, uintptr_t handle, const char *script, co
 		wv.navigationDelegate = pane; // weak in WebKit: the pane outlives the view's use
 		wv.UIDelegate = pane;
 #if __MAC_OS_X_VERSION_MAX_ALLOWED >= 130300
-		// Right click → Inspect Element: the only way into Web Inspector, as
-		// there is no public API to open it.
+		// Lets Safari's Develop menu attach to this view from outside.
+		// It is not what puts Inspect Element in the page's own menu:
+		// developer extras, above, is.
 		if (@available(macOS 13.3, *)) wv.inspectable = YES;
 #endif
 		wv.hidden = YES; // the Manager shows it once it has a place
@@ -426,6 +439,65 @@ void moaPaneLoad(void *p, const char *url) {
 			return;
 		}
 		[wv loadRequest:[NSURLRequest requestWithURL:u]];
+	}
+}
+
+// moaDetachInspector puts Web Inspector in a window of its own, as it is
+// on Windows, and puts the pane back where moa had it.
+//
+// Attaching does two things to the view it inspects: it makes room by
+// resizing it, and — because the pane is a subview moa places by hand
+// rather than one its superview lays out — it widens it to the whole
+// window and leaves it there. Detaching alone does not undo that: probed
+// 2026-12-04, a pane of 700x605 at (500,0) came back 1200x605 at (0,0),
+// which is how a docked inspector ended up covering moa's sidebar.
+//
+// Detaching is also asked several times, because it only takes once
+// WebKit has finished attaching, a few turns of the run loop after show:
+// asked straight after, it is silently ignored and the inspector stays
+// docked (at 0 s it stays, at 0.3 s it comes out). An inspector already
+// out ignores the rest, and the frame is restored after each try. The UI
+// sends the pane's place again on its next layout anyway; this is so it
+// does not look wrong until then. The block retains the view, so a pane
+// closed meanwhile is a late no-op and not a crash.
+static void moaDetachInspector(WKWebView *wv) {
+	static const double again[] = {0.0, 0.1, 0.3, 0.7, 1.5};
+	NSRect placed = wv.frame;
+	for (size_t i = 0; i < sizeof(again) / sizeof(again[0]); i++) {
+		dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(again[i] * NSEC_PER_SEC)),
+		               dispatch_get_main_queue(), ^{
+			SEL inspector = NSSelectorFromString(@"_inspector");
+			SEL detach = NSSelectorFromString(@"detach");
+			if (![wv respondsToSelector:inspector]) return;
+			id insp = ((id (*)(id, SEL))objc_msgSend)(wv, inspector);
+			if (insp != nil && [insp respondsToSelector:detach]) {
+				((void (*)(id, SEL))objc_msgSend)(insp, detach);
+			}
+			if (!NSEqualRects(wv.frame, placed)) {
+				wv.frame = placed;
+				moaApplyMask((MoaWebView *)wv);
+			}
+		});
+	}
+}
+
+// moaPaneDevTools opens Web Inspector on the page and reports whether it
+// connected. WebKit has never published a call for it, so this is the SPI
+// Safari itself uses; both hops are asked for before they are taken, and
+// `isConnected` answers at once, so a macOS where this stops working says
+// so instead of leaving a button that does nothing.
+bool moaPaneDevTools(void *p) {
+	@autoreleasepool {
+		WKWebView *wv = ((MoaPane *)p)->webView;
+		SEL inspector = NSSelectorFromString(@"_inspector");
+		if (wv == nil || ![wv respondsToSelector:inspector]) return false;
+		id insp = ((id (*)(id, SEL))objc_msgSend)(wv, inspector);
+		SEL show = NSSelectorFromString(@"show");
+		SEL connected = NSSelectorFromString(@"isConnected");
+		if (insp == nil || ![insp respondsToSelector:show] || ![insp respondsToSelector:connected]) return false;
+		((void (*)(id, SEL))objc_msgSend)(insp, show);
+		moaDetachInspector(wv);
+		return ((BOOL (*)(id, SEL))objc_msgSend)(insp, connected);
 	}
 }
 

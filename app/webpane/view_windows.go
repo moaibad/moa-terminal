@@ -88,7 +88,7 @@ func (v *winView) SetVisible(on bool) {
 
 func (v *winView) Navigate(url string) { v.c.Navigate(url) }
 func (v *winView) Eval(js string)      { v.c.Eval(js) }
-func (v *winView) DevTools()           { v.c.OpenDevToolsWindow() }
+func (v *winView) DevTools() bool      { v.c.OpenDevToolsWindow(); return true }
 
 // SetZoom is the controller's zoom factor, what Ctrl+scroll does: the page
 // relays out for the viewport it gives. WebView2 puts it back to 1 when a

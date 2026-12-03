@@ -117,11 +117,14 @@ func (s *Service) BrowserGo(sessionID, how string) {
 	}
 }
 
-// BrowserDevTools opens the page's developer tools.
-func (s *Service) BrowserDevTools(sessionID string) {
+// BrowserDevTools opens the page's developer tools, and reports whether
+// they opened: on macOS there is no public call for it, and a button that
+// does nothing in silence is worse than one that says so.
+func (s *Service) BrowserDevTools(sessionID string) bool {
 	if m, err := s.panes(); err == nil {
-		m.DevTools(sessionID)
+		return m.DevTools(sessionID)
 	}
+	return false
 }
 
 // BrowserClose ends the session's page (its tab closed).

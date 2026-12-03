@@ -5,6 +5,7 @@
 #ifndef MOA_WEBPANE_VIEW_DARWIN_H
 #define MOA_WEBPANE_VIEW_DARWIN_H
 
+#include <stdbool.h>
 #include <stdint.h>
 
 // moaPaneCreate makes a hidden WKWebView over moa's own in nsWindow's
@@ -29,6 +30,10 @@ void moaPaneEval(void *pane, const char *js);
 
 // moaPaneSetZoom scales the page like Safari's View > Zoom (1: no zoom).
 void moaPaneSetZoom(void *pane, double zoom);
+
+// moaPaneDevTools opens Web Inspector on the pane's page, and reports
+// whether it connected: there is no public WebKit call for it.
+bool moaPaneDevTools(void *pane);
 
 // moaPaneSnapshot answers once, through goPaneSnapshot with the same handle.
 void moaPaneSnapshot(void *pane, uintptr_t handle);

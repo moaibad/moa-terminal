@@ -101,10 +101,12 @@ func (v *macView) SetHoles(holes []Hole) {
 	C.moaPaneSetHoles(v.pane, p, C.int(len(holes)))
 }
 
-// DevTools does nothing: WebKit has no public call to open Web Inspector.
-// The view is inspectable (macOS 13.3+), so right click → Inspect Element
-// opens it.
-func (v *macView) DevTools() {}
+// DevTools opens Web Inspector, and says whether it could. WebKit has
+// never published a call for it, so view_darwin.m goes through the SPI
+// Safari uses; it only works because the view's preferences have
+// developer extras on, which is the thing moa was missing and which also
+// puts Inspect Element back in the page's own right-click menu.
+func (v *macView) DevTools() bool { return bool(C.moaPaneDevTools(v.pane)) }
 
 func (v *macView) Screenshot(done func([]byte, error)) {
 	// Its own handle, not the view's: the snapshot may answer after Close.

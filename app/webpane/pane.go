@@ -54,7 +54,9 @@ type view interface {
 	// a zoom of its own; this is for the times there is no new place, as
 	// after a load (WebView2 drops the zoom factor when the origin changes).
 	SetZoom(factor float64)
-	DevTools()
+	// DevTools opens the page's developer tools, and reports whether the
+	// platform could: macOS has no public call for it.
+	DevTools() bool
 	// SetHoles cuts parts out of the view, where moa's own menus and
 	// dialogs reach over it: there the page neither draws nor takes the
 	// mouse, so moa's page below shows and is clicked. None: the whole view.
@@ -214,9 +216,13 @@ func (m *Manager) SetHoles(sessionID string, holes []Hole) {
 	m.with(sessionID, func(v view) { v.SetHoles(holes) })
 }
 
-// DevTools opens the page's developer tools in their own window.
-func (m *Manager) DevTools(sessionID string) {
-	m.with(sessionID, func(v view) { v.DevTools() })
+// DevTools opens the page's developer tools in their own window, and
+// reports whether they opened — false where the platform has no way to,
+// so the toolbar can say what to do instead of doing nothing in silence.
+func (m *Manager) DevTools(sessionID string) bool {
+	opened := false
+	m.with(sessionID, func(v view) { opened = v.DevTools() })
+	return opened
 }
 
 // Close ends the session's view (its tab closed).

@@ -22,7 +22,9 @@ export const hideAll = () => call("BrowserHideAll").catch(() => {});
 export const navigate = (id: string, url: string) => call("BrowserNavigate", id, url);
 export const go = (id: string, how: "back" | "forward" | "reload") => call("BrowserGo", id, how).catch(() => {});
 export const setZoom = (id: string, factor: number) => call("BrowserZoom", id, factor).catch(() => {});
-export const devTools = (id: string) => call("BrowserDevTools", id).catch(() => {});
+/** Opens the page's developer tools, and says whether they opened: macOS
+ *  has no public call for Web Inspector, so moa may have no way in. */
+export const devTools = (id: string) => call<boolean>("BrowserDevTools", id).catch(() => false);
 export const close = (id: string) => call("BrowserClose", id).catch(() => {});
 export const has = (id: string) => call<boolean>("BrowserHas", id).catch(() => false);
 export const run = (id: string, action: string, args: string[] = []) => call<string>("BrowserRun", id, action, args);

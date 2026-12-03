@@ -169,6 +169,14 @@
     await openAddress(session, `http://localhost:${port}`).catch((e) => (p.error = String(e)));
   }
 
+  // Web Inspector opens through SPI on macOS (there is no public call), so
+  // it can stop working on some later macOS. If it does, the button says
+  // so rather than looking broken, and names what still works.
+  async function devTools() {
+    if (await api.devTools(session.id)) return;
+    p.error = "moa could not open Web Inspector here. Right click the page for Inspect Element, or open it in your browser.";
+  }
+
   async function shot() {
     busy = "shot";
     try {
@@ -242,7 +250,7 @@
         </div>
       {/if}
     </span>
-    <button class="ghost ic" title="Developer tools" onclick={() => api.devTools(session.id)} disabled={!p.url}><Icon name="code" size={19} /></button>
+    <button class="ghost ic" title="Developer tools" onclick={() => void devTools()} disabled={!p.url}><Icon name="code" size={19} /></button>
     <button class="ghost ic" title="Open in your browser" onclick={() => p.url && openURL(p.url)} disabled={!p.url}><Icon name="external" size={19} /></button>
   </div>
   {#if p.error}<div class="err">{p.error}</div>{/if}

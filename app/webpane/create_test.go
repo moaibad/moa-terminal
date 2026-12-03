@@ -19,7 +19,7 @@ func (f *fakeView) SetVisible(on bool)                  { f.visible = append(f.v
 func (f *fakeView) Navigate(url string)                 { f.urls = append(f.urls, url) }
 func (f *fakeView) SetZoom(factor float64)              { f.zooms = append(f.zooms, factor) }
 func (f *fakeView) Eval(string)                         {}
-func (f *fakeView) DevTools()                           {}
+func (f *fakeView) DevTools() bool                      { return true }
 func (f *fakeView) SetHoles([]Hole)                     {}
 func (f *fakeView) Screenshot(done func([]byte, error)) { done(nil, nil) }
 func (f *fakeView) Close()                              { f.closed = true }
