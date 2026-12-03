@@ -1,9 +1,11 @@
 package shell
 
 import (
+	"context"
 	"errors"
 	"testing"
 
+	"moa/core/config"
 	"moa/core/launcher"
 	"moa/core/providers"
 )
@@ -29,5 +31,34 @@ func TestNoAgentCapabilities(t *testing.T) {
 func TestFindReportsTheFirstErrorWhenNothingIsInstalled(t *testing.T) {
 	if _, _, err := fake(nil).find(); err == nil {
 		t.Fatal("want an error when no shell resolves")
+	}
+}
+
+// A terminal profile's args[] and env{} are config.json's, like any other
+// profile's: they used to be dropped here while every agent applied them.
+func TestLaunchCarriesTheProfilesArgsAndEnv(t *testing.T) {
+	p := fake(map[string]bool{"zsh": true, "bash": true, "sh": true, "pwsh": true, "powershell": true, "cmd": true})
+	host := launcher.NewEnv([]string{"PATH=/usr/bin", "TERM=xterm-256color"})
+	spec, err := p.Launch(context.Background(), providers.LaunchRequest{
+		Env:     host,
+		Profile: config.Profile{Args: []string{"-l"}, Env: map[string]string{"ZDOTDIR": "/z", "TERM": "dumb"}},
+	})
+	if err != nil {
+		t.Fatalf("launch: %v", err)
+	}
+	if n := len(spec.Args); n == 0 || spec.Args[n-1] != "-l" {
+		t.Fatalf("the profile's arguments come last, got %q", spec.Args)
+	}
+	if got := spec.Env.Get("ZDOTDIR"); got != "/z" {
+		t.Fatalf("ZDOTDIR = %q, want /z", got)
+	}
+	if got := spec.Env.Get("TERM"); got != "dumb" {
+		t.Fatalf("a profile overrides the session's own value: TERM = %q, want dumb", got)
+	}
+	if got := spec.Env.Get("PATH"); got != "/usr/bin" {
+		t.Fatalf("the session's environment survives: PATH = %q", got)
+	}
+	if got := host.Get("TERM"); got != "xterm-256color" {
+		t.Fatalf("the session's environment was written into: TERM = %q", got)
 	}
 }

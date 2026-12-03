@@ -6,7 +6,7 @@ A folder that is not a repository is not an error — plenty of project folders 
 
 ## The Git tab
 
-- **Branch** opens the switcher: every local and remote branch, most recently committed to first, each with the subject of its last commit so a branch says what it is and not only what it is called. The box filters them, and offers to make the name typed into a branch from the current one. A branch picked from the remote list is switched to by its short name, which is how git sets up the tracking branch rather than landing on a detached head.
+- **Branch** opens the switcher: every local and remote branch, most recently committed to first, each with the subject of its last commit so a branch says what it is and not only what it is called. The box filters them, and offers to make the name typed into a branch from the current one. A branch picked from the remote list is switched to by its short name, which is how git sets up the tracking branch rather than landing on a detached head. Escape, or a click outside it, closes the switcher: it covers the changed files under it, and a click meant for one of them must not land on a branch and switch to it.
 - **Pull** and **Push** carry the counts from `# branch.ab`. Pull is **`--ff-only`** on purpose: a plain pull merges or rebases depending on config the user may never have set, and either can leave a half-finished state that a side panel is the wrong place to get out of. Fast-forward, or a clear refusal in git's own words. Push sets the upstream the first time, so nobody has to know that git wants `--set-upstream` once.
 - **Changes** is one row per path, with a tick that stages it (`git add -A`, so a deletion stages as a deletion) and ⋯ that discards it. The letter at the end is git's: `M`, `A`, `D`, `R`, `?`, `U`. Untracked files are listed **one by one** (`--untracked-files=all`), not collapsed into their folder: a panel whose point is ticking files cannot stage `core/`.
 - **Commit** commits what is ticked, with **Commit and push** as one button beside it. Nothing is staged on the user's behalf.
@@ -17,7 +17,7 @@ A folder that is not a repository is not an error — plenty of project folders 
 
 ## The branch strip
 
-One line over the chat bar in the Chat view: the branch, ↓ behind, ↑ ahead, how many files changed, and **Commit**. Committing what the agent has just finished is wanted right there, not a panel away; the file list stays in the Git tab, and the strip's Commit opens a small card with the message box and the two buttons. The branch and the change count open the Git tab.
+One line over the chat bar in the Chat view: the branch, ↓ behind, ↑ ahead, how many files changed, and **Commit**. Committing what the agent has just finished is wanted right there, not a panel away; the file list stays in the Git tab, and the strip's Commit opens a small card with the message box and the two buttons, which Escape or a click outside it closes (the message is kept). The branch and the change count open the Git tab.
 
 ## How it stays current
 

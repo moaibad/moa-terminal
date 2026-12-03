@@ -17,6 +17,11 @@
   const st = $derived(r.state);
   const inCommit = $derived(staged(r));
   let open = $state(false);
+  // Same as every other popover in moa: Escape, or a click outside the card
+  // and its button, closes it. The message typed into it is kept in the
+  // repo's state, so nothing is lost by closing.
+  let card = $state<HTMLDivElement>();
+  let trigger = $state<HTMLButtonElement>();
 
   // Slower than the Git tab's own poll: the strip only shows counts, and
   // the two share one read anyway.
@@ -27,6 +32,11 @@
     return () => clearInterval(t);
   });
 
+  function onwindowclick(e: MouseEvent) {
+    const t = e.target as Node;
+    if (open && card && !card.contains(t) && trigger && !trigger.contains(t)) open = false;
+  }
+
   async function send(alsoPush: boolean) {
     await commit(id, alsoPush);
     if (!repoFor(id).error) {
@@ -35,6 +45,8 @@
     }
   }
 </script>
+
+<svelte:window onclick={onwindowclick} onkeydown={(e) => e.key === "Escape" && open && (open = false)} />
 
 {#if st?.repo}
   <div class="strip">
@@ -57,12 +69,12 @@
     {/if}
     <span class="grow"></span>
     {#if r.busy}<span class="faint small">{r.busy}…</span>{/if}
-    <button class="commit" disabled={!!r.busy || !inCommit.length} onclick={() => (open = !open)} aria-expanded={open}>
+    <button class="commit" bind:this={trigger} disabled={!!r.busy || !inCommit.length} onclick={() => (open = !open)} aria-expanded={open}>
       <Icon name="commit" size={13} /> Commit{#if inCommit.length}<span class="n">{inCommit.length}</span>{/if}
     </button>
 
     {#if open}
-      <div class="card moa-pop" role="dialog" aria-label="Commit">
+      <div class="card moa-pop" bind:this={card} role="dialog" aria-label="Commit">
         <!-- svelte-ignore a11y_autofocus -->
         <textarea value={r.message} autofocus rows="2" placeholder="Message" aria-label="Commit message"
           oninput={(e) => (repoFor(id).message = e.currentTarget.value)}

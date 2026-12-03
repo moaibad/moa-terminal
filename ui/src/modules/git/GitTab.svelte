@@ -19,6 +19,10 @@
   const inCommit = $derived(staged(r));
   let switching = $state(false);
   let confirming = $state<GitChange[] | null>(null);
+  // The branch menu covers the files under it, so it closes the way every
+  // other menu in moa does: Escape, or a click anywhere outside it. Without
+  // that, a click meant for a file landed on a branch and switched to it.
+  let picker = $state<HTMLDivElement>();
 
   $effect(() => {
     const sid = id;
@@ -39,7 +43,13 @@
     return i < 0 ? p : p.slice(i + 1);
   }
   const tone = (s: string) => (s === "A" ? "add" : s === "D" || s === "U" ? "gone" : s === "?" ? "new" : "mod");
+
+  function onwindowclick(e: MouseEvent) {
+    if (switching && picker && !picker.contains(e.target as Node)) switching = false;
+  }
 </script>
+
+<svelte:window onclick={onwindowclick} onkeydown={(e) => e.key === "Escape" && switching && (switching = false)} />
 
 {#if !r.loaded}
   <div class="middle"><Spinner size={18} label="Reading the folder" center /></div>
@@ -47,7 +57,7 @@
   <div class="middle faint">This project folder is not a git repository.</div>
 {:else}
   <div class="branch">
-    <div class="picker">
+    <div class="picker" bind:this={picker}>
       <button class="pick" onclick={() => (switching = !switching)} aria-expanded={switching}>
         <Icon name="git-branch" size={14} />
         <span class="name">{st.detached ? "detached" : st.branch}</span>

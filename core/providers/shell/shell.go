@@ -27,7 +27,16 @@ func (p *Provider) Launch(_ context.Context, req providers.LaunchRequest) (provi
 	if err != nil {
 		return providers.LaunchSpec{}, err
 	}
-	return providers.LaunchSpec{Binary: bin, Args: args, Env: req.Env}, nil
+	// A profile's own arguments and environment, as every other provider
+	// applies them: config.json takes args[] and env{} on any profile, so a
+	// terminal profile that wants -l, or ZDOTDIR, must get them too. They go
+	// last, so a profile can override what the shell was found with.
+	args = append(args, req.Profile.Args...)
+	env := req.Env.Clone()
+	for k, v := range req.Profile.Env {
+		env.Set(k, v)
+	}
+	return providers.LaunchSpec{Binary: bin, Args: args, Env: env}, nil
 }
 
 func (p *Provider) find() (launcher.Command, []string, error) {
