@@ -7,32 +7,78 @@
   // while it shows: untouched, the text is taken straight in; half-typed,
   // the file is marked stale and the user chooses, and a save onto a file
   // that moved on is refused by the daemon rather than silently winning.
+  import { untrack } from "svelte";
+  import { EditorView } from "@codemirror/view";
   import Icon from "../../core/ui/Icon.svelte";
   import Spinner from "../../core/ui/Spinner.svelte";
-  import { folderOf, reloadFile, saveFile } from "./store.svelte";
+  import { editable, extensions, language, languageFor } from "./editor";
+  import { languageOf } from "./language";
+  import { folderFor, folderOf, reloadFile, saveFile } from "./store.svelte";
 
   let { sessionId, visible }: { sessionId: string; visible: boolean } = $props();
 
   const f = $derived(folderOf(sessionId));
   const file = $derived(f.file);
   const dirty = $derived(!!file && file.text !== file.saved);
-  const lines = $derived(file ? Math.max(1, file.text.split("\n").length) : 1);
 
-  let box = $state<HTMLTextAreaElement>();
-  let gutter = $state<HTMLDivElement>();
+  let host = $state<HTMLDivElement>();
+  let view = $state<EditorView | null>(null);
 
-  // The numbers scroll with the text rather than being drawn into it, so
-  // the box stays a plain textarea the browser handles.
-  function onscroll() {
-    if (gutter && box) gutter.scrollTop = box.scrollTop;
-  }
+  // One editor per file opened. Switching files makes a new one rather
+  // than reusing it: the text, the language, the history and the folds
+  // all belong to that file, and none of them should carry over.
+  $effect(() => {
+    const el = host;
+    const path = file?.path;
+    if (!el || !path) return;
+    const v = new EditorView({
+      doc: untrack(() => folderOf(sessionId).file?.text ?? ""),
+      parent: el,
+      extensions: extensions(
+        (text) => {
+          // The file may have been closed or swapped while this editor
+          // was still on screen for a frame.
+          const open = folderFor(sessionId).file;
+          if (open?.path === path) open.text = text;
+        },
+        () => void saveFile(sessionId),
+      ),
+    });
+    view = v;
+    // The parser is a chunk of its own, so the file shows at once and
+    // gains its colour a tick later.
+    void languageFor(languageOf(path)).then((ext) => {
+      if (!v.dom.isConnected) return;
+      v.dispatch({ effects: language.reconfigure(ext) });
+    });
+    return () => {
+      v.destroy();
+      if (view === v) view = null;
+    };
+  });
 
-  function onkeydown(e: KeyboardEvent) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      void saveFile(sessionId);
-    }
-  }
+  // Text that arrived from the daemon rather than from typing: the first
+  // read, a reload, or the agent's own edit taken in while nothing was
+  // typed. Comparing first is what stops this echoing every keystroke.
+  $effect(() => {
+    const text = file?.text ?? "";
+    const v = view;
+    if (!v || v.state.doc.toString() === text) return;
+    v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: text } });
+  });
+
+  // A file read past the daemon's limit is shown but cannot be saved, so
+  // it is not offered as editable either.
+  $effect(() => {
+    const ro = !!file?.truncated;
+    view?.dispatch({ effects: editable.reconfigure(EditorView.editable.of(!ro)) });
+  });
+
+  // CodeMirror measures nothing while it is display:none, so it is told
+  // to look again when the view comes back.
+  $effect(() => {
+    if (visible) view?.requestMeasure();
+  });
 </script>
 
 <div class="file" class:hidden={!visible}>
@@ -60,20 +106,7 @@
       {#if file.truncated}
         <div class="warn">Only the first part of this file is shown, so it cannot be saved from here.</div>
       {/if}
-      <div class="editor">
-        <div class="gutter" bind:this={gutter} aria-hidden="true">
-          {#each { length: lines } as _, i (i)}<div>{i + 1}</div>{/each}
-        </div>
-        <textarea
-          bind:this={box}
-          bind:value={file.text}
-          readonly={file.truncated}
-          spellcheck="false"
-          aria-label={file.path}
-          {onscroll}
-          {onkeydown}
-        ></textarea>
-      </div>
+      <div class="editor" bind:this={host}></div>
     {/if}
   {/if}
 </div>
@@ -89,14 +122,5 @@
   .err { font-size: 12px; color: var(--danger); padding: 6px 12px; }
   .warn { font-size: 12px; color: var(--warning); padding: 6px 12px; }
   .note { padding: 24px; text-align: center; font-size: 13px; }
-  .editor { flex: 1; min-height: 0; display: flex; overflow: hidden; }
-  .gutter {
-    flex: none; overflow: hidden; padding: 10px 8px 10px 12px; text-align: right;
-    font-family: var(--mono, monospace); font-size: 12px; line-height: 1.6; color: var(--text-3);
-    user-select: none; border-right: 1px solid var(--border);
-  }
-  textarea {
-    flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent; color: var(--text);
-    padding: 10px 14px; font-family: var(--mono, monospace); font-size: 12px; line-height: 1.6; tab-size: 4;
-  }
+  .editor { flex: 1; min-height: 0; overflow: hidden; }
 </style>

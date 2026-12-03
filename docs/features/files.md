@@ -30,7 +30,13 @@ This is the one place moa writes the user's own files, and it is allowed by the 
 
 A file opens in the **work area**, as a third view beside Chat and Terminal, not inside the 300 px panel — reading code in a sidebar is miserable. The view toggle gains the file's name while it is open, and an × that closes it. A tab whose agent has no chat view (a plain terminal) still gets the toggle once a file is open in it, since the toggle is also how the file is left.
 
-It is a plain text box with line numbers beside it, scrolled together. No syntax colouring and no diff gutter: both want a real editor, and the agent is the one writing most of this code anyway.
+It is **CodeMirror 6** ([`editor.ts`](../../ui/src/modules/files/editor.ts)): colour, line numbers, folding, bracket matching, find in file (⌘/Ctrl+F), multiple selections and a proper undo history. A textarea with highlighted HTML laid under it was the other option and was rejected — it re-colours the whole buffer on every keystroke, so it has to give up on big files, and the two layers drift apart the moment a glyph falls to a fallback font.
+
+**The colours are moa's own.** CodeMirror's highlight tags are bound to the `--hl-*` tokens the chat's code blocks already use, so a Go file reads the same in the editor as in a diff the agent printed, and switching theme restyles the editor with the rest of the window. Dropping CodeMirror's own palette in would have given moa two code colour schemes.
+
+**Languages load when they are needed.** `language.ts` names one from the file's extension (or its whole name, for a `Dockerfile`), and `editor.ts` imports that parser on its own: every parser in one bundle is most of a megabyte of code for files nobody opened. The file shows at once and gains its colour a tick later. An extension nothing matches opens without colour rather than being guessed at, and a parser that fails to load is no colour, never no file.
+
+There is no autocompletion and no linting: this view is for reading what the agent wrote and patching a line, and a box that guesses at the next word while someone reads is in the way. There is no diff gutter either, which would want a `git diff` per file.
 
 - A file over **2 MB** comes back cut and cannot be saved from here; one that is not text is not shown at all.
 - ⌘/Ctrl+S saves. The write goes to a temporary file beside the original and is renamed over it, so a crash or a full disk loses the change and never the file, and the original's mode survives.
