@@ -26,10 +26,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/ask.svg" width="820" alt="A task typed into moa's chat bar, then the agent reading the file, editing it, showing the diff and running the tests">
+  <img src="docs/assets/readme/ask.svg" width="820" alt="moa opening a past conversation and unfolding it: the files the agent read, the edit it made as a diff, and the command it ran">
 </p>
 
-<sub>The clips here are drawings of moa, not recordings: the projects, conversations and results in them are made up, and the shape of the window is the real one.</sub>
+<sub>Every pixel of moa in these clips is the app itself, recorded as it runs; only the pointer, the click and the slow zoom are drawn on top. The project, the conversation and its results are a scenario, not anyone's real work. The Browser pane clip is the one composite: the pane is moa's, the page inside it is a real page, put together because that pane only exists in moa's native window.</sub>
 
 ## Why I built it
 
@@ -49,58 +49,92 @@ This is a personal tool, built in the open. It is not trying to be anyone's prod
 
 <table>
 <tr>
-<td width="44%" valign="top">
+<td width="42%" valign="top">
 
-### Ask, and watch it work
+### Ask, and read what came back
 
-A tab is a session: **claude**, **Antigravity**, **opencode**, or just a shell. Type the task in the chat bar and the work comes back as a conversation — the files it read, the edits it made as a diff you can read, the command it ran, and what it says at the end.
+A tab is a session: **claude**, **Antigravity**, **opencode**, or just a shell. Ask in the chat bar, and the work comes back as a conversation you can open up — the files it read, the edit it made as a **diff you can read**, the command it ran, and what it says at the end.
 
-One window for every provider you pay for, each keeping its own history, models and rate limits.
+Every provider in one window, each keeping its own history, models and rate limits.
 
 [docs/features/chat.md](docs/features/chat.md)
 
 </td>
-<td width="56%">
-  <img src="docs/assets/readme/ask.svg" width="100%" alt="A task typed into moa's chat bar, then the agent reading a file, editing it, showing the diff and running the tests">
+<td width="58%">
+  <img src="docs/assets/readme/ask.svg" width="100%" alt="moa opening a past conversation and unfolding it: the files the agent read, the edit it made as a diff, and the command it ran">
 </td>
 </tr>
 
 <tr>
-<td width="44%" valign="top">
+<td width="42%" valign="top">
 
 ### Chat or Terminal, one session
 
-The same session, two ways to look at it. **Chat** is the conversation rebuilt: turns, diffs, tool calls, images. **Terminal** is the agent's own screen, exactly as it draws it, for the moments the formatting is in the way.
+The same session, two ways to look at it. **Chat** is the conversation rebuilt: turns, diffs, tool calls, todo lists, images. **Terminal** is the agent's own screen, exactly as it draws it, for the moments the formatting is in the way.
 
-Switching does not restart anything, and there is **one chat bar** in both.
+Switching restarts nothing, and there is **one chat bar** in both.
 
 [docs/features/tabs.md](docs/features/tabs.md)
 
 </td>
-<td width="56%">
-  <img src="docs/assets/readme/views.svg" width="100%" alt="The same moa session switched from the Chat view to the Terminal view and back, with one chat bar below both">
+<td width="58%">
+  <img src="docs/assets/readme/views.svg" width="100%" alt="The same moa session shown as a rebuilt conversation and then as the agent's own terminal, with one chat bar in both">
 </td>
 </tr>
 
 <tr>
-<td width="44%" valign="top">
+<td width="42%" valign="top">
 
 ### Point at the bug, not at the file
 
 A browser lives in the window, on your own dev server — moa finds its port by itself. Emulate a visitor's screen **and their browser zoom**, so the layout you check is the one they get.
 
-Then **point at the thing that is wrong**. The element goes to the chat bar as a chip the agent can read: its selector, its styles, its markup and a picture of it. Console errors go the same way.
+Then **point at the thing that is wrong**. moa outlines it, names it, and hands that exact element to the agent as a chip: its selector, its styles, its markup and a picture of it. Console errors go the same way.
 
 [docs/features/browser.md](docs/features/browser.md)
 
 </td>
-<td width="56%">
-  <img src="docs/assets/readme/pick.svg" width="100%" alt="The pointer outlining a pricing card on the dev server inside moa's browser, clicking it, and the element arriving in the chat bar as a chip">
+<td width="58%">
+  <img src="docs/assets/readme/browser.svg" width="100%" alt="moa's Browser pane on a dev server page, with the pointer resting on a pricing card that is outlined and named, ready to be handed to the agent">
 </td>
 </tr>
 
 <tr>
-<td width="44%" valign="top">
+<td width="42%" valign="top">
+
+### The folder, and a real editor
+
+The rail's **Folder** view is the folder of the tab that is open: one directory read at a time, with what git says on every entry, and a folder carrying the roll-up of what is below it.
+
+A file opens in the work area, not the sidebar — **CodeMirror 6** with colour, folding, find and a proper undo. The agent edits the same files, so the view re-reads them while it shows and refuses a save onto a file that moved on.
+
+[docs/features/files.md](docs/features/files.md)
+
+</td>
+<td width="58%">
+  <img src="docs/assets/readme/files.svg" width="100%" alt="moa's Files tab opening src, then src/lib, then theme.ts in a syntax-coloured editor in the work area">
+</td>
+</tr>
+
+<tr>
+<td width="42%" valign="top">
+
+### Git, where the work is
+
+Branch and switcher, pull and push with their counts, the files the agent just changed with a tick each, the commit, and the history — in the rail, and as one line over the chat bar for the moment you actually want it.
+
+Pull is `--ff-only` on purpose. Discard asks first, and says that it cannot be undone.
+
+[docs/features/git.md](docs/features/git.md)
+
+</td>
+<td width="58%">
+  <img src="docs/assets/readme/git.svg" width="100%" alt="moa's Git tab showing the branch, the three files the agent changed with their letters, the commit box and the history">
+</td>
+</tr>
+
+<tr>
+<td width="42%" valign="top">
 
 ### Five looks, one layout
 
@@ -109,8 +143,8 @@ Glass, Frosted, Graphite, Floating and OLED. The regions never move; only the su
 [docs/features/ui.md](docs/features/ui.md)
 
 </td>
-<td width="56%">
-  <img src="docs/assets/readme/themes.svg" width="100%" alt="moa's window moving through its five looks while the layout stays exactly where it was">
+<td width="58%">
+  <img src="docs/assets/readme/themes.svg" width="100%" alt="moa's window in its Glass, Frosted, Graphite, Floating and OLED looks, with the layout unchanged">
 </td>
 </tr>
 </table>
@@ -119,8 +153,7 @@ Glass, Frosted, Graphite, Floating and OLED. The regions never move; only the su
 
 | | |
 |---|---|
-| **The project's files, and a real editor** | The rail's Folder view is the folder of the tab that is open: one directory read at a time, with what git says on every entry. A file opens in the work area in CodeMirror 6 — colour, folding, find — and a save onto a file the agent moved on is refused rather than winning. [files.md](docs/features/files.md) |
-| **Git, where the work is** | Branch and switcher, pull and push with their counts, the changed files with a tick each, the commit and the history — in the rail, and as one line over the chat bar for the moment you want it. [git.md](docs/features/git.md) |
+| **Sessions and projects** | Every conversation of every provider in one list, newest first, with a filter; or a tree per project folder. A past conversation reopens where it was. [sidebar.md](docs/features/sidebar.md) |
 | **Cards for what the agent waits on** | A question, a permission, a menu — read off the agent's own screen and shown as a card over the chat bar, never as a second input. moa never answers a safety prompt for you. [prompts.md](docs/features/prompts.md) |
 | **Usage you can see** | What is left of each provider's window, in the sidebar's foot and in a menu. [sidebar.md](docs/features/sidebar.md) |
 | **The chat bar** | `/` for the agent's own commands, `@` for the project's files, attachments, model and effort and permission-mode chips. [chatbar.md](docs/features/chatbar.md) |
