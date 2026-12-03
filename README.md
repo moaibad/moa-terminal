@@ -26,10 +26,10 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/ask.svg" width="820" alt="moa opening a past conversation and unfolding it: the files the agent read, the edit it made as a diff, and the command it ran">
+  <img src="docs/assets/readme/ask.svg" width="860" alt="moa: a new Claude session, a prompt typed into the chat bar, and the answer arriving as a conversation — a to-do list, the tools it ran, and the diff it wrote">
 </p>
 
-<sub>Every pixel of moa in these clips is the app itself, recorded as it runs; only the pointer, the click and the slow zoom are drawn on top. The project, the conversation and its results are a scenario, not anyone's real work. The Browser pane clip is the one composite: the pane is moa's, the page inside it is a real page, put together because that pane only exists in moa's native window.</sub>
+<sub>Every pixel of moa in these clips is the app itself, driven step by step and photographed as it ran; the pointer, the click, the slow lean and the window frame macOS puts around it are drawn on top, the pointer from the very coordinates each click was sent to. The project, the conversation and the results are a scenario, not anyone's work. In the Browser pane clip the pane, its toolbars and the element picker are moa's own; the page they show is a stand-in, because the web view that pane uses exists only in moa's native window.</sub>
 
 ## Why I built it
 
@@ -61,7 +61,7 @@ Every provider in one window, each keeping its own history, models and rate limi
 
 </td>
 <td width="58%">
-  <img src="docs/assets/readme/ask.svg" width="100%" alt="moa opening a past conversation and unfolding it: the files the agent read, the edit it made as a diff, and the command it ran">
+  <img src="docs/assets/readme/ask.svg" width="100%" alt="moa: a new Claude session, a prompt typed into the chat bar, and the answer arriving as a conversation — a to-do list, the tools it ran, and the diff it wrote">
 </td>
 </tr>
 
@@ -72,13 +72,13 @@ Every provider in one window, each keeping its own history, models and rate limi
 
 The same session, two ways to look at it. **Chat** is the conversation rebuilt: turns, diffs, tool calls, todo lists, images. **Terminal** is the agent's own screen, exactly as it draws it, for the moments the formatting is in the way.
 
-Switching restarts nothing, and there is **one chat bar** in both.
+Switching restarts nothing, and there is **one chat bar** in both. A second agent is one click away in the same folder — Antigravity, opencode, or a plain shell — each in its own tab.
 
 [docs/features/tabs.md](docs/features/tabs.md)
 
 </td>
 <td width="58%">
-  <img src="docs/assets/readme/views.svg" width="100%" alt="The same moa session shown as a rebuilt conversation and then as the agent's own terminal, with one chat bar in both">
+  <img src="docs/assets/readme/views.svg" width="100%" alt="One moa session shown as a rebuilt conversation, then as the agent's own terminal, then Antigravity, opencode and a shell opening in tabs beside it">
 </td>
 </tr>
 
@@ -89,13 +89,13 @@ Switching restarts nothing, and there is **one chat bar** in both.
 
 A browser lives in the window, on your own dev server — moa finds its port by itself. Emulate a visitor's screen **and their browser zoom**, so the layout you check is the one they get.
 
-Then **point at the thing that is wrong**. moa outlines it, names it, and hands that exact element to the agent as a chip: its selector, its styles, its markup and a picture of it. Console errors go the same way.
+Then **point at the thing that is wrong**. moa outlines it on the page, names it, and hands that exact element to the agent as a chip in the chat bar: its selector, its styles, its markup and a picture of it. You say what should change, and the next answer is about that element. Console errors go the same way.
 
 [docs/features/browser.md](docs/features/browser.md)
 
 </td>
 <td width="58%">
-  <img src="docs/assets/readme/browser.svg" width="100%" alt="moa's Browser pane on a dev server page, with the pointer resting on a pricing card that is outlined and named, ready to be handed to the agent">
+  <img src="docs/assets/readme/browser.svg" width="100%" alt="moa's Browser pane on a dev server page: a phone screen and a visitor's zoom, then an element picked on the page, handed to the chat bar as a chip, and a follow-up prompt that the agent answers">
 </td>
 </tr>
 
@@ -129,7 +129,7 @@ Pull is `--ff-only` on purpose. Discard asks first, and says that it cannot be u
 
 </td>
 <td width="58%">
-  <img src="docs/assets/readme/git.svg" width="100%" alt="moa's Git tab showing the branch, the three files the agent changed with their letters, the commit box and the history">
+  <img src="docs/assets/readme/git.svg" width="100%" alt="moa's Git tab: the branch menu, the three files the agent changed, staged and committed, and the new commit in the history">
 </td>
 </tr>
 
