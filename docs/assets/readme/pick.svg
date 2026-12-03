@@ -1,0 +1,180 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="880" height="560" role="img"
+     aria-label="Picking an element in moa's Browser pane: the pointer outlines a pricing card on the dev server, clicks it, and the element arrives in the chat bar as a chip the agent can read">
+<title>Pick an element, hand it to the agent</title>
+<style>
+  .s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  .m { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  text { fill: #f1f3f8; } .dim { fill: #9097a7; } .faint { fill: #6f7687; }
+
+  .a { animation: 13s linear infinite; animation-fill-mode: backwards; }
+  .cursor { animation-name: cursor; }
+  .ring { animation-name: ring; }
+  .pickbtn { animation-name: pickbtn; }
+  .outline { animation-name: outline; }
+  .tag { animation-name: outline; }
+  .zoom { animation-name: zoom; transform-origin: 700px 300px; }
+  .chip { animation-name: chip; }
+  .typed { animation-name: typed; }
+  .caret { animation-name: caret; }
+  .ph { animation-name: ph; }
+  .sent { animation-name: sent; }
+  .reply { animation-name: reply; }
+
+  @keyframes cursor {
+    0%   { transform: translate(300px, 420px); }
+    7%   { transform: translate(690px, 92px); }   /* the pick button */
+    13%  { transform: translate(690px, 92px); }
+    22%  { transform: translate(706px, 296px); }  /* onto the card */
+    40%  { transform: translate(706px, 296px); }
+    48%  { transform: translate(300px, 470px); }  /* back towards the chat bar */
+    100% { transform: translate(300px, 470px); }
+  }
+  @keyframes ring {
+    0%, 6.5% { opacity: 0; transform: translate(692px, 94px) scale(.3); }
+    8%  { opacity: .8; transform: translate(692px, 94px) scale(1); }
+    10% { opacity: 0; transform: translate(692px, 94px) scale(1.6); }
+    39% { opacity: 0; transform: translate(708px, 298px) scale(.3); }
+    40.5% { opacity: .85; transform: translate(708px, 298px) scale(1); }
+    43%, 100% { opacity: 0; transform: translate(708px, 298px) scale(1.7); }
+  }
+  @keyframes pickbtn { 0%, 7.5% { opacity: .45; } 9%, 44% { opacity: 1; } 47%, 100% { opacity: .45; } }
+  @keyframes outline { 0%, 21% { opacity: 0; } 24%, 43% { opacity: 1; } 47%, 100% { opacity: 0; } }
+  /* A slow lean on the card while it is the thing being pointed at. */
+  @keyframes zoom { 0%, 22% { transform: scale(1); } 30%, 42% { transform: scale(1.06); } 50%, 100% { transform: scale(1); } }
+  @keyframes chip { 0%, 42% { opacity: 0; transform: translateY(8px) scale(.9); }
+                    46%, 96% { opacity: 1; transform: translateY(0) scale(1); }
+                    100% { opacity: 0; transform: translateY(8px) scale(.9); } }
+  @keyframes ph { 0%, 42% { opacity: 1; } 45%, 100% { opacity: 0; } }
+  @keyframes typed { 0%, 50% { width: 0; } 66%, 100% { width: 230px; } }
+  @keyframes caret { 0%, 50% { opacity: 0; }
+                     52% { opacity: 1; } 53.5% { opacity: 0; } 55% { opacity: 1; } 56.5% { opacity: 0; }
+                     58% { opacity: 1; } 59.5% { opacity: 0; } 61% { opacity: 1; } 66% { opacity: 1; }
+                     70%, 100% { opacity: 0; } }
+  @keyframes sent { 0%, 50% { opacity: .35; } 68%, 100% { opacity: 1; } }
+  @keyframes reply { 0%, 72% { opacity: 0; transform: translateY(6px); } 77%, 96% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; } }
+</style>
+<defs>
+  <radialGradient id="g1" cx="20%" cy="18%" r="60%"><stop offset="0%" stop-color="#fff" stop-opacity=".13"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="g2" cx="86%" cy="90%" r="60%"><stop offset="0%" stop-color="#c4cce4" stop-opacity=".13"/><stop offset="100%" stop-color="#c4cce4" stop-opacity="0"/></radialGradient>
+  <clipPath id="t2"><rect class="a typed" x="370" y="486" height="22"/></clipPath>
+  <clipPath id="page"><rect x="498" y="110" width="364" height="330" rx="8"/></clipPath>
+</defs>
+<rect width="880" height="560" fill="#090b10"/><rect width="880" height="560" fill="url(#g1)"/><rect width="880" height="560" fill="url(#g2)"/>
+
+<g class="s" font-size="12.5">
+  <circle cx="26" cy="22" r="9" fill="#fff" fill-opacity=".10"/>
+  <text x="42" y="26" font-weight="600" font-size="13">moa</text>
+  <text x="78" y="26" class="faint">/</text><text x="90" y="26" class="dim">moa-web</text>
+  <text x="146" y="26" class="faint">/</text><text x="158" y="26" class="dim">Claude</text>
+  <circle cx="820" cy="22" r="3" fill="#8fcf9a"/><text x="830" y="26" class="dim" font-size="11.5">Daemon</text>
+</g>
+
+<!-- rail -->
+<rect x="10" y="40" width="44" height="508" rx="14" fill="#fff" fill-opacity=".06" stroke="#fff" stroke-opacity=".13"/>
+<g fill="none" stroke="#9ea5b5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="24" y="58" width="16" height="16" rx="3"/><path d="M30 58v16"/>
+  <path d="M40 104a2 2 0 0 1-2 2H28l-4 4V92a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>
+</g>
+
+<!-- work area -->
+<rect x="64" y="40" width="806" height="508" rx="16" fill="#fff" fill-opacity=".04" stroke="#fff" stroke-opacity=".13"/>
+<g class="s" font-size="12.5">
+  <rect x="76" y="52" width="104" height="28" rx="9" fill="#fff" fill-opacity=".11"/><text x="90" y="70">moa-web</text>
+</g>
+
+<!-- chat side -->
+<g class="s">
+  <text x="88" y="120" font-size="12.5" fill="#d9dde6">The page is served from your own dev</text>
+  <text x="88" y="140" font-size="12.5" fill="#d9dde6">server — moa finds its port by itself.</text>
+  <text x="88" y="172" class="faint" font-size="11.5">Point at anything on it and hand that</text>
+  <text x="88" y="190" class="faint" font-size="11.5">exact element to the agent.</text>
+  <g class="a reply">
+    <rect x="88" y="300" width="380" height="88" rx="10" fill="#fff" fill-opacity=".05"/>
+    <text x="102" y="322" font-size="12.5" fill="#d9dde6">Stacked the three cards under 640 px and</text>
+    <text x="102" y="340" font-size="12.5" fill="#d9dde6">dropped the fixed width.</text>
+    <text x="102" y="366" class="faint" font-size="11">Worked 11s · 2 tools · 1 file edited</text>
+  </g>
+</g>
+
+<!-- Browser pane -->
+<rect x="484" y="52" width="374" height="400" rx="12" fill="#0b0d12" fill-opacity=".5" stroke="#fff" stroke-opacity=".12"/>
+<g class="s" font-size="11">
+  <g fill="none" stroke="#6f7687" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M500 66l-5 5 5 5"/><path d="M516 66l5 5-5 5"/>
+  </g>
+  <rect x="530" y="60" width="240" height="22" rx="11" fill="#08090e" fill-opacity=".6" stroke="#fff" stroke-opacity=".10"/>
+  <text x="542" y="75" class="m" font-size="10.5" fill="#b9bfcc">localhost:5173/pricing</text>
+  <rect x="530" y="88" width="56" height="18" rx="6" fill="#08090e" fill-opacity=".5" stroke="#fff" stroke-opacity=".10"/>
+  <text x="540" y="101" class="faint" font-size="10">Laptop</text>
+  <rect x="592" y="88" width="46" height="18" rx="6" fill="#08090e" fill-opacity=".5" stroke="#fff" stroke-opacity=".10"/>
+  <text x="602" y="101" class="faint" font-size="10">100%</text>
+  <text x="648" y="101" class="faint" font-size="10">1440 × 789</text>
+  <!-- the pick tool, lit while picking -->
+  <g class="a pickbtn">
+    <rect x="770" y="86" width="24" height="22" rx="7" fill="#fff" fill-opacity=".14"/>
+    <path d="M777 91l10 10h-4l-2 4z" fill="#e9ecf2"/>
+  </g>
+  <g fill="none" stroke="#6f7687" stroke-width="1.5" stroke-linecap="round">
+    <rect x="802" y="90" width="14" height="12" rx="3"/><circle cx="809" cy="96" r="3"/>
+    <path d="M830 90h10v10"/><path d="M840 90l-12 12"/>
+  </g>
+</g>
+
+<!-- the page the dev server serves -->
+<g clip-path="url(#page)">
+  <rect x="498" y="110" width="364" height="330" fill="#f6f7fb"/>
+  <text x="518" y="146" class="s" font-size="15" font-weight="700" fill="#15181f">Pricing</text>
+  <text x="518" y="166" class="s" font-size="10.5" fill="#6b7280">Pick a plan. Change it whenever.</text>
+  <g class="a zoom">
+    <rect x="518" y="188" width="104" height="150" rx="10" fill="#fff" stroke="#e3e6ee"/>
+    <text x="532" y="212" class="s" font-size="11" fill="#6b7280">Starter</text>
+    <text x="532" y="238" class="s" font-size="19" font-weight="700" fill="#15181f">$0</text>
+    <rect x="532" y="256" width="76" height="7" rx="3" fill="#eceef4"/>
+    <rect x="532" y="270" width="60" height="7" rx="3" fill="#eceef4"/>
+    <rect x="532" y="300" width="76" height="22" rx="7" fill="#15181f"/>
+    <text x="548" y="315" class="s" font-size="9.5" fill="#fff">Choose</text>
+
+    <rect x="634" y="188" width="104" height="150" rx="10" fill="#fff" stroke="#e3e6ee"/>
+    <text x="648" y="212" class="s" font-size="11" fill="#6b7280">Team</text>
+    <text x="648" y="238" class="s" font-size="19" font-weight="700" fill="#15181f">$24</text>
+    <rect x="648" y="256" width="76" height="7" rx="3" fill="#eceef4"/>
+    <rect x="648" y="270" width="60" height="7" rx="3" fill="#eceef4"/>
+    <rect x="648" y="300" width="76" height="22" rx="7" fill="#15181f"/>
+    <text x="664" y="315" class="s" font-size="9.5" fill="#fff">Choose</text>
+
+    <rect x="750" y="188" width="104" height="150" rx="10" fill="#fff" stroke="#e3e6ee"/>
+    <text x="764" y="212" class="s" font-size="11" fill="#6b7280">Scale</text>
+    <text x="764" y="238" class="s" font-size="19" font-weight="700" fill="#15181f">$96</text>
+    <rect x="764" y="256" width="76" height="7" rx="3" fill="#eceef4"/>
+    <rect x="764" y="270" width="60" height="7" rx="3" fill="#eceef4"/>
+
+    <!-- what the pointer is over -->
+    <g class="a outline">
+      <rect x="632" y="186" width="108" height="154" rx="10" fill="#3b82f6" fill-opacity=".12" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="5 3"/>
+    </g>
+  </g>
+  <g class="a tag">
+    <rect x="632" y="162" width="146" height="18" rx="5" fill="#1d4ed8"/>
+    <text x="640" y="175" class="m" font-size="9.5" fill="#fff">div.price-card  104 × 150</text>
+  </g>
+</g>
+<rect x="498" y="110" width="364" height="330" rx="8" fill="none" stroke="#fff" stroke-opacity=".08"/>
+
+<!-- chat bar, with the picked element as a chip -->
+<rect x="88" y="476" width="770" height="42" rx="13" fill="#08090e" fill-opacity=".55" stroke="#fff" stroke-opacity=".12"/>
+<g class="a chip">
+  <rect x="104" y="486" width="162" height="22" rx="7" fill="#fff" fill-opacity=".13" stroke="#fff" stroke-opacity=".16"/>
+  <path d="M113 492l-4 5 4 5M121 492l4 5-4 5" fill="none" stroke="#9ea5b5" stroke-width="1.3" stroke-linecap="round"/>
+  <text x="131" y="502" class="m" font-size="10.5" fill="#e9ecf2">&lt;div class="price-card"&gt;</text>
+</g>
+<text x="278" y="503" class="s a ph" font-size="13" fill="#5a6072">Ask, or / for commands</text>
+<g clip-path="url(#t2)"><text x="370" y="503" class="s" font-size="13">make these stack on mobile</text></g>
+<rect class="a caret" x="542" y="488" width="1.6" height="17" fill="#f1f3f8"/>
+<g class="a sent">
+  <rect x="820" y="486" width="30" height="24" rx="8" fill="#e9ecf2"/>
+  <path d="M828 498l14-6-6 14-2-6z" fill="#0b0d12"/>
+</g>
+
+<g class="a ring" fill="none" stroke="#e9ecf2" stroke-width="1.5"><circle r="13"/></g>
+<g class="a cursor"><path d="M0 0 L0 17 L4.6 12.9 L7.3 18.6 L10 17.4 L7.3 11.8 L13 11.8 Z" fill="#fff" stroke="#0b0d12" stroke-width="1.1" stroke-linejoin="round"/></g>
+</svg>

@@ -1,0 +1,211 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="880" height="560" role="img"
+     aria-label="A task typed into moa's chat bar, then the agent reading a file, editing it, showing the diff and running the tests">
+<title>Asking an agent to do a task in moa</title>
+<style>
+  .s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  .m { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  text { fill: #f1f3f8; }
+  .dim { fill: #9097a7; }
+  .faint { fill: #6f7687; }
+
+  /* One 13 s loop for everything, so nothing can drift out of step. */
+  .a { animation: 13s linear infinite; animation-fill-mode: backwards; }
+  .cursor { animation-name: cursor; }
+  .ring   { animation-name: ring; }
+  .typed  { animation-name: typed; }
+  .caret  { animation-name: caret; }
+  .send   { animation-name: send; }
+  .ph     { animation-name: ph; }
+  .bubble { animation-name: bubble; }
+  .work   { animation-name: work; }
+  .t1 { animation-name: step; animation-delay: 0s; }
+  .t2 { animation-name: step; animation-delay: .75s; }
+  .diff { animation-name: diffin; }
+  .t3 { animation-name: step; animation-delay: 2.9s; }
+  .done { animation-name: done; }
+  .zoom { animation-name: zoom; transform-origin: 600px 330px; }
+
+  @keyframes cursor {
+    0%   { transform: translate(640px, 250px); }
+    9%   { transform: translate(360px, 497px); }
+    26%  { transform: translate(360px, 497px); }
+    30%  { transform: translate(828px, 500px); }
+    100% { transform: translate(828px, 500px); }
+  }
+  /* The click: a ring that opens and fades where the cursor lands. */
+  @keyframes ring {
+    0%, 8.4% { opacity: 0; transform: translate(360px, 497px) scale(.3); }
+    9.5%     { opacity: .75; transform: translate(360px, 497px) scale(1); }
+    11%      { opacity: 0; transform: translate(360px, 497px) scale(1.5); }
+    30.5%    { opacity: 0; transform: translate(828px, 500px) scale(.3); }
+    31.5%    { opacity: .75; transform: translate(828px, 500px) scale(1); }
+    33%, 100%{ opacity: 0; transform: translate(828px, 500px) scale(1.5); }
+  }
+  @keyframes typed { 0%, 10% { width: 0; } 25%, 30.5% { width: 300px; } 31% , 100% { width: 0; } }
+  @keyframes caret {
+    0%, 10% { opacity: 0; }
+    11% { opacity: 1; } 12.5% { opacity: 0; } 14% { opacity: 1; } 15.5% { opacity: 0; }
+    17% { opacity: 1; } 18.5% { opacity: 0; } 20% { opacity: 1; } 25% { opacity: 1; }
+    30.5%, 100% { opacity: 0; }
+  }
+  @keyframes ph { 0%, 9.5% { opacity: 1; } 11%, 30.5% { opacity: 0; } 32%, 100% { opacity: 1; } }
+  @keyframes send { 0%, 9% { opacity: .35; } 12%, 30.5% { opacity: 1; } 32%, 100% { opacity: .35; } }
+  @keyframes bubble {
+    0%, 31% { opacity: 0; transform: translateY(10px); }
+    34%, 96% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(10px); }
+  }
+  @keyframes work { 0%, 34% { opacity: 0; } 37%, 62% { opacity: 1; } 66%, 100% { opacity: 0; } }
+  @keyframes step {
+    0%, 38% { opacity: 0; transform: translateY(6px); }
+    42%, 96% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(6px); }
+  }
+  @keyframes diffin {
+    0%, 52% { opacity: 0; transform: translateY(8px); }
+    56%, 96% { opacity: 1; transform: translateY(0); }
+    100% { opacity: 0; transform: translateY(8px); }
+  }
+  @keyframes done { 0%, 66% { opacity: 0; } 70%, 96% { opacity: 1; } 100% { opacity: 0; } }
+  /* A slow lean towards the diff while it is the thing worth reading. */
+  @keyframes zoom {
+    0%, 58% { transform: scale(1); }
+    68%, 84% { transform: scale(1.07); }
+    92%, 100% { transform: scale(1); }
+  }
+</style>
+
+<defs>
+  <radialGradient id="g1" cx="20%" cy="18%" r="60%">
+    <stop offset="0%" stop-color="#ffffff" stop-opacity=".13"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="g2" cx="86%" cy="90%" r="60%">
+    <stop offset="0%" stop-color="#c4cce4" stop-opacity=".13"/><stop offset="100%" stop-color="#c4cce4" stop-opacity="0"/>
+  </radialGradient>
+  <clipPath id="type"><rect class="a typed" x="296" y="486" height="22"/></clipPath>
+</defs>
+
+<rect width="880" height="560" fill="#090b10"/>
+<rect width="880" height="560" fill="url(#g1)"/>
+<rect width="880" height="560" fill="url(#g2)"/>
+
+<!-- title bar -->
+<g class="s" font-size="12.5">
+  <circle cx="26" cy="22" r="9" fill="#ffffff" fill-opacity=".10"/>
+  <text x="42" y="26" font-weight="600" font-size="13">moa</text>
+  <text x="78" y="26" class="faint">/</text>
+  <text x="90" y="26" class="dim">moa-web</text>
+  <text x="146" y="26" class="faint">/</text>
+  <text x="158" y="26" class="dim">Claude</text>
+  <circle cx="754" cy="22" r="3" fill="#8fcf9a"/><text x="764" y="26" class="dim" font-size="11.5">1 Running</text>
+  <circle cx="820" cy="22" r="3" fill="#8fcf9a"/><text x="830" y="26" class="dim" font-size="11.5">Daemon</text>
+</g>
+
+<!-- sidebar -->
+<g>
+  <rect x="10" y="40" width="238" height="508" rx="16" fill="#ffffff" fill-opacity=".06" stroke="#ffffff" stroke-opacity=".13"/>
+  <line x1="54" y1="40" x2="54" y2="548" stroke="#ffffff" stroke-opacity=".10"/>
+  <g fill="none" stroke="#9ea5b5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="24" y="58" width="16" height="16" rx="3"/><path d="M30 58v16"/>
+    <path d="M40 104a2 2 0 0 1-2 2H28l-4 4V92a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/>
+    <path d="M40 136a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-6l-1.4-1.6a2 2 0 0 0-1.5-.7H26a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2z" transform="translate(-8,-4)"/>
+    <path d="M26 158a2 2 0 0 1-2-2v-12a2 2 0 0 1 2-2h8l6 6v12a2 2 0 0 1-2 2z"/>
+  </g>
+  <rect x="18" y="52" width="28" height="28" rx="8" fill="#ffffff" fill-opacity=".12"/>
+  <g class="s" font-size="12.5">
+    <text x="68" y="62" class="faint" font-size="10.5" letter-spacing="1">SESSIONS</text>
+    <rect x="64" y="72" width="174" height="34" rx="8" fill="#ffffff" fill-opacity=".10"/>
+    <text x="74" y="88">Dark mode toggle</text><text x="74" y="101" class="faint" font-size="10.5">moa-web · now</text>
+    <text x="74" y="128" class="dim">Fix the checkout total</text><text x="74" y="141" class="faint" font-size="10.5">shop · 2h</text>
+    <text x="74" y="168" class="dim">Port the API client</text><text x="74" y="181" class="faint" font-size="10.5">moa-web · 1d</text>
+  </g>
+</g>
+
+<!-- work area -->
+<rect x="258" y="40" width="612" height="508" rx="16" fill="#ffffff" fill-opacity=".04" stroke="#ffffff" stroke-opacity=".13"/>
+<g class="s" font-size="12.5">
+  <rect x="270" y="52" width="108" height="28" rx="9" fill="#ffffff" fill-opacity=".11"/>
+  <text x="284" y="70">moa-web</text>
+  <text x="392" y="70" class="faint">+</text>
+  <rect x="690" y="52" width="76" height="26" rx="8" fill="none" stroke="#ffffff" stroke-opacity=".18"/>
+  <text x="704" y="69" class="dim" font-size="11.5">Browser</text>
+  <rect x="772" y="52" width="48" height="26" rx="8" fill="#ffffff" fill-opacity=".13"/>
+  <text x="784" y="69" font-size="11.5" font-weight="600">Chat</text>
+  <text x="828" y="69" class="faint" font-size="11.5">Terminal</text>
+</g>
+
+<!-- the conversation -->
+<g class="a zoom">
+  <g class="a bubble">
+    <rect x="470" y="104" width="388" height="34" rx="10" fill="#ffffff" fill-opacity=".10"/>
+    <text x="486" y="126" class="s" font-size="12.5">add a dark mode toggle to Settings</text>
+  </g>
+
+  <g class="a work">
+    <circle cx="288" cy="166" r="4" fill="#9097a7"/>
+    <text x="302" y="170" class="s dim" font-size="12">Working…</text>
+  </g>
+
+  <g class="a t1">
+    <rect x="280" y="190" width="300" height="26" rx="7" fill="#ffffff" fill-opacity=".05"/>
+    <text x="292" y="207" class="s dim" font-size="11.5">Read</text>
+    <text x="330" y="207" class="m" font-size="11.5" fill="#d9dde6">routes/settings/+page.svelte</text>
+  </g>
+  <g class="a t2">
+    <rect x="280" y="222" width="300" height="26" rx="7" fill="#ffffff" fill-opacity=".05"/>
+    <text x="292" y="239" class="s dim" font-size="11.5">Edit</text>
+    <text x="330" y="239" class="m" font-size="11.5" fill="#d9dde6">routes/settings/+page.svelte</text>
+  </g>
+
+  <!-- the diff it wrote -->
+  <g class="a diff">
+    <rect x="280" y="256" width="560" height="112" rx="10" fill="#0b0d12" fill-opacity=".55" stroke="#ffffff" stroke-opacity=".10"/>
+    <text x="294" y="275" class="m" font-size="11" fill="#b9bfcc">+page.svelte</text>
+    <text x="800" y="275" class="m" font-size="11" fill="#8fcf9a">+12</text>
+    <text x="828" y="275" class="m" font-size="11" fill="#e3879a">−3</text>
+    <line x1="280" y1="284" x2="840" y2="284" stroke="#ffffff" stroke-opacity=".08"/>
+    <g class="m" font-size="11">
+      <rect x="280" y="292" width="560" height="15" fill="#8fcf9a" fill-opacity=".10"/>
+      <text x="294" y="303" fill="#8fcf9a">+  import { theme } from "$lib/theme";</text>
+      <rect x="280" y="309" width="560" height="15" fill="#8fcf9a" fill-opacity=".10"/>
+      <text x="294" y="320" fill="#8fcf9a">+  &lt;Toggle bind:on={$theme.dark}&gt;Dark mode&lt;/Toggle&gt;</text>
+      <text x="294" y="337" fill="#7f8699">   &lt;section class="rows"&gt;</text>
+      <rect x="280" y="343" width="560" height="15" fill="#e3879a" fill-opacity=".10"/>
+      <text x="294" y="354" fill="#e3879a">−  &lt;!-- TODO: theme --&gt;</text>
+    </g>
+  </g>
+
+  <g class="a t3">
+    <rect x="280" y="378" width="300" height="26" rx="7" fill="#ffffff" fill-opacity=".05"/>
+    <text x="292" y="395" class="s dim" font-size="11.5">Bash</text>
+    <text x="330" y="395" class="m" font-size="11.5" fill="#d9dde6">npm test</text>
+    <text x="540" y="395" class="m" font-size="11" fill="#8fcf9a">24 passed</text>
+  </g>
+
+  <g class="a done">
+    <text x="280" y="428" class="s" font-size="12.5" fill="#d9dde6">Added the toggle and wired it to the store. Tests pass.</text>
+    <text x="280" y="448" class="s faint" font-size="11">Worked 18s · 3 tools · 1 file edited</text>
+  </g>
+</g>
+
+<!-- chat bar -->
+<rect x="280" y="476" width="570" height="42" rx="13" fill="#08090e" fill-opacity=".55" stroke="#ffffff" stroke-opacity=".12"/>
+<g fill="none" stroke="#6f7687" stroke-width="1.6" stroke-linecap="round">
+  <path d="M305 490a4 4 0 0 0-6 0l-7 7a6 6 0 0 0 8 8l8-8a4 4 0 0 0-6-6l-7 7"/>
+</g>
+<text x="296" y="503" class="s a ph" font-size="13" fill="#5a6072">Ask, or / for commands</text>
+<g clip-path="url(#type)">
+  <text x="296" y="503" class="s" font-size="13">add a dark mode toggle to Settings</text>
+</g>
+<rect class="a caret" x="520" y="488" width="1.6" height="17" fill="#f1f3f8"/>
+<g class="a send">
+  <rect x="812" y="486" width="30" height="24" rx="8" fill="#e9ecf2"/>
+  <path d="M820 498l14-6-6 14-2-6z" fill="#0b0d12"/>
+</g>
+
+<!-- the pointer -->
+<g class="a ring" fill="none" stroke="#e9ecf2" stroke-width="1.5"><circle cx="0" cy="0" r="13"/></g>
+<g class="a cursor">
+  <path d="M0 0 L0 17 L4.6 12.9 L7.3 18.6 L10 17.4 L7.3 11.8 L13 11.8 Z" fill="#ffffff" stroke="#0b0d12" stroke-width="1.1" stroke-linejoin="round"/>
+</g>
+</svg>

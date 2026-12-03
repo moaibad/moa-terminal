@@ -1,0 +1,167 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 560" width="880" height="560" role="img"
+     aria-label="moa's window moving through its five looks — Glass, Frosted, Graphite, Floating and OLED — while the layout stays exactly where it was">
+<title>Five looks, one layout</title>
+<style>
+  .s { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  .m { font-family: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, monospace; }
+  text { fill: #f1f3f8; } .dim { fill: #9097a7; } .faint { fill: #6f7687; }
+
+  .a { animation: 15s linear infinite; animation-fill-mode: backwards; }
+  .ground { animation-name: ground; }
+  .glow   { animation-name: glow; }
+  .panel  { animation-name: panel; }
+  .edge   { animation-name: edge; }
+  .cursor { animation-name: cursor; }
+  .n1 { animation-name: name; animation-delay: 0s; }
+  .n2 { animation-name: name; animation-delay: 3s; }
+  .n3 { animation-name: name; animation-delay: 6s; }
+  .n4 { animation-name: name; animation-delay: 9s; }
+  .n5 { animation-name: name; animation-delay: 12s; }
+  .p1 { animation-name: pick; animation-delay: 0s; }
+  .p2 { animation-name: pick; animation-delay: 3s; }
+  .p3 { animation-name: pick; animation-delay: 6s; }
+  .p4 { animation-name: pick; animation-delay: 9s; }
+  .p5 { animation-name: pick; animation-delay: 12s; }
+
+  /* Every surface moves together, and nothing in the layout moves at all. */
+  @keyframes ground {
+    0%,  13% { fill: #0f1118; }  20% { fill: #0a0c12; }
+    33%      { fill: #0a0c12; }  40% { fill: #121215; }
+    53%      { fill: #121215; }  60% { fill: #111216; }
+    73%      { fill: #111216; }  80% { fill: #000000; }
+    93%, 100%{ fill: #000000; }
+  }
+  @keyframes glow {
+    0%, 13% { opacity: 1; } 20%, 33% { opacity: 1; }
+    40%, 53% { opacity: 0; } 60%, 73% { opacity: .45; }
+    80%, 100% { opacity: 0; }
+  }
+  @keyframes panel {
+    0%,  13% { fill-opacity: .06; } 20%, 33% { fill-opacity: .11; }
+    40%, 53% { fill-opacity: .045; } 60%, 73% { fill-opacity: .075; }
+    80%, 100% { fill-opacity: .04; }
+  }
+  @keyframes edge {
+    0%,  13% { stroke-opacity: .13; } 20%, 33% { stroke-opacity: .18; }
+    40%, 53% { stroke-opacity: .09; } 60%, 73% { stroke-opacity: .10; }
+    80%, 100% { stroke-opacity: .16; }
+  }
+  @keyframes name { 0% { opacity: 0; } 2%, 18% { opacity: 1; } 20%, 100% { opacity: 0; } }
+  @keyframes pick { 0% { opacity: 0; } 2%, 18% { opacity: 1; } 20%, 100% { opacity: 0; } }
+  @keyframes cursor {
+    0%   { transform: translate(286px, 262px); }
+    13%  { transform: translate(286px, 262px); }
+    18%  { transform: translate(430px, 262px); }
+    33%  { transform: translate(430px, 262px); }
+    38%  { transform: translate(574px, 262px); }
+    53%  { transform: translate(574px, 262px); }
+    58%  { transform: translate(286px, 404px); }
+    73%  { transform: translate(286px, 404px); }
+    78%  { transform: translate(430px, 404px); }
+    100% { transform: translate(430px, 404px); }
+  }
+</style>
+<defs>
+  <radialGradient id="g1" cx="20%" cy="18%" r="60%"><stop offset="0%" stop-color="#fff" stop-opacity=".14"/><stop offset="100%" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <radialGradient id="g2" cx="86%" cy="90%" r="60%"><stop offset="0%" stop-color="#c4cce4" stop-opacity=".14"/><stop offset="100%" stop-color="#c4cce4" stop-opacity="0"/></radialGradient>
+</defs>
+
+<rect class="a ground" width="880" height="560" fill="#0f1118"/>
+<g class="a glow"><rect width="880" height="560" fill="url(#g1)"/><rect width="880" height="560" fill="url(#g2)"/></g>
+
+<g class="s" font-size="12.5">
+  <circle cx="26" cy="22" r="9" fill="#fff" fill-opacity=".10"/>
+  <text x="42" y="26" font-weight="600" font-size="13">moa</text>
+  <text x="78" y="26" class="faint">/</text><text x="90" y="26" class="dim">moa-web</text>
+  <circle cx="820" cy="22" r="3" fill="#8fcf9a"/><text x="830" y="26" class="dim" font-size="11.5">Daemon</text>
+</g>
+
+<rect class="a panel edge" x="10" y="40" width="200" height="508" rx="16" fill="#fff" fill-opacity=".06" stroke="#fff" stroke-opacity=".13"/>
+<g fill="none" stroke="#9ea5b5" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="24" y="58" width="16" height="16" rx="3"/><path d="M30 58v16"/>
+</g>
+<g class="s" font-size="11.5">
+  <text x="66" y="62" class="faint" font-size="10.5" letter-spacing="1">FILES</text>
+  <text x="66" y="86" class="dim">core</text><text x="78" y="108" class="dim">files</text>
+  <text x="90" y="130" fill="#f1f3f8">dir.go</text><text x="90" y="152" class="dim">read.go</text>
+  <text x="90" y="174" class="dim">write.go</text><text x="66" y="196" class="dim">docs</text>
+  <text x="66" y="218" class="dim">proto</text><text x="66" y="240" class="dim">ui</text>
+</g>
+
+<rect class="a panel edge" x="218" y="40" width="652" height="508" rx="16" fill="#fff" fill-opacity=".04" stroke="#fff" stroke-opacity=".13"/>
+<g class="m" font-size="11.5">
+  <text x="236" y="72" class="faint">1</text><text x="262" y="72" fill="#c3a6f2">package</text><text x="320" y="72" fill="#f08a8f">files</text>
+  <text x="236" y="92" class="faint">2</text>
+  <text x="236" y="112" class="faint">3</text><text x="262" y="112" fill="#7f8699">// Dir lists one directory of the project folder:</text>
+  <text x="236" y="132" class="faint">4</text><text x="262" y="132" fill="#7f8699">// folders first, then names, with what git says.</text>
+  <text x="236" y="152" class="faint">5</text><text x="262" y="152" fill="#c3a6f2">func</text><text x="300" y="152" fill="#86b3f7">Dir</text><text x="322" y="152" fill="#d9dde6">(root, rel </text><text x="400" y="152" fill="#ecc97f">string</text><text x="446" y="152" fill="#d9dde6">) {</text>
+  <text x="236" y="172" class="faint">6</text><text x="278" y="172" fill="#d9dde6">abs, clean, err := </text><text x="412" y="172" fill="#86b3f7">resolve</text><text x="462" y="172" fill="#d9dde6">(root, rel)</text>
+</g>
+
+<!-- the theme picker, and the pointer going along it -->
+<rect x="250" y="190" width="440" height="326" rx="16" fill="#16181f" fill-opacity=".92" stroke="#fff" stroke-opacity=".14"/>
+<text x="272" y="220" class="s" font-size="13" font-weight="600">Theme</text>
+
+<g class="s" font-size="11.5">
+  <!-- five swatches, each drawn in its own look, lit one at a time -->
+  <g>
+    <rect x="272" y="240" width="128" height="78" rx="10" fill="#0f1118" stroke="#fff" stroke-opacity=".12"/>
+    <rect x="282" y="250" width="30" height="58" rx="5" fill="#fff" fill-opacity=".07"/>
+    <rect x="318" y="250" width="72" height="58" rx="5" fill="#fff" fill-opacity=".05"/>
+    <rect x="326" y="258" width="40" height="5" rx="2" fill="#fff" fill-opacity=".18"/>
+    <rect x="326" y="270" width="56" height="5" rx="2" fill="#fff" fill-opacity=".10"/>
+    <g class="a p1"><rect x="269" y="237" width="134" height="84" rx="12" fill="none" stroke="#e9ecf2" stroke-width="1.6"/></g>
+    <text x="272" y="336">Glass</text><text x="272" y="351" class="faint" font-size="10">Frosted panels over a glow</text>
+  </g>
+  <g>
+    <rect x="416" y="240" width="128" height="78" rx="10" fill="#0a0c12" stroke="#fff" stroke-opacity=".20"/>
+    <rect x="426" y="250" width="30" height="58" rx="5" fill="#fff" fill-opacity=".13"/>
+    <rect x="462" y="250" width="72" height="58" rx="5" fill="#fff" fill-opacity=".10"/>
+    <rect x="470" y="258" width="40" height="5" rx="2" fill="#fff" fill-opacity=".24"/>
+    <rect x="470" y="270" width="56" height="5" rx="2" fill="#fff" fill-opacity=".14"/>
+    <g class="a p2"><rect x="413" y="237" width="134" height="84" rx="12" fill="none" stroke="#e9ecf2" stroke-width="1.6"/></g>
+    <text x="416" y="336">Frosted</text><text x="416" y="351" class="faint" font-size="10">See-through, blurred</text>
+  </g>
+  <g>
+    <rect x="560" y="240" width="108" height="78" rx="6" fill="#121215" stroke="#fff" stroke-opacity=".09"/>
+    <line x1="590" y1="240" x2="590" y2="318" stroke="#fff" stroke-opacity=".09"/>
+    <rect x="598" y="258" width="40" height="5" rx="1" fill="#fff" fill-opacity=".16"/>
+    <rect x="598" y="270" width="56" height="5" rx="1" fill="#fff" fill-opacity=".09"/>
+    <g class="a p3"><rect x="557" y="237" width="114" height="84" rx="8" fill="none" stroke="#e9ecf2" stroke-width="1.6"/></g>
+    <text x="560" y="336">Graphite</text><text x="560" y="351" class="faint" font-size="10">Flat and flush</text>
+  </g>
+  <g>
+    <rect x="272" y="382" width="128" height="78" rx="10" fill="#111216"/>
+    <rect x="280" y="390" width="32" height="62" rx="9" fill="#fff" fill-opacity=".08"/>
+    <rect x="318" y="390" width="74" height="62" rx="9" fill="#fff" fill-opacity=".06"/>
+    <rect x="326" y="400" width="40" height="5" rx="2" fill="#fff" fill-opacity=".18"/>
+    <g class="a p4"><rect x="269" y="379" width="134" height="84" rx="12" fill="none" stroke="#e9ecf2" stroke-width="1.6"/></g>
+    <text x="272" y="478">Floating</text><text x="272" y="493" class="faint" font-size="10">Two soft cards</text>
+  </g>
+  <g>
+    <rect x="416" y="382" width="128" height="78" rx="10" fill="#000" stroke="#fff" stroke-opacity=".16"/>
+    <rect x="426" y="392" width="30" height="58" rx="5" fill="#fff" fill-opacity=".05"/>
+    <rect x="462" y="392" width="72" height="58" rx="5" fill="#fff" fill-opacity=".04"/>
+    <rect x="470" y="400" width="40" height="5" rx="2" fill="#fff" fill-opacity=".30"/>
+    <rect x="470" y="412" width="56" height="5" rx="2" fill="#fff" fill-opacity=".16"/>
+    <g class="a p5"><rect x="413" y="379" width="134" height="84" rx="12" fill="none" stroke="#e9ecf2" stroke-width="1.6"/></g>
+    <text x="416" y="478">OLED</text><text x="416" y="493" class="faint" font-size="10">Pure black, highest contrast</text>
+  </g>
+</g>
+
+<!-- the look in force, named -->
+<g class="s">
+  <text x="560" y="398" class="faint" font-size="10" letter-spacing="1">IN FORCE</text>
+  <g font-size="14" font-weight="600">
+    <text class="a n1" x="560" y="420">Glass</text>
+    <text class="a n2" x="560" y="420">Frosted</text>
+    <text class="a n3" x="560" y="420">Graphite</text>
+    <text class="a n4" x="560" y="420">Floating</text>
+    <text class="a n5" x="560" y="420">OLED</text>
+  </g>
+  <text x="560" y="444" class="faint" font-size="10.5">The regions never move.</text>
+  <text x="560" y="458" class="faint" font-size="10.5">Only the surfaces change.</text>
+</g>
+
+<g class="a cursor"><path d="M0 0 L0 17 L4.6 12.9 L7.3 18.6 L10 17.4 L7.3 11.8 L13 11.8 Z" fill="#fff" stroke="#0b0d12" stroke-width="1.1" stroke-linejoin="round"/></g>
+</svg>
