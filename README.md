@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/assets/readme/ask.svg" width="860" alt="moa: a new Claude session, a prompt typed into the chat bar, and the answer arriving as a conversation — a to-do list, the tools it ran, and the diff it wrote">
+  <img src="docs/assets/readme/ask.svg" width="860" alt="moa: three project folders in the sidebar with the conversations each has had, a new Claude session started in one of them, and the answer arriving as a conversation with its diff">
 </p>
 
 <sub>Every pixel of moa in these clips is the app itself, driven step by step and photographed as it ran; the pointer, the click, the slow lean and the window frame macOS puts around it are drawn on top, the pointer from the very coordinates each click was sent to. The project, the conversation and the results are a scenario, not anyone's work. In the Browser pane clip the pane, its toolbars and the element picker are moa's own; the page they show is a stand-in, because the web view that pane uses exists only in moa's native window.</sub>
@@ -61,7 +61,7 @@ Every provider in one window, each keeping its own history, models and rate limi
 
 </td>
 <td width="58%">
-  <img src="docs/assets/readme/ask.svg" width="100%" alt="moa: a new Claude session, a prompt typed into the chat bar, and the answer arriving as a conversation — a to-do list, the tools it ran, and the diff it wrote">
+  <img src="docs/assets/readme/ask.svg" width="100%" alt="moa: three project folders in the sidebar with the conversations each has had, a new Claude session started in one of them, and the answer arriving as a conversation with its diff">
 </td>
 </tr>
 
@@ -78,7 +78,7 @@ Switching restarts nothing, and there is **one chat bar** in both. A second agen
 
 </td>
 <td width="58%">
-  <img src="docs/assets/readme/views.svg" width="100%" alt="One moa session shown as a rebuilt conversation, then as the agent's own terminal, then Antigravity, opencode and a shell opening in tabs beside it">
+  <img src="docs/assets/readme/views.svg" width="100%" alt="One moa session shown as a rebuilt conversation, then as the agent's own terminal, then Antigravity, opencode and a shell opening in tabs of their own projects">
 </td>
 </tr>
 
@@ -147,13 +147,30 @@ Glass, Frosted, Graphite, Floating and OLED. The regions never move; only the su
   <img src="docs/assets/readme/themes.svg" width="100%" alt="moa's window in its Glass, Frosted, Graphite, Floating and OLED looks, with the layout unchanged">
 </td>
 </tr>
+
+<tr>
+<td width="42%" valign="top">
+
+### On your profile, if you want it
+
+While sessions run, moa can put them on your Discord profile: the project or the conversation's title, how the agent is doing, the model, how many sessions, how long they have been going. Every part is yours to set or leave out, and a project on the hidden list is **never named**.
+
+The dialog previews what friends would see, built by the daemon itself, so it is exactly what goes out. Off until you turn it on.
+
+[docs/features/discord.md](docs/features/discord.md)
+
+</td>
+<td width="58%">
+  <img src="docs/assets/readme/discord.svg" width="100%" alt="moa's Discord presence dialog: the switch turned on, a live preview of what friends see, and the first line changed from the project to the conversation title and then to the user's own words">
+</td>
+</tr>
 </table>
 
 ### And the rest
 
 | | |
 |---|---|
-| **Sessions and projects** | Every conversation of every provider in one list, newest first, with a filter; or a tree per project folder. A past conversation reopens where it was. [sidebar.md](docs/features/sidebar.md) |
+| **Sessions and projects** | Every conversation of every provider in one list, newest first, with a filter; or a tree of your project folders, each with what has been asked in it, whichever agent was asked. A past conversation reopens where it was. [sidebar.md](docs/features/sidebar.md) |
 | **Cards for what the agent waits on** | A question, a permission, a menu — read off the agent's own screen and shown as a card over the chat bar, never as a second input. moa never answers a safety prompt for you. [prompts.md](docs/features/prompts.md) |
 | **Usage you can see** | What is left of each provider's window, in the sidebar's foot and in a menu. [sidebar.md](docs/features/sidebar.md) |
 | **The chat bar** | `/` for the agent's own commands, `@` for the project's files, attachments, model and effort and permission-mode chips. [chatbar.md](docs/features/chatbar.md) |
