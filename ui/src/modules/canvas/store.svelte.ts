@@ -217,13 +217,17 @@ async function onRequest(r: { id: string; sessionId: string; action: string; arg
     await openCanvas(id, name, page);
     const b = boardOf(id);
     if (b.error) throw new Error(b.error);
+    // Only the tab the user is in can show anything. A window with no tab
+    // in front, or one in front of another session, must not be told the
+    // board is on screen when it is not: an agent that believes that goes
+    // on to talk about a design nobody is looking at.
     const active = activeSession();
-    b.showing = !active || active.id === id;
+    b.showing = !!active && active.id === id;
     await rpc.call("canvas.reply", {
       id: r.id,
       text: b.showing
         ? `showing ${name} in moa's window`
-        : `${name} is ready in its tab; the user is looking at something else, so it did not take the window`,
+        : `${name} is ready in its tab, but that tab is not the one in front, so it did not take the window from the user`,
     });
   } catch (e) {
     await rpc.call("canvas.reply", { id: r.id, error: message(e) }).catch(() => {});

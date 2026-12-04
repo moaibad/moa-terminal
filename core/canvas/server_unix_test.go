@@ -25,7 +25,7 @@ func TestServerRefusesALinkOutOfTheFolder(t *testing.T) {
 		t.Skipf("no symlinks here: %v", err)
 	}
 
-	s, err := Start(root)
+	s, err := Start(root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

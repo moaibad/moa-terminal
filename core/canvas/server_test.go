@@ -14,7 +14,7 @@ func serveTemp(t *testing.T) (*Server, string) {
 	root := t.TempDir()
 	write(t, root, "deck/01-page/a.html", frame("Alpha", "", "<p>hi</p>"))
 	write(t, root, "deck/tokens.css", ":root{--bg:#000}")
-	s, err := Start(root)
+	s, err := Start(root, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

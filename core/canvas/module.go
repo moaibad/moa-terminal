@@ -57,7 +57,7 @@ func New(paths home.Paths, project func(string) (string, bool), log *slog.Logger
 		timeout: DefaultTimeout,
 		pending: map[string]chan proto.CanvasReply{},
 	}
-	srv, err := Start(m.root)
+	srv, err := Start(m.root, log)
 	if err != nil {
 		log.Warn("canvas server", "root", m.root, "err", err)
 		return m

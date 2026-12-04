@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"log/slog"
 	"mime"
 	"net"
 	"net/http"
@@ -27,11 +28,16 @@ type Server struct {
 	token string
 	ln    net.Listener
 	srv   *http.Server
+	log   *slog.Logger
 }
 
 // Start serves root on a random loopback port. The folder is made if it is
 // not there yet, so a first run has somewhere to put a canvas.
-func Start(root string) (*Server, error) {
+//
+// log may be nil. With --debug it is the only way to see whether the window
+// asked for a frame at all, which is the difference between a board that is
+// empty and one whose frames were refused.
+func Start(root string, log *slog.Logger) (*Server, error) {
 	if root == "" {
 		return nil, errors.New("canvas: no canvas folder")
 	}
@@ -47,7 +53,7 @@ func Start(root string) (*Server, error) {
 		ln.Close()
 		return nil, err
 	}
-	s := &Server{root: root, token: hex.EncodeToString(b[:]), ln: ln}
+	s := &Server{root: root, token: hex.EncodeToString(b[:]), ln: ln, log: log}
 	s.srv = &http.Server{
 		Handler:           http.HandlerFunc(s.serve),
 		ReadHeaderTimeout: 5 * time.Second,
@@ -118,6 +124,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	if err != nil || st.IsDir() {
 		http.NotFound(w, r)
 		return
+	}
+	if s.log != nil {
+		s.log.Debug("canvas serve", "path", rel, "size", st.Size())
 	}
 	w.Header().Set("Content-Type", contentType(rel))
 	w.Header().Set("X-Content-Type-Options", "nosniff")

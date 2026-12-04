@@ -24,6 +24,10 @@
   // The modified time is in the URL so a frame the agent just rewrote is
   // fetched again: an iframe cannot be reloaded from a parent of another
   // origin, but changing its src reloads it.
+  //
+  // No loading="lazy": the board already decides which frames are live from
+  // where the camera is, and a second gate the browser owns can only leave a
+  // frame blank that the board meant to show.
   const src = $derived(frame.url ? `${frame.url}?v=${frame.modified}` : "");
 </script>
 
@@ -35,7 +39,7 @@
     </button>
   </div>
   {#if live && src}
-    <iframe {src} title={frame.title} style="height:{frame.h}px" loading="lazy" sandbox="allow-scripts"></iframe>
+    <iframe {src} title={frame.title} style="height:{frame.h}px" sandbox="allow-scripts"></iframe>
   {:else}
     <div class="holder" style="height:{frame.h}px">
       {#if !frame.url}<span class="faint">the canvas server is not running</span>{/if}
