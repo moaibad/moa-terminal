@@ -1,12 +1,11 @@
-<p align="center">
-  <img src="build/appicon.png" width="88" height="88" alt="">
-</p>
+<h1 align="center">
+  <img src="build/appicon.png" width="66" height="66" align="middle" alt="">
+  &nbsp;moa-terminal
+</h1>
 
-<h1 align="center">moa</h1>
-
 <p align="center">
-  One light window for the coding agents you already pay for.<br>
-  <strong>claude, Antigravity and opencode in tabs, with a terminal, a file tree, git and a browser beside them.</strong>
+  A light, multi-provider terminal for the coding agents you already pay for.<br>
+  <strong>claude, Antigravity and opencode in tabs, each with its own chat, terminal, file tree, git and browser.</strong>
 </p>
 
 <p align="center">
