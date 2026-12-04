@@ -12,9 +12,9 @@ moa_daemon guide
 
 It holds:
 
-- **What moa is**, that `$MOA_SESSION_ID` is set in the tab, and the full path of `moa_daemon`.
+- **What moa is**, that `$MOA_SESSION_ID` is set in the tab, and the full path of `moa_daemon`. `$MOA_CANVAS_HOME` is set in the tab too, so an agent writing a design need not ask where the canvases live.
 - **Notes** (`agentkit.Note`), things that are not commands. Today: *What the user attaches*, written by `core/attachments` (`attachments.Note()`): files come as paths after the message, a Browser screenshot is `browser-<time>.png`, and a picked element is two files, `element-<id>.md` (page, selector, text, attributes, HTML, siblings with `<!-- SELECTED -->`, computed styles) and `element-<id>.png`.
-- **Tools** (`agentkit.Tool`), the `moa_daemon` commands. Today: `browser` (`core/browser/tool.go`), whose usage is also its `--help`.
+- **Tools** (`agentkit.Tool`), the `moa_daemon` commands. Today: `browser` (`core/browser/tool.go`) and `canvas` (`core/canvas/tool.go`), whose usage is also each one's `--help`. The canvas tool is also where an agent is told what a canvas is made of and which part it writes itself ([canvas.md](../features/canvas.md)).
 
 To add a tool or a note: the domain describes it once, and `agentKit()` in `cmd/moa_daemon/modules.go` gets one more entry. Every agent below then hears of it, through the same text.
 

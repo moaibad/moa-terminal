@@ -157,6 +157,7 @@ func (m *Manager) Create(ctx context.Context, req proto.SessionCreate) (proto.Se
 	env := m.env()
 	env.Set("MOA_SESSION_ID", id)
 	env.Set("MOA_HOME", m.cfg.Paths().Root)
+	env.Set("MOA_CANVAS_HOME", m.cfg.Paths().Canvas())
 	env.Set("TERM", "xterm-256color")
 	env.Set("COLORTERM", "truecolor")
 	// moa's own commands (moa_daemon browser …) are on PATH when moa is

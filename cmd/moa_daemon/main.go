@@ -4,6 +4,7 @@
 //	moa_daemon hook                        forward a claude hook payload (stdin)
 //	moa_daemon statusline                  forward claude statusLine JSON, print a line
 //	moa_daemon browser ACTION [ARGS]       drive the tab's Browser pane (see --help)
+//	moa_daemon canvas ACTION [ARGS]        make and show design canvases (see --help)
 //	moa_daemon guide                       print what moa lets an agent do (its instructions)
 //	moa_daemon uninstall [--yes]           remove moa: what it placed outside ~/.moa, then ~/.moa
 package main
@@ -28,7 +29,7 @@ import (
 func main() {
 	args := os.Args[1:]
 	cmd := "serve"
-	if len(args) > 0 && (args[0] == "serve" || args[0] == "hook" || args[0] == "statusline" || args[0] == "browser" || args[0] == "guide" || args[0] == "uninstall") {
+	if len(args) > 0 && (args[0] == "serve" || args[0] == "hook" || args[0] == "statusline" || args[0] == "browser" || args[0] == "canvas" || args[0] == "guide" || args[0] == "uninstall") {
 		cmd, args = args[0], args[1:]
 	}
 	switch cmd {
@@ -38,6 +39,8 @@ func main() {
 		os.Exit(runIngest("statusline", true))
 	case "browser":
 		os.Exit(runBrowser(args))
+	case "canvas":
+		os.Exit(runCanvas(args))
 	case "guide":
 		os.Exit(runGuide(args))
 	case "uninstall":

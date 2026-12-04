@@ -19,7 +19,9 @@
   import TitleBar from "./modules/window/TitleBar.svelte";
   import BrowserPane from "./modules/browser/BrowserPane.svelte";
   import FileView from "./modules/files/FileView.svelte";
-  import { folderOf } from "./modules/files/store.svelte";
+  import { folderOf, showFile } from "./modules/files/store.svelte";
+  import CanvasView from "./modules/canvas/CanvasView.svelte";
+  import { boardOf, showBoard } from "./modules/canvas/store.svelte";
   import BranchStrip from "./modules/git/BranchStrip.svelte";
   import { showFolderTab } from "./modules/layout/store.svelte";
   import Resizer from "./modules/browser/Resizer.svelte";
@@ -34,7 +36,12 @@
   // A file opened from the Folder panel takes the work area, over the
   // chat or the terminal, until it is closed or another view is picked.
   const openFile = $derived(session ? folderOf(session.id).file : null);
-  const effectiveView = $derived(openFile?.showing ? "file" : session ? viewShown(session) : "chat");
+  // The design board takes it the same way, and the two never both win: the
+  // toggles clear each other, and this order is only the tie-break.
+  const board = $derived(session ? boardOf(session.id) : null);
+  const effectiveView = $derived(
+    board?.showing ? "canvas" : openFile?.showing ? "file" : session ? viewShown(session) : "chat",
+  );
   let stage = $state<HTMLDivElement>();
 
   // A terminal is created when its tab is first shown (the daemon replays the
@@ -72,6 +79,11 @@
     } else if (appMod(e) && e.shiftKey && k === "m" && session && chatOk) {
       e.preventDefault();
       toggleView(session.id);
+    } else if (appMod(e) && e.shiftKey && k === "d" && session) {
+      e.preventDefault();
+      const on = !boardOf(session.id).showing;
+      if (on) showFile(session.id, false);
+      showBoard(session.id, on);
     }
   }
 </script>
@@ -96,6 +108,7 @@
           <ChatView sessionId={session.id} visible={effectiveView === "chat"} />
           <TerminalView sessionId={session.id} visible={effectiveView === "terminal"} />
           <FileView sessionId={session.id} visible={effectiveView === "file"} />
+          <CanvasView sessionId={session.id} visible={effectiveView === "canvas"} />
           {#if effectiveView === "chat"}
             <!-- What the agent waits on sits right above the chat bar, so it
                  can't scroll out of sight. -->
