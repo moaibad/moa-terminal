@@ -24,6 +24,7 @@ One file per topic, each saying how that part works and why. Start with [overvie
 | [files.md](features/files.md) | The Folder panel's Files tab: the tree, making and renaming, the file open in the work area |
 | [git.md](features/git.md) | The Folder panel's Git tab and the branch strip: branch, pull, push, stage, commit |
 | [browser.md](features/browser.md) | The Browser pane: native views, ports, toolbar, picking, agents driving it |
+| [canvas.md](features/canvas.md) | The design canvas: folders of HTML frames, the board, its server, what the agent may do |
 | [ui.md](features/ui.md) | Themes, popup surfaces, the frameless window, shortcuts |
 | [discord.md](features/discord.md) | Discord presence |
 

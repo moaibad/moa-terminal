@@ -11,6 +11,7 @@ import { initDrafts } from "../modules/chatbar/drafts";
 import { initThemes } from "../modules/themes/store.svelte";
 import { initBrowser } from "../modules/browser/store.svelte";
 import { initFiles } from "../modules/files/store.svelte";
+import { initCanvas } from "../modules/canvas/store.svelte";
 import { initGit } from "../modules/git/store.svelte";
 import { initDiscord } from "../modules/discord/store.svelte";
 
@@ -26,6 +27,7 @@ export const modules: Array<() => void> = [
   initDrafts,
   initBrowser,
   initFiles,
+  initCanvas,
   initGit,
   initDiscord,
 ];

@@ -31,7 +31,7 @@ The design is in [docs/](docs/README.md): one file per topic in `system/`, `feat
 cmd/moa            Wails app (thin)            cmd/moa_daemon   daemon + hook/statusline/browser subcommands
 core/<domain>      logic, one folder per domain (config, launcher, providers, sessions, history,
                    usage, models, commands, files, attachments, transcript, prompts, ports,
-                   browser, discord, agentkit, footprint, acp, pty, home, logging)
+                   browser, canvas, discord, agentkit, footprint, acp, pty, home, logging)
 daemon/ (+rpc/)    transport: HTTP/WS, token, lifecycle, module router
 client/            daemon client      app/   Wails service + webpane      proto/   daemon ↔ UI contract
 ui/src/core        rpc, stream, base components      ui/src/modules/<domain>   UI per domain
@@ -41,7 +41,7 @@ ui/tests           UI unit tests (node test runner)   scripts/   install + macOS
 ## Modularity rules
 1. **One domain = one folder** in `core/`, plus `proto/<domain>.go` and `ui/src/modules/<domain>/` when it has UI. A UI-only concern (chatbar, layout, window, themes…) is a `ui/src/modules/` folder with no `core/` twin.
 2. A domain the UI talks to implements `rpc.Module` (`Name()`, `Register(*rpc.Router)`), and its message names are prefixed with the domain (`session.create`, `history.list`). A domain nothing calls over the wire (`agentkit`, `launcher`, `home`, `logging`) is a plain package, used from the inside and absent from the module list.
-3. Dependencies point one way: `transcript/prompts/history/usage/models/commands/files/attachments/ports/browser/discord/sessions → providers → acp/pty/launcher/config → agentkit/footprint/home/logging`. `daemon/` and `proto/` **must not** import `core/`.
+3. Dependencies point one way: `transcript/prompts/history/usage/models/commands/files/attachments/ports/browser/canvas/discord/sessions → providers → acp/pty/launcher/config → agentkit/footprint/home/logging`. `daemon/` and `proto/` **must not** import `core/`.
 4. **Add a feature** = new folder + 1 line in `cmd/moa_daemon/modules.go` (+ `ui/src/core/modules.ts`). **Remove a feature** = delete the folder and that line.
 5. **Add a provider** = `core/providers/<name>/` + 1 line in `core/providers/registry/registry.go`. Capabilities (history, usage, transcript, prompts, models, permissions, commands) are optional interfaces; `shell` implements none of them and is a plain terminal tab.
 6. **Add something agents can use** = the domain exposes `Tool() agentkit.Tool` (a `moa_daemon <name>` command; its case goes in `cmd/moa_daemon/main.go`) or `Note() agentkit.Note` (something that isn't a command, like how attachments arrive), + 1 entry in `agentKit()` in `cmd/moa_daemon/modules.go`. An agent only knows about what moa tells it, and `core/agentkit` is the one place that tells it: claude and opencode get it in their system prompt at launch, agy through its plugin's rule pointing at `moa_daemon guide`, all the same text. Write the help once, as `Tool.Usage` — `moa_daemon <name> --help` and the agent read the same text. Check it with `moa_daemon guide`, and add a line to [docs/system/agents.md](docs/system/agents.md). Never write it into a user's `AGENTS.md`/`CLAUDE.md` or a provider by hand: tabs already open keep their text until the daemon restarts.

@@ -43,6 +43,7 @@
   import Maximize from "@lucide/svelte/icons/maximize";
   import MessageSquare from "@lucide/svelte/icons/message-square";
   import Minimize from "@lucide/svelte/icons/minimize";
+  import Minus from "@lucide/svelte/icons/minus";
   import MousePointer2 from "@lucide/svelte/icons/mouse-pointer-2";
   import Palette from "@lucide/svelte/icons/palette";
   import PanelLeft from "@lucide/svelte/icons/panel-left";
@@ -101,6 +102,7 @@
     maximize: Maximize,
     message: MessageSquare,
     minimize: Minimize,
+    minus: Minus,
     more: Ellipsis,
     palette: Palette,
     paperclip: Paperclip,

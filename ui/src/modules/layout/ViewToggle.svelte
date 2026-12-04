@@ -3,6 +3,7 @@
   import Icon from "../../core/ui/Icon.svelte";
   import { activeSession, chatBeta, chatSupported, effectiveView, setView } from "../tabs/store.svelte";
   import { closeFile, folderOf, showFile } from "../files/store.svelte";
+  import { boardOf, showBoard } from "../canvas/store.svelte";
 
   const s = $derived(activeSession());
   // Agents without a chat view only have their terminal: no toggle at all.
@@ -12,11 +13,15 @@
   // A file opened from the Folder panel joins the toggle while it is open,
   // and the toggle is how it is left again.
   const file = $derived(s ? folderOf(s.id).file : null);
-  const view = $derived(file?.showing ? "file" : s ? effectiveView(s) : "chat");
+  const board = $derived(s ? boardOf(s.id) : null);
+  const view = $derived(board?.showing ? "canvas" : file?.showing ? "file" : s ? effectiveView(s) : "chat");
   const base = $derived(file ? (file.path.split("/").pop() ?? file.path) : "");
 
+  // Leaving whatever had the work area is part of picking another view:
+  // the board and an open file both take it, and only one may win.
   function pick(id: string, v: "chat" | "terminal") {
     showFile(id, false);
+    showBoard(id, false);
     setView(id, v);
   }
 </script>
@@ -34,7 +39,7 @@
     </button>
     {/if}
     {#if file}
-      <button class:on={view === "file"} title={file.path} onclick={() => showFile(s.id, true)}>
+      <button class:on={view === "file"} title={file.path} onclick={() => { showBoard(s.id, false); showFile(s.id, true); }}>
         <Icon name="file" size={14} /> {base}
       </button>
       <button class="shut" title="Close the file" aria-label="Close the file" onclick={() => closeFile(s.id)}>

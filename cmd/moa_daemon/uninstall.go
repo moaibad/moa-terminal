@@ -114,13 +114,45 @@ func uninstallPlan(paths home.Paths) ([]step, error) {
 			}
 		}
 	}
+	// The canvases are the user's own designs, not moa's bookkeeping, so
+	// they are named on their own line rather than swept up inside "moa's
+	// folder" — nobody should lose a month of design to a word they skimmed.
+	if n := countCanvases(paths.Canvas()); n > 0 {
+		plan = append(plan, step{
+			what:  fmt.Sprintf("your %s", plural(n, "design canvas", "design canvases")),
+			where: paths.Canvas() + "  (copy them out first if you want to keep them)",
+			undo:  func() error { return nil }, // removed with the folder below
+		})
+	}
 	root := paths.Root
 	plan = append(plan, step{
 		what:  "moa's folder",
-		where: root + "  (config, sessions' state, attachments, logs, browser data)",
+		where: root + "  (config, sessions' state, attachments, logs, browser data, canvases)",
 		undo:  func() error { return removeRoot(root) },
 	})
 	return plan, nil
+}
+
+// countCanvases counts the canvas folders, without reading what is in them.
+func countCanvases(dir string) int {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, e := range entries {
+		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
+			n++
+		}
+	}
+	return n
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return "1 " + one
+	}
+	return fmt.Sprintf("%d %s", n, many)
 }
 
 func mainHome() home.Paths {

@@ -42,6 +42,13 @@ func (p Paths) ProviderConfig(provider string) string { return filepath.Join(p.C
 // SessionState is scratch space for one moa session (generated settings etc.).
 func (p Paths) SessionState(id string) string { return filepath.Join(p.State(), "sessions", id) }
 
+// Canvas holds the design canvases: folders of HTML an agent writes and the
+// window shows as a board. It sits beside config rather than under state
+// because it is the user's own work and not moa's bookkeeping: it outlives
+// any session, it can be a git repo of its own, and a state folder wiped to
+// fix a daemon would take it with it.
+func (p Paths) Canvas() string { return filepath.Join(p.Root, "canvas") }
+
 // Attachments holds files the user attached in the chat bar; agents get it
 // as an extra readable folder.
 func (p Paths) Attachments() string { return filepath.Join(p.State(), "attachments") }

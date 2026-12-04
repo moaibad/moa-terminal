@@ -7,6 +7,7 @@ import (
 	"moa/core/agentkit"
 	"moa/core/attachments"
 	"moa/core/browser"
+	"moa/core/canvas"
 	"moa/core/commands"
 	"moa/core/config"
 	"moa/core/discord"
@@ -31,7 +32,7 @@ import (
 // is launched with and printed by `moa_daemon guide`. Adding a tool or note
 // is one more entry here; removing one takes its line.
 func agentKit() agentkit.Kit {
-	return agentkit.New(browser.Tool()).WithNotes(attachments.Note())
+	return agentkit.New(browser.Tool(), canvas.Tool()).WithNotes(attachments.Note())
 }
 
 type wiring struct {
@@ -97,6 +98,13 @@ func wire(paths home.Paths, daemonExe string, dev bool, log *slog.Logger) wiring
 			attachments.New(paths, log),
 			ports.New(sess),
 			browser.New(func(id string) bool { _, ok := sess.Get(id); return ok }, log),
+			canvas.New(paths, func(id string) (string, bool) {
+				s, ok := sess.Get(id)
+				if !ok {
+					return "", false
+				}
+				return s.Info().ProjectID, true
+			}, log),
 			discord.New(discord.Options{Config: cfg, Sessions: sess, State: func(s *sessions.Session) discord.AgentState { return agentState(s, prm) }, Dev: dev, Log: log}),
 		},
 	}

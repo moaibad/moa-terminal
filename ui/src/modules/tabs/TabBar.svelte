@@ -8,6 +8,7 @@
   import { titleBarPointerDown } from "../window/titlebar";
   import NewTabMenu from "./NewTabMenu.svelte";
   import BrowserToggle from "../browser/BrowserToggle.svelte";
+  import CanvasToggle from "../canvas/CanvasToggle.svelte";
   import { activate, closeSession, HOME_PROJECT, moveTab, tabs } from "./store.svelte";
 
   let confirming = $state<Session | null>(null);
@@ -91,6 +92,7 @@
   <!-- Outside the scrolling tabs, or its menu would be clipped. -->
   <NewTabMenu />
   <div class="fill"></div>
+  <CanvasToggle />
   <BrowserToggle />
   <ViewToggle />
 </div>
